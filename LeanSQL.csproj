@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for Windows notifications (Services/Notifier.cs); its global usings are removed below so WPF names stay unambiguous. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LeanSQL</RootNamespace>
+    <AssemblyName>LeanSQL</AssemblyName>
+    <Version>1.14.0</Version>
+    <!-- Application.ThemeMode (built-in Fluent dark theme) is still flagged experimental in WPF. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Don't even look inside Tests\ (its bin and obj hold thousands of files) when building the app. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>
+    <ApplicationIcon>Resources\LeanSQL.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <!-- Microsoft Entra sign-in lives in a separate package since SqlClient 7.0. Keep versions aligned. -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <!-- Always Encrypted keys stored in Azure Key Vault (certificate-store keys need nothing extra). -->
+    <PackageReference Include="Microsoft.Data.SqlClient.AlwaysEncrypted.AzureKeyVaultProvider" Version="7.1.2" />
+    <!-- Browser-based Entra sign-in (see Services/EntraAuth.cs). Pinned above the transitive minimum. -->
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <!-- Microsoft's T-SQL parser: opens existing SQL in the query builder (Builder/Import). -->
+    <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.154.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- The test project lives in Tests\ and builds on its own (dotnet test there). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LeanSQL.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Tests\**" />
+    <None Remove="Tests\**" />
+    <Page Remove="Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\TSQL.xshd" />
+    <Resource Include="Resources\LeanSQL.ico" />
+    <Resource Include="Resources\LeanSQL-128.png" />
+  </ItemGroup>
+
+</Project>

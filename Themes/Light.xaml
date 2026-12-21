@@ -1,0 +1,86 @@
+<!-- LeanSQL light palette. Same keys as Dark.xaml. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="Lean.AppBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Lean.PanelBg" Color="#F5F6F8" />
+    <SolidColorBrush x:Key="Lean.ChromeBg" Color="#ECEEF1" />
+    <SolidColorBrush x:Key="Lean.FooterBg" Color="#EFF1F4" />
+    <SolidColorBrush x:Key="Lean.RaisedBg" Color="#E6E9EE" />
+    <SolidColorBrush x:Key="Lean.LineBrush" Color="#D9DDE3" />
+    <SolidColorBrush x:Key="Lean.LineStrongBrush" Color="#AEB4BD" />
+
+    <!-- Text -->
+    <SolidColorBrush x:Key="Lean.TextBrush" Color="#1F2328" />
+    <SolidColorBrush x:Key="Lean.SubtleTextBrush" Color="#4F5761" />
+    <SolidColorBrush x:Key="Lean.MutedBrush" Color="#5E6672" />
+    <SolidColorBrush x:Key="Lean.ChipTextBrush" Color="#3D444D" />
+
+    <!-- Status / accent -->
+    <SolidColorBrush x:Key="Lean.AccentBrush" Color="#0969DA" />
+    <SolidColorBrush x:Key="Lean.OnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Lean.ErrorBrush" Color="#CF222E" />
+    <SolidColorBrush x:Key="Lean.WarningBrush" Color="#9A6700" />
+    <SolidColorBrush x:Key="Lean.GoodBrush" Color="#1A7F37" />
+    <SolidColorBrush x:Key="Lean.BusyBrush" Color="#9A6700" />
+    <SolidColorBrush x:Key="Lean.StarBrush" Color="#BF8700" />
+
+    <!-- Results grid: solid row lines, dotted column lines -->
+    <SolidColorBrush x:Key="Lean.GridRowLineBrush" Color="#D0D5DC" />
+    <DrawingBrush x:Key="Lean.GridColumnLineBrush" TileMode="Tile"
+                  Viewport="0,0,1,4" ViewportUnits="Absolute" Viewbox="0,0,1,4" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#9AA1AB">
+                <GeometryDrawing.Geometry>
+                    <RectangleGeometry Rect="0,0,1,2" />
+                </GeometryDrawing.Geometry>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Query builder canvas: dotted grid -->
+    <DrawingBrush x:Key="Lean.CanvasBrush" TileMode="Tile" Viewport="0,0,18,18" ViewportUnits="Absolute"
+                  Viewbox="0,0,18,18" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#FFFFFF">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,18,18" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#D3D8DF">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="1.5,1.5" RadiusX="1" RadiusY="1" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Query builder: CTEs and other blocks -->
+    <SolidColorBrush x:Key="Lean.CteBrush" Color="#7B4FD6" />
+    <SolidColorBrush x:Key="Lean.CteBg" Color="#F1EBFC" />
+
+    <!-- Editor -->
+    <SolidColorBrush x:Key="Lean.LineNumberBrush" Color="#8C959F" />
+    <SolidColorBrush x:Key="Lean.CurrentLineBrush" Color="#F3F6FA" />
+    <SolidColorBrush x:Key="Lean.SelectionBrush" Color="#CCE1FA" />
+    <SolidColorBrush x:Key="Lean.CaretBrush" Color="#1F2328" />
+
+    <!-- Syntax colours -->
+    <SolidColorBrush x:Key="Syntax.Comment" Color="#6E7781" />
+    <SolidColorBrush x:Key="Syntax.String" Color="#A3510B" />
+    <SolidColorBrush x:Key="Syntax.Keyword" Color="#0550AE" />
+    <SolidColorBrush x:Key="Syntax.Function" Color="#8250DF" />
+    <SolidColorBrush x:Key="Syntax.Type" Color="#0E7C86" />
+    <SolidColorBrush x:Key="Syntax.Number" Color="#116329" />
+    <SolidColorBrush x:Key="Syntax.Variable" Color="#953800" />
+
+    <!-- Object explorer icons -->
+    <SolidColorBrush x:Key="Icon.Server" Color="#1A7F37" />
+    <SolidColorBrush x:Key="Icon.Database" Color="#9A6700" />
+    <SolidColorBrush x:Key="Icon.Table" Color="#0969DA" />
+    <SolidColorBrush x:Key="Icon.View" Color="#0E7C86" />
+    <SolidColorBrush x:Key="Icon.Code" Color="#8250DF" />
+    <SolidColorBrush x:Key="Icon.Key" Color="#9A6700" />
+</ResourceDictionary>

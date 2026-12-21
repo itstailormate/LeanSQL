@@ -1,0 +1,175 @@
+<UserControl x:Class="LeanSQL.Views.Organizer.OrganizerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:LeanSQL.Views"
+             xmlns:org="clr-namespace:LeanSQL.Views.Organizer">
+    <!-- The Table Organizer: the user's own folders of tables. Rows look like the Servers tree's rows. -->
+    <UserControl.Resources>
+        <org:HexBrushConverter x:Key="HexBrush" />
+
+        <!-- Drop guides: a 2 px line above or below a row while a drag would place the item there. -->
+        <Style x:Key="DropLine" TargetType="Rectangle">
+            <Setter Property="Height" Value="2" />
+            <Setter Property="Fill" Value="{DynamicResource Lean.AccentBrush}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
+        <Style x:Key="DropLineBefore" TargetType="Rectangle" BasedOn="{StaticResource DropLine}">
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="-4,-2,-40,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DropZone}" Value="Before">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="DropLineAfter" TargetType="Rectangle" BasedOn="{StaticResource DropLine}">
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="-4,0,-40,-2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DropZone}" Value="After">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A table row's text: warning colour when not found, muted when its server isn't connected. -->
+        <Style x:Key="TableStateText" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="NotFound">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="NotConnected">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.MutedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TableIcon" TargetType="TextBlock" BasedOn="{StaticResource TableStateText}">
+            <Setter Property="Foreground" Value="{DynamicResource Icon.Table}" />
+        </Style>
+        <Style x:Key="TableName" TargetType="TextBlock" BasedOn="{StaticResource TableStateText}">
+            <Setter Property="Foreground" Value="{DynamicResource Lean.TextBrush}" />
+        </Style>
+        <Style x:Key="TableNote" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Lean.MutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="TableStateNote" TargetType="TextBlock" BasedOn="{StaticResource TableNote}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="NotFound">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Folder icon: the folder's own colour, or the normal icon colour. -->
+        <Style x:Key="FolderIcon" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{Binding IconColor, Converter={StaticResource HexBrush}}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IconColor}" Value="{x:Null}">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.MutedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A folder row: highlighted while a drag would drop into it. -->
+        <Style x:Key="FolderRow" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="4,1" />
+            <Setter Property="Margin" Value="-4,-1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DropZone}" Value="Into">
+                    <Setter Property="Background" Value="{DynamicResource Lean.SelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Lean.AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <!-- Shown only while a folder inside another folder is dragged: drop here to make it a top-level folder. -->
+        <Border x:Name="TopLevelDrop" DockPanel.Dock="Bottom" Margin="10,4,10,0" Padding="8,7" CornerRadius="6"
+                BorderThickness="1" AllowDrop="True" Visibility="Collapsed"
+                BorderBrush="{DynamicResource Lean.LineStrongBrush}" Background="Transparent"
+                DragEnter="TopLevelDrop_DragEnter" DragOver="TopLevelDrop_DragOver" DragLeave="TopLevelDrop_DragLeave" Drop="TopLevelDrop_Drop">
+            <TextBlock Text="Drop here to move it to the top level" FontSize="12" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+        </Border>
+
+        <Button DockPanel.Dock="Bottom" Content="+ New folder" Style="{StaticResource SmallButton}"
+                HorizontalAlignment="Left" Margin="10,4,10,8" Click="NewFolder_Click"
+                ToolTip="Add a folder at the top level" />
+
+        <Grid>
+            <TreeView x:Name="Tree"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Padding="2,0,2,8"
+                      AllowDrop="True"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      views:SmoothScroll.Step="40"
+                      PreviewMouseRightButtonDown="Tree_PreviewMouseRightButtonDown"
+                      PreviewMouseLeftButtonDown="Tree_PreviewMouseLeftButtonDown"
+                      PreviewMouseLeftButtonUp="Tree_PreviewMouseLeftButtonUp"
+                      PreviewMouseMove="Tree_PreviewMouseMove"
+                      DragOver="Tree_DragOver"
+                      Drop="Tree_Drop"
+                      DragLeave="Tree_DragLeave"
+                      ContextMenuOpening="Tree_ContextMenuOpening"
+                      MouseDoubleClick="Tree_MouseDoubleClick">
+                <TreeView.ContextMenu>
+                    <ContextMenu />
+                </TreeView.ContextMenu>
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
+                        <!-- Tables picked with Ctrl+click: the whole row is shaded, like the hover. -->
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPicked}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource Lean.LineBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.Resources>
+                    <HierarchicalDataTemplate DataType="{x:Type org:FolderItem}" ItemsSource="{Binding Children}">
+                        <Grid Tag="Row" Background="Transparent">
+                            <Border Style="{StaticResource FolderRow}">
+                                <StackPanel Orientation="Horizontal">
+                                    <!-- Folder glyph (Segoe Fluent Icons on Windows 11, MDL2 Assets on 10). -->
+                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="16"
+                                               TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource FolderIcon}" />
+                                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Lean.TextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Rectangle Style="{StaticResource DropLineBefore}" />
+                            <Rectangle Style="{StaticResource DropLineAfter}" />
+                        </Grid>
+                    </HierarchicalDataTemplate>
+
+                    <DataTemplate DataType="{x:Type org:TableItem}">
+                        <Grid Tag="Row" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Icon}" Width="16" TextAlignment="Center" Margin="0,0,6,0" Style="{StaticResource TableIcon}" />
+                                <TextBlock Text="{Binding Display}" Style="{StaticResource TableName}" />
+                                <TextBlock Text="{Binding Columns}" Margin="6,0,0,0" Style="{StaticResource TableNote}" />
+                                <TextBlock Text="{Binding Location}" Margin="8,0,0,0" Style="{StaticResource TableNote}" />
+                                <TextBlock Text="{Binding StateText}" Margin="8,0,0,0" Style="{StaticResource TableStateNote}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource DropLineBefore}" />
+                            <Rectangle Style="{StaticResource DropLineAfter}" />
+                        </Grid>
+                    </DataTemplate>
+                </TreeView.Resources>
+            </TreeView>
+
+            <TextBlock x:Name="EmptyHint" Margin="14,6,14,0" TextWrapping="Wrap" FontSize="12" IsHitTestVisible="False"
+                       Foreground="{DynamicResource Lean.MutedBrush}"
+                       Text="Make a folder, then add tables or columns from the Servers view: right-click one › Add to Table Organizer, or drag it onto the Table Organizer button above and drop it on a folder." />
+        </Grid>
+    </DockPanel>
+</UserControl>

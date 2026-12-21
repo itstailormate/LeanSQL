@@ -1,0 +1,181 @@
+using System.Data;
+using System.Diagnostics;
+using System.Globalization;
+using LeanSQL.Services.Plans;
+using Microsoft.Data.SqlClient;
+
+namespace LeanSQL.Services;
+
+public sealed record MessageLine(string Text, bool IsError);
+
+public sealed class QueryRunResult
+{
+    public List<ResultSet> ResultSets { get; } = new();
+    public List<MessageLine> Messages { get; } = new();
+    public bool HadErrors { get; set; }
+    public bool Cancelled { get; set; }
+
+    /// <summary>What the Performance Analyzer found (plans, reads and time, client statistics); null for a plain run.</summary>
+    public RunAnalysis? Analysis { get; set; }
+
+    /// <summary>The run never reached the server (e.g. the connection could not be opened).</summary>
+    public static QueryRunResult Failed(string message)
+    {
+        var r = new QueryRunResult { HadErrors = true };
+        r.Messages.Add(new MessageLine(message, true));
+        return r;
+    }
+
+    public static QueryRunResult CancelledBeforeStart()
+    {
+        var r = new QueryRunResult { Cancelled = true };
+        r.Messages.Add(new MessageLine(QueryRunner.CancelledText, true));
+        return r;
+    }
+}
+
+/// <summary>
+/// Runs a script batch by batch on an open connection. Rows are converted to display
+/// strings while reading, and only the first <c>maxRows</c> rows per result set are kept.
+/// Meant to run on a background thread.
+/// </summary>
+public static class QueryRunner
+{
+    public const string CancelledText = "Query was cancelled by user.";
+
+    /// <param name="onResultSet">Told about each result set as soon as its columns are known, before its rows arrive.</param>
+    public static QueryRunResult Run(SqlConnection conn, string script, int lineOffset, int maxRows,
+        IProgress<ResultSet> onResultSet, CancellationToken ct, RunMode mode = RunMode.Normal)
+    {
+        var result = new QueryRunResult();
+        var sw = Stopwatch.StartNew();
+
+        void OnInfo(object? _, SqlInfoMessageEventArgs e)
+        {
+            foreach (SqlError err in e.Errors)
+                result.Messages.Add(new MessageLine(err.Message, false));
+        }
+
+        conn.InfoMessage += OnInfo;
+        try
+        {
+            // The Performance Analyzer's SET options and client statistics around the script (switched off on Dispose).
+            using var analyzer = AnalyzerSession.Start(conn, mode, result);
+            var scriptTime = Stopwatch.StartNew(); // the script alone: not the SETs around it
+            if (analyzer.MayRun)
+            {
+                // "GO n" simply means the batch appears n times.
+                foreach (var batch in BatchSplitter.Split(script).SelectMany(b => Enumerable.Repeat(b, b.Repeat)))
+                {
+                    if (ct.IsCancellationRequested) result.Cancelled = true;
+                    if (result.Cancelled || conn.State != ConnectionState.Open) break;
+                    RunBatch(conn, batch, lineOffset, maxRows, result, onResultSet, analyzer, ct);
+                }
+            }
+            analyzer.Finish(scriptTime.Elapsed, result);
+        }
+        finally
+        {
+            conn.InfoMessage -= OnInfo;
+        }
+
+        sw.Stop();
+        result.Messages.Add(new MessageLine(
+            result.Cancelled ? CancelledText : $"Completion time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}   (elapsed {sw.Elapsed:hh\\:mm\\:ss\\.fff})",
+            result.Cancelled));
+        return result;
+    }
+
+    private static void RunBatch(SqlConnection conn, SqlBatch batch, int lineOffset, int maxRows,
+        QueryRunResult result, IProgress<ResultSet> onResultSet, AnalyzerSession analyzer, CancellationToken ct)
+    {
+        using var cmd = new SqlCommand(batch.Text, conn) { CommandTimeout = 0 };
+        cmd.StatementCompleted += (_, e) =>
+            result.Messages.Add(new MessageLine($"({e.RecordCount:N0} row{(e.RecordCount == 1 ? "" : "s")} affected)", false));
+
+        using var reg = ct.Register(() => { try { cmd.Cancel(); } catch { /* best effort */ } });
+        ResultSet? current = null; // completed in finally, so a cancelled or failed read keeps its rows
+        try
+        {
+            using var reader = analyzer.WaitForServer(() => cmd.ExecuteReader());
+            do
+            {
+                if (reader.FieldCount == 0) continue;
+                if (analyzer.TryTakePlan(reader, result)) continue; // a plan result set: for the plan tab, not a grid
+
+                var columns = new string[reader.FieldCount];
+                for (var i = 0; i < columns.Length; i++)
+                {
+                    var name = reader.GetName(i);
+                    columns[i] = string.IsNullOrEmpty(name) ? "(No column name)" : name;
+                }
+
+                var rs = new ResultSet { Columns = columns };
+                current = rs;
+                result.ResultSets.Add(rs);
+                onResultSet.Report(rs);
+                var pools = columns.Select(_ => new StringPool()).ToArray();
+                var format = columns.Select((_, i) => ValueFormat.For(reader, i)).ToArray(); // typed reads, chosen once
+
+                while (reader.Read())
+                {
+                    // Rows kept in memory share repeated values; rows past the limit go to disk as they are.
+                    var inMemory = rs.KeptRows < maxRows;
+                    var row = new string?[columns.Length];
+                    for (var i = 0; i < row.Length; i++)
+                        row[i] = inMemory ? pools[i].Share(format[i](reader, i)) : format[i](reader, i);
+                    rs.Add(row, maxRows);
+                }
+                rs.Complete();
+                current = null;
+
+                var number = result.ResultSets.Count;
+                if (rs.OverflowFailed)
+                {
+                    result.HadErrors = true;
+                    result.Messages.Add(new MessageLine(
+                        $"Result set {number}: rows after the first {maxRows:N0} could not be written to the temp folder, so Export CSV will be incomplete.", true));
+                }
+                else if (rs.Truncated)
+                {
+                    result.Messages.Add(new MessageLine(
+                        $"Result set {number}: {rs.TotalRows:N0} rows. The grid shows the first {maxRows:N0} (change this in Settings); Export CSV includes all of them.", false));
+                }
+            }
+            while (analyzer.WaitForServer(() => reader.NextResult()));
+        }
+        catch (SqlException) when (ct.IsCancellationRequested)
+        {
+            result.Cancelled = true;
+        }
+        catch (SqlException ex)
+        {
+            foreach (SqlError err in ex.Errors)
+            {
+                if (err.Class <= 10)
+                {
+                    result.Messages.Add(new MessageLine(err.Message, false));
+                    continue;
+                }
+                result.HadErrors = true;
+                var line = err.LineNumber > 0 ? err.LineNumber + batch.StartLine + lineOffset : 0;
+                result.Messages.Add(new MessageLine(
+                    $"Msg {err.Number}, Level {err.Class}, State {err.State}, Line {line}\n{err.Message}", true));
+            }
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            result.Cancelled = true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException)
+        {
+            // Typically the connection dropped mid-batch; the caller reconnects on the next run.
+            result.HadErrors = true;
+            result.Messages.Add(new MessageLine(ex.Message, true));
+        }
+        finally
+        {
+            current?.Complete();
+        }
+    }
+}

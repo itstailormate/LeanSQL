@@ -1,0 +1,323 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using LeanSQL.Services;
+
+namespace LeanSQL.Views;
+
+/// <summary>
+/// The grid for one result set. Look and behaviour come from the ResultGrid style in App.xaml;
+/// this class only adds what depends on the data: columns, row numbers and copying.
+/// </summary>
+public sealed class ResultGrid : DataGrid
+{
+    private readonly double _minRowHeaderWidth;
+    private int _rowNumberDigits = -1;
+
+    public ResultSet Result { get; }
+
+    public ResultGrid(ResultSet result)
+    {
+        Result = result;
+        Style = (Style)Application.Current.FindResource("ResultGrid");
+        ItemsSource = result.Rows;
+
+        for (var i = 0; i < result.Columns.Length; i++)
+        {
+            Columns.Add(new DataGridTextColumn
+            {
+                Header = HeaderFor(result.Columns[i], json: false),
+                Binding = new Binding($"[{i}]") { Mode = BindingMode.OneTime, TargetNullValue = ResultText.NullText },
+                ElementStyle = NullAwareTextStyle(i)
+            });
+        }
+
+        _minRowHeaderWidth = RowHeaderWidth;
+        RowsAdded();
+        LoadingRow += (_, e) => e.Row.Header = (e.Row.GetIndex() + 1).ToString("N0");
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, e) =>
+        {
+            Copy(includeHeaders: false);
+            e.Handled = true;
+        }));
+        PreviewKeyDown += (_, e) =>
+        {
+            if (KeyBindings.Matches(AppCommand.OpenJson, e))
+            {
+                if (CurrentCell is { Item: { } item, Column: { } column }) RequestJson(item, Columns.IndexOf(column));
+                e.Handled = true;
+                return;
+            }
+            if (!KeyBindings.Matches(AppCommand.CopyWithHeaders, e)) return;
+            Copy(includeHeaders: true);
+            e.Handled = true;
+        };
+        MouseDoubleClick += (_, e) =>
+        {
+            // Double-clicking a cell of a JSON column opens it in the JSON viewer.
+            var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
+            if (cell?.DataContext is not { } item || cell.Column == null) return;
+            var column = Columns.IndexOf(cell.Column);
+            if (!JsonColumns.Contains(column)) return;
+            RequestJson(item, column);
+            e.Handled = true;
+        };
+        PreviewMouseRightButtonDown += OnRightButtonDown;
+        // Dragging a column edge lifts the automatic width cap for that column, so it can be made as wide as needed.
+        AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent,
+            new System.Windows.Controls.Primitives.DragStartedEventHandler((_, e) =>
+            {
+                if ((e.OriginalSource as FrameworkElement)?.TemplatedParent is not System.Windows.Controls.Primitives.DataGridColumnHeader { Column: { } column }) return;
+                // The left edge grip of a header resizes the column before it.
+                var index = column.DisplayIndex;
+                foreach (var c in Columns.Where(c => c.DisplayIndex == index || c.DisplayIndex == index - 1)) LiftWidthCap(c);
+            }));
+        ContextMenu = BuildMenu();
+    }
+
+    // ───────────────────────────── right-click menu ─────────────────────────────
+
+    /// <summary>The cell the menu was opened on (the right-clicked one), for Copy value and Copy column name.</summary>
+    private (object Row, int Column)? _menuCell;
+
+    /// <summary>Right-clicking a cell outside the selection selects that cell first, like Excel and SSMS.</summary>
+    private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _menuCell = null;
+        var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
+        if (cell?.DataContext is not { } row || cell.Column == null) return;
+        _menuCell = (row, Columns.IndexOf(cell.Column));
+        if (cell.IsSelected) return;
+        SelectedCells.Clear();
+        var info = new DataGridCellInfo(row, cell.Column);
+        SelectedCells.Add(info);
+        CurrentCell = info;
+        cell.Focus();
+    }
+
+    private ContextMenu BuildMenu()
+    {
+        var menu = new ContextMenu();
+        MenuItem Item(string header, string? gesture, Action action)
+        {
+            var item = new MenuItem { Header = header, InputGestureText = gesture ?? "" };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+            return item;
+        }
+
+        Item("Copy", "Ctrl+C", () => Copy(includeHeaders: false));
+        var withHeaders = Item("Copy with headers", null, () => Copy(includeHeaders: true));
+        var value = Item("Copy value", null, CopyValue);
+        value.ToolTip = "The right-clicked cell's whole value, as it is (no tabs or quotes added, never cut short)";
+        var name = Item("Copy column name", null, () =>
+        {
+            if (_menuCell is { Column: var column } && column >= 0) SetClipboard(Result.Columns[column]);
+        });
+        var separator = new Separator();
+        menu.Items.Add(separator);
+        var json = Item("Open JSON viewer", null, () =>
+        {
+            if (_menuCell is { } at) RequestJson(at.Row, at.Column);
+        });
+        menu.Opened += (_, _) =>
+        {
+            withHeaders.InputGestureText = KeyBindings.Text(AppCommand.CopyWithHeaders);
+            json.InputGestureText = KeyBindings.Text(AppCommand.OpenJson);
+            value.IsEnabled = name.IsEnabled = _menuCell != null;
+            // Offered only for a cell that holds JSON.
+            var isJson = _menuCell is { } at && at.Column >= 0 && LooksLikeJson(at.Row is string[] cells ? cells[at.Column] : null);
+            json.Visibility = separator.Visibility = isJson ? Visibility.Visible : Visibility.Collapsed;
+        };
+        return menu;
+    }
+
+    // ───────────────────────────── column widths ─────────────────────────────
+
+    /// <summary>
+    /// Columns size themselves to their values up to the grid's cap (600 px). Once the user drags a column's
+    /// edge, that column keeps its current width as a starting point and has no cap any more.
+    /// </summary>
+    private static void LiftWidthCap(DataGridColumn column)
+    {
+        if (double.IsPositiveInfinity(column.MaxWidth)) return;
+        var width = column.ActualWidth;
+        column.MaxWidth = double.PositiveInfinity;
+        if (width > 0) column.Width = new DataGridLength(width);
+    }
+
+    // ───────────────────────────── JSON ─────────────────────────────
+
+    /// <summary>A cell to show in the JSON viewer: row index into the grid's rows, column index into the result's columns.</summary>
+    public event EventHandler<(int Row, int Column)>? JsonRequested;
+
+    /// <summary>Text columns whose values are JSON (their header shows { }).</summary>
+    public HashSet<int> JsonColumns { get; } = new();
+
+    private bool _jsonChecked;
+
+    private void RequestJson(object row, int column)
+    {
+        var index = IndexOfRow(row);
+        if (index >= 0 && column >= 0) JsonRequested?.Invoke(this, (index, column));
+    }
+
+    /// <summary>
+    /// Marks the columns that hold JSON, from the first 20 values that aren't NULL or empty: all of them must
+    /// look like JSON. Runs once, when 20 rows are in (or the result is complete with fewer).
+    /// </summary>
+    public void DetectJsonColumns()
+    {
+        if (_jsonChecked || (Result.Rows.Count < 20 && !Result.IsComplete)) return;
+        _jsonChecked = true;
+        for (var c = 0; c < Result.Columns.Length; c++)
+        {
+            var samples = Result.Rows.Take(200).Select(r => r[c]).Where(v => !string.IsNullOrWhiteSpace(v)).Take(20).ToList();
+            if (samples.Count == 0 || !samples.All(LooksLikeJson)) continue;
+            JsonColumns.Add(c);
+            Columns[c].Header = HeaderFor(Result.Columns[c], json: true);
+        }
+    }
+
+    /// <summary>
+    /// Starts like an object or array, and parses; a value the grid shows only the start of counts when
+    /// it starts right (reading every long value from disk just to mark a header would be slow).
+    /// </summary>
+    public static bool LooksLikeJson(string? value)
+    {
+        if (value == null) return false;
+        var text = value.AsSpan().TrimStart();
+        if (text.IsEmpty || text[0] is not ('{' or '[')) return false;
+        if (ResultSet.IsPreview(value)) return true;
+        try
+        {
+            using var _ = System.Text.Json.JsonDocument.Parse(value);
+            return true;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A column header: the name in a TextBlock (keeps underscores visible), plus { } for a JSON column.</summary>
+    private static object HeaderFor(string name, bool json)
+    {
+        var text = new TextBlock { Text = name };
+        if (!json) return text;
+        var badge = new Border
+        {
+            Margin = new Thickness(6, 0, 0, 0),
+            Padding = new Thickness(4, 0, 4, 0),
+            CornerRadius = new CornerRadius(3),
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = KeyBindings.Tip("Holds JSON: double-click a cell, or right-click › Open JSON viewer", AppCommand.OpenJson),
+            Child = new TextBlock { Text = "{ }", FontSize = 10.5, FontWeight = FontWeights.SemiBold }
+        };
+        badge.SetResourceReference(Border.BackgroundProperty, "Lean.CteBg");
+        ((TextBlock)badge.Child).SetResourceReference(TextBlock.ForegroundProperty, "Syntax.Function");
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { text, badge } };
+    }
+
+    /// <summary>The full value of the right-clicked cell (not the grid's 1,000-character preview); NULL copies as empty.</summary>
+    private void CopyValue()
+    {
+        if (_menuCell is not { } at || at.Column < 0) return;
+        var index = IndexOfRow(at.Row);
+        var value = index >= 0 ? Result.FullValue(index, at.Column) : null;
+        SetClipboard(value ?? "");
+    }
+
+    private int IndexOfRow(object row)
+    {
+        for (var i = 0; i < Result.Rows.Count; i++)
+            if (ReferenceEquals(Result.Rows[i], row)) return i;
+        return -1;
+    }
+
+    private static void SetClipboard(string text)
+    {
+        try { Clipboard.SetText(text); }
+        catch (System.Runtime.InteropServices.COMException) { /* clipboard held by another app; user can retry */ }
+    }
+
+    private static T? FindParent<T>(DependencyObject? node) where T : DependencyObject
+    {
+        while (node != null && node is not T)
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        return node as T;
+    }
+
+    /// <summary>Excel's sheet limit (1,048,576 rows) minus a header row.</summary>
+    private const long ClipboardRowLimit = 1_048_575;
+
+    /// <summary>Copies the selected cells, or every row of the result when nothing is selected.</summary>
+    public void Copy(bool includeHeaders)
+    {
+        string text;
+        if (!Result.IsComplete && SelectedCells.Count == 0)
+        {
+            ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Info, "Still loading",
+                "The whole result can be copied once all rows have arrived. Selected cells can be copied right away.");
+            return;
+        }
+
+        if (SelectedCells.Count == 0)
+        {
+            if (Result.TotalRows > ClipboardRowLimit)
+            {
+                ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Info, "Too many rows for the clipboard",
+                    $"This result has {Result.TotalRows:N0} rows, more than an Excel sheet holds. Use Export CSV instead.");
+                return;
+            }
+            Mouse.OverrideCursor = Cursors.Wait;
+            try { text = ResultText.ToTsv(Result, Result.AllRows(), Enumerable.Range(0, Result.Columns.Length).ToList(), includeHeaders); }
+            finally { Mouse.OverrideCursor = null; }
+        }
+        else
+        {
+            var columns = SelectedCells.Select(c => c.Column).Distinct().OrderBy(c => c.DisplayIndex)
+                                       .Select(c => Columns.IndexOf(c)).ToList();
+            var cells = SelectedCells.Select(c => (c.Item, Columns.IndexOf(c.Column))).ToHashSet();
+            var selectedRows = new HashSet<object>(SelectedCells.Select(c => c.Item), ReferenceEqualityComparer.Instance);
+            var indexes = Enumerable.Range(0, Result.Rows.Count).Where(i => selectedRows.Contains(Result.Rows[i])).ToList();
+            text = ResultText.ToTsv(Result, indexes.Select(Result.FullRow), columns, includeHeaders,
+                (position, column) => cells.Contains((Result.Rows[indexes[position]], column)));
+        }
+
+        SetClipboard(text);
+    }
+
+    /// <summary>Call after rows were published: widens the row-number column when the count gains a digit.</summary>
+    public void RowsAdded()
+    {
+        DetectJsonColumns();
+        var label = Result.Rows.Count.ToString("N0");
+        if (label.Length == _rowNumberDigits) return;
+        _rowNumberDigits = label.Length;
+        RowHeaderWidth = Math.Max(_minRowHeaderWidth, RowNumberWidth(Result.Rows.Count));
+    }
+
+    /// <summary>Width that fits the largest row number in the grid's font, plus room for the header's padding.</summary>
+    private double RowNumberWidth(int largest)
+    {
+        var text = new FormattedText(largest.ToString("N0"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, Brushes.Black,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        return Math.Ceiling(text.Width) + 28;
+    }
+
+    /// <summary>Cell text style that shows NULL in muted italics.</summary>
+    private static Style NullAwareTextStyle(int column)
+    {
+        var style = new Style(typeof(TextBlock), (Style)Application.Current.FindResource("ResultCellText"));
+        var isNull = new DataTrigger { Binding = new Binding($"[{column}]") { Mode = BindingMode.OneTime }, Value = null }; // rows never change
+        isNull.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Lean.MutedBrush")));
+        isNull.Setters.Add(new Setter(TextBlock.FontStyleProperty, FontStyles.Italic));
+        style.Triggers.Add(isNull);
+        return style;
+    }
+}

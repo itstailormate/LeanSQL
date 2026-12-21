@@ -1,0 +1,85 @@
+<?xml version="1.0"?>
+<!-- Colours are placeholders ($Name); Theme.cs fills them from the Syntax.* brushes of the active palette. -->
+<SyntaxDefinition name="TSQL" extensions=".sql" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="$Comment" fontStyle="italic" />
+  <Color name="String" foreground="$String" />
+  <Color name="Keyword" foreground="$Keyword" />
+  <Color name="Function" foreground="$Function" />
+  <Color name="Type" foreground="$Type" />
+  <Color name="Number" foreground="$Number" />
+  <Color name="Variable" foreground="$Variable" />
+
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin="--" />
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String" multiline="true" begin="N?'" end="'" />
+    <!-- [bracketed identifiers] are never keywords -->
+    <Span begin="\[" end="\]" />
+
+    <Keywords color="Function">
+      <Word>ABS</Word><Word>ACOS</Word><Word>APPROX_COUNT_DISTINCT</Word><Word>APPROX_PERCENTILE_CONT</Word><Word>APPROX_PERCENTILE_DISC</Word><Word>APP_NAME</Word><Word>ASCII</Word><Word>ASIN</Word>
+      <Word>ATAN</Word><Word>ATN2</Word><Word>AVG</Word><Word>BINARY_CHECKSUM</Word><Word>CAST</Word><Word>CEILING</Word><Word>CHARINDEX</Word><Word>CHECKSUM</Word>
+      <Word>CHECKSUM_AGG</Word><Word>CHOOSE</Word><Word>COALESCE</Word><Word>COLLATE</Word><Word>COL_LENGTH</Word><Word>COL_NAME</Word><Word>COMPRESS</Word><Word>CONCAT</Word>
+      <Word>CONCAT_WS</Word><Word>CONTEXT_INFO</Word><Word>CONVERT</Word><Word>COS</Word><Word>COT</Word><Word>COUNT</Word><Word>COUNT_BIG</Word><Word>CUME_DIST</Word>
+      <Word>DATALENGTH</Word><Word>DATEADD</Word><Word>DATEDIFF</Word><Word>DATEDIFF_BIG</Word><Word>DATEFROMPARTS</Word><Word>DATENAME</Word><Word>DATEPART</Word><Word>DATETIME2FROMPARTS</Word>
+      <Word>DATETIMEFROMPARTS</Word><Word>DATETIMEOFFSETFROMPARTS</Word><Word>DATETRUNC</Word><Word>DATE_BUCKET</Word><Word>DAY</Word><Word>DB_ID</Word><Word>DB_NAME</Word><Word>DECOMPRESS</Word>
+      <Word>DEGREES</Word><Word>DENSE_RANK</Word><Word>DIFFERENCE</Word><Word>EOMONTH</Word><Word>ERROR_LINE</Word><Word>ERROR_MESSAGE</Word><Word>ERROR_NUMBER</Word><Word>ERROR_PROCEDURE</Word>
+      <Word>ERROR_SEVERITY</Word><Word>ERROR_STATE</Word><Word>EXP</Word><Word>FIRST_VALUE</Word><Word>FLOOR</Word><Word>FORMAT</Word><Word>FORMATMESSAGE</Word><Word>GETDATE</Word>
+      <Word>GETUTCDATE</Word><Word>GREATEST</Word><Word>GROUPING</Word><Word>GROUPING_ID</Word><Word>HASHBYTES</Word><Word>HOST_NAME</Word><Word>IDENT_CURRENT</Word><Word>IIF</Word>
+      <Word>ISDATE</Word><Word>ISJSON</Word><Word>ISNULL</Word><Word>ISNUMERIC</Word><Word>JSON_ARRAY</Word><Word>JSON_MODIFY</Word><Word>JSON_OBJECT</Word><Word>JSON_QUERY</Word>
+      <Word>JSON_VALUE</Word><Word>LAG</Word><Word>LAST_VALUE</Word><Word>LEAD</Word><Word>LEAST</Word><Word>LEN</Word><Word>LOG</Word><Word>LOG10</Word>
+      <Word>LOWER</Word><Word>LTRIM</Word><Word>MAX</Word><Word>MIN</Word><Word>MONTH</Word><Word>NEWID</Word><Word>NEWSEQUENTIALID</Word>
+      <Word>NTILE</Word><Word>NULLIF</Word><Word>OBJECT_ID</Word><Word>OBJECT_NAME</Word><Word>OBJECT_SCHEMA_NAME</Word><Word>OPENJSON</Word><Word>PARSE</Word><Word>PATINDEX</Word>
+      <Word>PERCENTILE_CONT</Word><Word>PERCENTILE_DISC</Word><Word>PERCENT_RANK</Word><Word>PI</Word><Word>POWER</Word><Word>QUOTENAME</Word><Word>RADIANS</Word><Word>RAND</Word>
+      <Word>RANK</Word><Word>REPLACE</Word><Word>REPLICATE</Word><Word>REVERSE</Word><Word>ROUND</Word><Word>ROWCOUNT_BIG</Word><Word>ROW_NUMBER</Word><Word>RTRIM</Word>
+      <Word>SCHEMA_ID</Word><Word>SCHEMA_NAME</Word><Word>SCOPE_IDENTITY</Word><Word>SESSION_CONTEXT</Word><Word>SIGN</Word><Word>SIN</Word><Word>SMALLDATETIMEFROMPARTS</Word><Word>SOUNDEX</Word>
+      <Word>SPACE</Word><Word>SQRT</Word><Word>SQUARE</Word><Word>STDEV</Word><Word>STDEVP</Word><Word>STR</Word><Word>STRING_AGG</Word><Word>STRING_ESCAPE</Word>
+      <Word>STRING_SPLIT</Word><Word>STUFF</Word><Word>SUBSTRING</Word><Word>SUM</Word><Word>SUSER_NAME</Word><Word>SUSER_SNAME</Word><Word>SWITCHOFFSET</Word><Word>SYSDATETIME</Word>
+      <Word>SYSDATETIMEOFFSET</Word><Word>SYSUTCDATETIME</Word><Word>TAN</Word><Word>TIMEFROMPARTS</Word><Word>TODATETIMEOFFSET</Word><Word>TRANSLATE</Word><Word>TRIM</Word><Word>TRY_CAST</Word>
+      <Word>TRY_CONVERT</Word><Word>TRY_PARSE</Word><Word>TYPE_NAME</Word><Word>UNICODE</Word><Word>UPPER</Word><Word>USER_NAME</Word><Word>VAR</Word><Word>VARP</Word>
+      <Word>XACT_STATE</Word><Word>YEAR</Word>
+    </Keywords>
+
+    <Keywords color="Keyword">
+      <Word>ADD</Word><Word>ALL</Word><Word>ALTER</Word><Word>AND</Word><Word>ANSI_NULLS</Word><Word>ANY</Word><Word>APPLY</Word><Word>AS</Word>
+      <Word>ASC</Word><Word>AUTHORIZATION</Word><Word>BACKUP</Word><Word>BEGIN</Word><Word>BETWEEN</Word><Word>BREAK</Word><Word>BROWSE</Word><Word>BULK</Word>
+      <Word>BY</Word><Word>CASCADE</Word><Word>CASE</Word><Word>CATCH</Word><Word>CHECK</Word><Word>CHECKPOINT</Word><Word>CLOSE</Word><Word>CLUSTERED</Word>
+      <Word>COLUMN</Word><Word>COMMIT</Word><Word>COMPUTE</Word><Word>CONCAT_NULL_YIELDS_NULL</Word><Word>CONSTRAINT</Word><Word>CONTAINS</Word><Word>CONTAINSTABLE</Word><Word>CONTINUE</Word>
+      <Word>CREATE</Word><Word>CROSS</Word><Word>CURRENT</Word><Word>CURRENT_DATE</Word><Word>CURRENT_TIME</Word><Word>CURRENT_TIMESTAMP</Word><Word>CURRENT_USER</Word><Word>CURSOR</Word>
+      <Word>DATABASE</Word><Word>DBCC</Word><Word>DEALLOCATE</Word><Word>DECLARE</Word><Word>DEFAULT</Word><Word>DELETE</Word><Word>DENY</Word><Word>DESC</Word>
+      <Word>DISK</Word><Word>DISTINCT</Word><Word>DISTRIBUTED</Word><Word>DOUBLE</Word><Word>DROP</Word><Word>DUMP</Word><Word>ELSE</Word><Word>END</Word>
+      <Word>ERRLVL</Word><Word>ESCAPE</Word><Word>EXCEPT</Word><Word>EXEC</Word><Word>EXECUTE</Word><Word>EXISTS</Word><Word>EXIT</Word><Word>EXTERNAL</Word>
+      <Word>FETCH</Word><Word>FILE</Word><Word>FILLFACTOR</Word><Word>FIRST</Word><Word>FOLLOWING</Word><Word>FOR</Word><Word>FOREIGN</Word><Word>FREETEXT</Word>
+      <Word>FREETEXTTABLE</Word><Word>FROM</Word><Word>FULL</Word><Word>FUNCTION</Word><Word>GO</Word><Word>GOTO</Word><Word>GRANT</Word><Word>GROUP</Word>
+      <Word>HASH</Word><Word>HAVING</Word><Word>HOLDLOCK</Word><Word>IDENTITY</Word><Word>IDENTITYCOL</Word><Word>IDENTITY_INSERT</Word><Word>IF</Word><Word>IN</Word>
+      <Word>INCLUDE</Word><Word>INDEX</Word><Word>INNER</Word><Word>INSERT</Word><Word>INTERSECT</Word><Word>INTO</Word><Word>IS</Word><Word>JOIN</Word>
+      <Word>KEY</Word><Word>KILL</Word><Word>LAST</Word><Word>LEFT</Word><Word>LIKE</Word><Word>LINENO</Word><Word>LOAD</Word><Word>LOOP</Word>
+      <Word>MATCHED</Word><Word>MAXDOP</Word><Word>MERGE</Word><Word>NATIONAL</Word><Word>NEXT</Word><Word>NOCHECK</Word><Word>NOCOUNT</Word><Word>NOLOCK</Word>
+      <Word>NONCLUSTERED</Word><Word>NOT</Word><Word>NOWAIT</Word><Word>NULL</Word><Word>OF</Word><Word>OFF</Word><Word>OFFSET</Word><Word>OFFSETS</Word>
+      <Word>ON</Word><Word>ONLY</Word><Word>OPEN</Word><Word>OPENDATASOURCE</Word><Word>OPENQUERY</Word><Word>OPENROWSET</Word><Word>OPENXML</Word><Word>OPTION</Word>
+      <Word>OR</Word><Word>ORDER</Word><Word>OUTER</Word><Word>OUTPUT</Word><Word>OVER</Word><Word>PARTITION</Word><Word>PERCENT</Word><Word>PERSISTED</Word>
+      <Word>PIVOT</Word><Word>PLAN</Word><Word>PRECEDING</Word><Word>PRECISION</Word><Word>PRIMARY</Word><Word>PRINT</Word><Word>PROC</Word><Word>PROCEDURE</Word>
+      <Word>PUBLIC</Word><Word>QUOTED_IDENTIFIER</Word><Word>RAISERROR</Word><Word>RANGE</Word><Word>READ</Word><Word>READTEXT</Word><Word>READUNCOMMITTED</Word><Word>RECOMPILE</Word>
+      <Word>RECONFIGURE</Word><Word>REFERENCES</Word><Word>REPLICATION</Word><Word>RESTORE</Word><Word>RESTRICT</Word><Word>RETURN</Word><Word>RETURNS</Word><Word>REVERT</Word>
+      <Word>REVOKE</Word><Word>RIGHT</Word><Word>ROLLBACK</Word><Word>ROW</Word><Word>ROWCOUNT</Word><Word>ROWGUIDCOL</Word><Word>ROWS</Word><Word>RULE</Word>
+      <Word>SAVE</Word><Word>SCHEMA</Word><Word>SELECT</Word><Word>SEMANTICKEYPHRASETABLE</Word><Word>SEMANTICSIMILARITYDETAILSTABLE</Word><Word>SEMANTICSIMILARITYTABLE</Word><Word>SESSION_USER</Word><Word>SET</Word>
+      <Word>SETUSER</Word><Word>SHUTDOWN</Word><Word>SOME</Word><Word>STATISTICS</Word><Word>SYSTEM_TIME</Word><Word>SYSTEM_USER</Word><Word>TABLE</Word><Word>TABLESAMPLE</Word>
+      <Word>TEXTSIZE</Word><Word>THEN</Word><Word>THROW</Word><Word>TIES</Word><Word>TO</Word><Word>TOP</Word><Word>TRAN</Word><Word>TRANSACTION</Word>
+      <Word>TRIGGER</Word><Word>TRUNCATE</Word><Word>TRY</Word><Word>TSEQUAL</Word><Word>UNBOUNDED</Word><Word>UNION</Word><Word>UNIQUE</Word><Word>UNPIVOT</Word>
+      <Word>UPDATE</Word><Word>UPDATETEXT</Word><Word>USE</Word><Word>USER</Word><Word>VALUES</Word><Word>VARYING</Word><Word>VIEW</Word><Word>WAITFOR</Word>
+      <Word>WHEN</Word><Word>WHERE</Word><Word>WHILE</Word><Word>WITH</Word><Word>WITHIN</Word><Word>WRITETEXT</Word><Word>XACT_ABORT</Word><Word>ZONE</Word>
+    </Keywords>
+
+    <Keywords color="Type">
+      <Word>bigint</Word><Word>binary</Word><Word>bit</Word><Word>char</Word><Word>date</Word><Word>datetime</Word><Word>datetime2</Word><Word>datetimeoffset</Word>
+      <Word>decimal</Word><Word>float</Word><Word>geography</Word><Word>geometry</Word><Word>hierarchyid</Word><Word>image</Word><Word>int</Word><Word>json</Word>
+      <Word>money</Word><Word>nchar</Word><Word>ntext</Word><Word>numeric</Word><Word>nvarchar</Word><Word>real</Word><Word>rowversion</Word><Word>smalldatetime</Word>
+      <Word>smallint</Word><Word>smallmoney</Word><Word>sql_variant</Word><Word>sysname</Word><Word>text</Word><Word>time</Word><Word>timestamp</Word><Word>tinyint</Word>
+      <Word>uniqueidentifier</Word><Word>varbinary</Word><Word>varchar</Word><Word>vector</Word><Word>xml</Word>
+    </Keywords>
+
+
+    <Rule color="Variable">@@?\w+</Rule>
+    <Rule color="Number">\b0x[0-9a-fA-F]+|\b\d+(\.\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

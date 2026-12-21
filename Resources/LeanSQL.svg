@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- LeanSQL icon, concept B: the cylinder prompt on a transparent background -->
+  <g transform="translate(128 128) scale(1.45) translate(-128 -128)">
+    <path d="M58 80 v96 a70 24 0 0 0 140 0 v-96" fill="#1F3A5F" stroke="#4C9AFF" stroke-width="14"/>
+    <ellipse cx="128" cy="80" rx="70" ry="24" fill="#4C9AFF"/>
+    <path d="M96 124 l24 20 l-24 20" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M132 168 h32" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round"/>
+  </g>
+</svg>

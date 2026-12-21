@@ -1,0 +1,28 @@
+<UserControl x:Class="LeanSQL.Views.QueryTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:views="clr-namespace:LeanSQL.Views"
+             Background="{DynamicResource Lean.AppBg}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="EditorRow" Height="*" MinHeight="60" />
+            <RowDefinition x:Name="ResultsRow" Height="0" />
+        </Grid.RowDefinitions>
+
+        <ae:TextEditor x:Name="Editor"
+                       FontFamily="{StaticResource CodeFont}"
+                       FontSize="14"
+                       ShowLineNumbers="True"
+                       Background="{DynamicResource Lean.AppBg}"
+                       Foreground="{DynamicResource Lean.TextBrush}"
+                       LineNumbersForeground="{DynamicResource Lean.LineNumberBrush}"
+                       Padding="6,6,0,0"
+                       WordWrap="False"
+                       HorizontalScrollBarVisibility="Auto"
+                       VerticalScrollBarVisibility="Auto" />
+
+        <!-- Hidden until the first run; then folds to its heading (click it, or Ctrl+R); drag its top edge to resize -->
+        <views:ResultsArea x:Name="ResultsArea" Grid.Row="1" />
+    </Grid>
+</UserControl>

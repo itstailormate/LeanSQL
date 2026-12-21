@@ -1,0 +1,151 @@
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using LeanSQL.Builder.Import;
+using LeanSQL.Services;
+using LeanSQL.Services.Plans;
+using LeanSQL.Views.Editing;
+using Microsoft.Win32;
+
+namespace LeanSQL.Views;
+
+/// <summary>
+/// One query window: editor on top, results below (the results panel owns the connection,
+/// kept open like SSMS so temp tables and SET options survive between runs).
+/// </summary>
+public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
+{
+    private static int _counter;
+
+    private readonly string _defaultTitle;
+
+    private readonly Subscriptions _events = new();
+
+    public ServerSession Session { get; }
+    public string Database => Results.Database;
+    public string? FilePath { get; private set; }
+    public bool IsDirty { get; private set; }
+    private ResultsPanel Results => ResultsArea.Results;
+    ResultsPanel IRunnableTab.Results => Results;
+
+    public string Title => FilePath != null ? Path.GetFileName(FilePath) : _defaultTitle;
+    public string Header => Title + (IsDirty ? " •" : "");
+    public string HeaderToolTip => $"{Session.Server} · {Database}" + (FilePath != null ? $"\n{FilePath}" : "");
+    public int CaretLine => Editor.TextArea.Caret.Line;
+    public int CaretColumn => Editor.TextArea.Caret.Column;
+
+    /// <summary>Title, dirty flag, running state, database or status changed.</summary>
+    public event EventHandler? StateChanged;
+    public event EventHandler? CaretMoved;
+
+    /// <param name="text">Initial editor text; does not mark the tab as changed.</param>
+    public QueryTab(ServerSession session, string? database, string? text = null, string? filePath = null)
+    {
+        InitializeComponent();
+        _defaultTitle = $"Query {++_counter}";
+        Session = session;
+        Results.Attach(session, string.IsNullOrWhiteSpace(database) ? session.DefaultDatabase : database);
+        Results.StateChanged += (_, _) => Raise();
+        ResultsArea.Attach(ResultsRow, EditorRow, 300, hiddenUntilFirstRun: true);
+        Results.ErrorLineActivated += (_, line) => GoToLine(line);
+        FilePath = filePath;
+
+        SqlEditor.Configure(Editor);
+        EditorDrop.Attach(Editor); // tables and columns dragged from the explorer insert their names
+        _ = new SqlCompletion(Editor, session, () => Database); // lives as long as the editor (event handlers)
+        _smartAssist = new SmartAssist(Editor, session, () => Database);
+        _events.OnThemeChanged(OnThemeChanged);
+
+        if (text != null) Editor.Text = text; // before the handler below, so it doesn't count as an edit
+        Editor.TextChanged += (_, _) =>
+        {
+            if (IsDirty) return;
+            IsDirty = true;
+            Raise();
+        };
+        Editor.TextArea.Caret.PositionChanged += (_, _) => CaretMoved?.Invoke(this, EventArgs.Empty);
+        Loaded += (_, _) => Editor.Focus();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => SqlEditor.ApplyTheme(Editor);
+
+    // ───────────────────────────── running queries ─────────────────────────────
+
+    /// <summary>Runs the selection, or the whole script when nothing is selected.</summary>
+    public Task ExecuteAsync(RunMode mode = RunMode.Normal)
+    {
+        var hasSelection = Editor.SelectionLength > 0;
+        var script = hasSelection ? Editor.SelectedText : Editor.Text;
+        var lineOffset = hasSelection ? Editor.Document.GetLineByOffset(Editor.SelectionStart).LineNumber - 1 : 0;
+        return Results.RunAsync(script, lineOffset, mode: mode);
+    }
+
+
+    public async Task ChangeDatabaseAsync(string database)
+    {
+        await Results.ChangeDatabaseAsync(database);
+        _smartAssist.Recheck(); // names are checked against the tab's database
+    }
+
+    private readonly SmartAssist _smartAssist;
+
+    private void GoToLine(int line)
+    {
+        line = Math.Min(line, Editor.Document.LineCount);
+        Editor.TextArea.Caret.Line = line;
+        Editor.TextArea.Caret.Column = 1;
+        Editor.ScrollToLine(line);
+        Editor.Focus();
+    }
+
+    public void ToggleResults() => ResultsArea.Toggle();
+
+    // ───────────────────────────── files ─────────────────────────────
+
+    /// <summary>The SQL to open in the query builder: the selection, or the statement at the cursor.</summary>
+    public string BuilderSource() =>
+        Editor.SelectionLength > 0 ? Editor.SelectedText : SqlImport.StatementAt(Editor.Text, Editor.CaretOffset);
+
+    public void InsertText(string text)
+    {
+        Editor.Document.Insert(Editor.CaretOffset, text);
+        Editor.Focus();
+    }
+
+    public bool Save(bool saveAs)
+    {
+        if (SqlFile.Save(this, FilePath, Title, Editor.Text, saveAs) is not { } path) return false;
+        FilePath = path;
+        IsDirty = false;
+        Raise();
+        return true;
+    }
+
+    /// <summary>Asks to stop a running query and to save changes. Returns false if the user backed out.</summary>
+    public bool ConfirmClose()
+    {
+        var owner = Window.GetWindow(this);
+        if (Results.IsRunning &&
+            !ThemedDialog.Confirm(owner, DialogKind.Warning, $"{Title} is still running",
+                "Closing it cancels the query.", "Cancel query and close", "Keep running"))
+            return false;
+
+        if (!IsDirty) return true;
+        return ThemedDialog.Ask(owner, DialogKind.Question, $"Save changes to {Title}?",
+                   "Your edits will be lost if you don't save them.", "Save", "Don't save") switch
+        {
+            DialogChoice.Primary => Save(saveAs: false),
+            DialogChoice.Secondary => true,
+            _ => false
+        };
+    }
+
+    public void Dispose()
+    {
+        _events.Dispose();
+        Results.Dispose();
+    }
+
+    private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
+}

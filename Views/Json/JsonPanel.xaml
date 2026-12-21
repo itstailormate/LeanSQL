@@ -1,0 +1,144 @@
+<UserControl x:Class="LeanSQL.Views.Json.JsonPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:json="clr-namespace:LeanSQL.Views.Json"
+             Background="{DynamicResource Lean.AppBg}">
+    <UserControl.Resources>
+        <Style x:Key="SmallText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Lean.MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Which value: column, row, size; close -->
+        <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource Lean.LineBrush}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="Close the JSON viewer" />
+                <TextBlock Text="{}{ }" FontFamily="{StaticResource CodeFont}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Syntax.Function}" />
+                <TextBlock x:Name="ColumnText" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0"
+                           TextTrimming="CharacterEllipsis" MaxWidth="180" />
+                <TextBlock x:Name="WhereText" Style="{StaticResource SmallText}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <!-- View, rows, find, expand, copy -->
+        <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource Lean.LineBrush}">
+            <StackPanel>
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,8,0">
+                        <UniformGrid Columns="2">
+                            <RadioButton x:Name="TreeMode" GroupName="jsonView" Content="Tree" Style="{StaticResource Segment}" IsChecked="True"
+                                         Checked="ViewMode_Checked" />
+                            <RadioButton x:Name="TextMode" GroupName="jsonView" Content="Text" Style="{StaticResource Segment}"
+                                         Checked="ViewMode_Checked" />
+                        </UniformGrid>
+                    </Border>
+                    <Button DockPanel.Dock="Right" Content="Copy ▾" Style="{StaticResource SmallButton}" Click="CopyMenu_Click" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PrevRowButton" Content="◂" Style="{StaticResource SmallButton}" Margin="0,0,2,0" Click="PrevRow_Click"
+                                ToolTip="The same column, one row up" />
+                        <Button x:Name="NextRowButton" Content="▸" Style="{StaticResource SmallButton}" Margin="0,0,8,0" Click="NextRow_Click"
+                                ToolTip="The same column, one row down" />
+                        <CheckBox x:Name="FollowBox" Content="Follow the grid" MinWidth="0" FontSize="12" VerticalAlignment="Center" IsChecked="True"
+                                  ToolTip="Show the row you select in the results" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel x:Name="TreeTools" Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Content="Collapse" Style="{StaticResource SmallButton}" Margin="4,0,0,0" Click="CollapseAll_Click" />
+                    <Button DockPanel.Dock="Right" Content="Expand all" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Click="ExpandAll_Click" />
+                    <TextBlock x:Name="FindCount" DockPanel.Dock="Right" Style="{StaticResource SmallText}" Margin="6,0,0,0" />
+                    <TextBox x:Name="FindBox" FontSize="12" KeyDown="FindBox_KeyDown" TextChanged="FindBox_TextChanged"
+                             ToolTip="Find a key or value; Enter for the next match" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Status: valid or not, size -->
+        <Border DockPanel.Dock="Bottom" Padding="10,4" Background="{DynamicResource Lean.ChromeBg}" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource Lean.LineBrush}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="StatusDot" Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" Style="{StaticResource SmallText}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- The selected value: its path, SQL to read it, and an array of objects as a table -->
+        <Border x:Name="DetailsPane" DockPanel.Dock="Bottom" Padding="10,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Lean.LineBrush}"
+                Background="{DynamicResource Lean.PanelBg}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="DetailsTitle" Style="{StaticResource PanelHeading}" />
+                <TextBox x:Name="PathBox" Margin="0,6,0,0" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                         BorderThickness="0" Background="Transparent" Padding="0" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="CopyPathButton" Content="Copy path" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopyPath_Click" />
+                    <Button x:Name="CopySqlButton" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopySql_Click" />
+                    <Button Content="Copy value" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopyNode_Click" />
+                </WrapPanel>
+                <DataGrid x:Name="ArrayGrid" Style="{StaticResource ResultGrid}" MaxHeight="220" Margin="0,4,0,0" RowHeaderWidth="0"
+                          HeadersVisibility="Column" Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <TreeView x:Name="Tree" BorderThickness="0" Background="{DynamicResource Lean.AppBg}" Padding="4,6"
+                      VirtualizingPanel.IsVirtualizing="False" SelectedItemChanged="Tree_SelectedItemChanged"
+                      TreeViewItem.Selected="TreeItem_Selected">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                        <Setter Property="Padding" Value="2,0" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate DataType="{x:Type json:JsonNode}" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Height="22">
+                            <TextBlock Text="{Binding Key}" FontFamily="{StaticResource CodeFont}" FontSize="12.5" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Syntax.Variable}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsArrayItem}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Lean.MutedBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text=": " FontFamily="{StaticResource CodeFont}" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Lean.MutedBrush}" />
+                            <TextBlock Text="{Binding ValueText}" Foreground="{Binding ValueBrush}" FontFamily="{StaticResource CodeFont}"
+                                       FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Summary}" Margin="8,0,0,0" FontSize="11.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Lean.MutedBrush}" />
+                            <Button Content="Parse inner" Style="{StaticResource SmallButton}" Margin="8,0,0,0" Padding="6,0" MinHeight="18"
+                                    FontSize="11" Click="ParseInner_Click" ToolTip="This text holds JSON: open it as JSON">
+                                <Button.Visibility>
+                                    <Binding Path="CanParseInner">
+                                        <Binding.Converter>
+                                            <BooleanToVisibilityConverter />
+                                        </Binding.Converter>
+                                    </Binding>
+                                </Button.Visibility>
+                            </Button>
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <ae:TextEditor x:Name="TextView" Visibility="Collapsed" IsReadOnly="True" ShowLineNumbers="True" WordWrap="False"
+                           FontFamily="{StaticResource CodeFont}" FontSize="12.5" Padding="6,6,0,0"
+                           Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                           LineNumbersForeground="{DynamicResource Lean.LineNumberBrush}"
+                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+        </Grid>
+    </DockPanel>
+</UserControl>

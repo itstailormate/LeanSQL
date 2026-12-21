@@ -1,0 +1,146 @@
+<Window x:Class="LeanSQL.Views.Builder.CaseDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/Resources/LeanSQL.ico"
+        Title="CASE column"
+        Width="820"
+        SizeToContent="Height"
+        MaxHeight="820"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Lean.PanelBg}"
+        Foreground="{DynamicResource Lean.TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Lean.FooterBg}"
+                BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="0,1,0,0" Padding="22,12">
+            <DockPanel>
+                <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Remove column" Style="{StaticResource ToolButton}"
+                        Foreground="{DynamicResource Lean.ErrorBrush}" Click="Remove_Click" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Style="{StaticResource ToolButton}" MinWidth="84" IsCancel="True" />
+                    <Button Content="Apply" Style="{StaticResource AccentToolButton}" MinWidth="84" Margin="0" IsDefault="True" Click="Apply_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,20,24,18">
+                <TextBlock Text="CASE column" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}" TextWrapping="Wrap"
+                           Text="The WHEN legs are checked in order; the first one that matches gives the value. If none match, ELSE is used (or NULL)." />
+
+                <ItemsControl x:Name="LegsList" Margin="0,16,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,10" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                                    Background="{DynamicResource Lean.RaisedBg}" BorderBrush="{DynamicResource Lean.LineStrongBrush}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove this WHEN leg"
+                                                Click="RemoveLeg_Click" />
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="0" />
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding Conditions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="64" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="128" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="34" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <!-- First condition reads "WHEN", later ones choose AND / OR -->
+                                                    <TextBlock Text="WHEN" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
+                                                               Foreground="{DynamicResource Syntax.Keyword}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <Button Content="{Binding Connector}" Margin="0,0,6,0" HorizontalAlignment="Stretch"
+                                                            FontFamily="{StaticResource CodeFont}" Click="Connector_Click"
+                                                            ToolTip="Click to switch between AND and OR">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SmallButton}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+
+                                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Tables}" SelectedItem="{Binding Table}" Margin="0,0,6,0"
+                                                              FontSize="12" ToolTip="Source" />
+                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding ColumnNames}" SelectedItem="{Binding Column}" Margin="0,0,6,0"
+                                                              FontFamily="{StaticResource CodeFont}" FontSize="12" ToolTip="Column" />
+                                                    <ComboBox Grid.Column="3" ItemsSource="{Binding Operators}" DisplayMemberPath="Text" SelectedValuePath="Op"
+                                                              SelectedValue="{Binding Op}" Margin="0,0,6,0" FontSize="12" />
+                                                    <StackPanel Grid.Column="4" Visibility="{Binding ValueVisibility}">
+                                                        <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                                 ToolTip="A value, quoted for you from the column type. IN: a comma list. Start with = for a SQL expression." />
+                                                        <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                                 Margin="0,4,0,0" ToolTip="Upper bound (BETWEEN … AND this)" Visibility="{Binding Value2Visibility}" />
+                                                    </StackPanel>
+
+                                                    <Button Grid.Column="5" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
+                                                            HorizontalAlignment="Right" Click="RemoveCondition_Click" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="+ Condition" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="64,0,0,8"
+                                            Click="AddCondition_Click" />
+
+                                    <DockPanel>
+                                        <TextBlock Text="THEN" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
+                                                   Foreground="{DynamicResource Syntax.Keyword}" />
+                                        <TextBox Text="{Binding Then, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                 ToolTip="The value when this leg matches. Text is quoted for you; numbers and NULL stay as typed; start with = for SQL, e.g. =r.FNAVN" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="+ WHEN leg" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Click="AddLeg_Click" />
+
+                <DockPanel Margin="0,16,0,0">
+                    <TextBlock Text="ELSE" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
+                               Foreground="{DynamicResource Syntax.Keyword}" />
+                    <TextBox x:Name="ElseBox" FontFamily="{StaticResource CodeFont}" FontSize="12" TextChanged="Else_TextChanged"
+                             ToolTip="The value when no leg matches. Leave empty for NULL." />
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="AS" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
+                               Foreground="{DynamicResource Syntax.Keyword}" />
+                    <TextBox x:Name="AliasBox" FontSize="12" TextChanged="Alias_TextChanged"
+                             ToolTip="Name of the column in the result" />
+                </DockPanel>
+                <TextBlock Margin="64,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
+                           Text="THEN and ELSE values are quoted for you ('Active' → N'Active'); numbers and NULL stay as typed. Start with = to type SQL, e.g. =r.FNAVN or =GETDATE()." />
+
+                <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+                <Border Padding="12,10" CornerRadius="8" BorderThickness="1"
+                        Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                    <TextBlock x:Name="Preview" FontFamily="{StaticResource CodeFont}" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock x:Name="ErrorText" Margin="0,10,0,0" Foreground="{DynamicResource Lean.ErrorBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -1,0 +1,211 @@
+using System.Windows;
+using System.Windows.Input;
+using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Rendering;
+using LeanSQL.Services;
+
+namespace LeanSQL.Views.Editing;
+
+/// <summary>
+/// Autocomplete in a query tab's editor. The list opens once per word: after its second letter, right
+/// after "alias." (that table's columns) or "schema." (that schema's tables), or with its shortcut (Ctrl+Space); then it
+/// filters as you type and closes at a space or punctuation. Esc closes it for the rest of the word.
+/// ↑ ↓ PgUp PgDn move, Tab or Enter insert. A function is inserted with its brackets, the caret inside.
+/// </summary>
+public sealed class SqlCompletion
+{
+    private readonly TextEditor _editor;
+    private readonly ServerSession _session;
+    private readonly Func<string> _database;
+    private readonly CompletionPopup _popup;
+
+    private List<CompletionEntry>? _entries; // what the open list offers, before filtering
+    private int _start = -1;                // where the word being completed starts; -1 when closed
+    private int _dismissedStart = -1;       // the word whose list was closed with Esc
+    private int _request;                   // the latest open: an older, slower catalog load is dropped
+
+    public SqlCompletion(TextEditor editor, ServerSession session, Func<string> database)
+    {
+        _editor = editor;
+        _session = session;
+        _database = database;
+        var area = editor.TextArea;
+        _popup = new CompletionPopup(area.TextView, editor.FontFamily, editor.FontSize * 0.95);
+        _popup.Chosen += (_, entry) => Insert(entry);
+
+        area.TextEntered += OnTextEntered;
+        area.PreviewKeyDown += OnPreviewKeyDown;
+        area.Caret.PositionChanged += (_, _) => Refilter();
+        area.LostKeyboardFocus += (_, _) => Close();
+        area.TextView.ScrollOffsetChanged += (_, _) => Refilter();
+        editor.Loaded += (_, _) =>
+        {
+            if (Window.GetWindow(editor) is { } window) window.Deactivated += (_, _) => Close();
+        };
+        CompletionSource.Preload(session, database());
+    }
+
+    // ───────────────────────────── opening ─────────────────────────────
+
+    private void OnTextEntered(object? sender, TextCompositionEventArgs e)
+    {
+        if (e.Text.Length != 1 || !App.Settings.Autocomplete) return; // off in Settings: only its shortcut opens it
+        var ch = e.Text[0];
+        if (!IsWordChar(ch)) _dismissedStart = -1; // that word is done
+        if (ch == '.')
+        {
+            Close();
+            _ = OpenAsync(force: false);
+        }
+        else if (_start < 0 && IsWordChar(ch) && WordStart(_editor.CaretOffset) is var start
+                 && _editor.CaretOffset - start == 2 && start != _dismissedStart)
+            _ = OpenAsync(force: false);
+    }
+
+    private async Task OpenAsync(bool force)
+    {
+        var doc = _editor.Document;
+        var caret = _editor.CaretOffset;
+        if (!force && InStringOrComment(doc, caret)) return;
+
+        var start = WordStart(caret);
+        var qualifier = start > 0 && doc.GetCharAt(start - 1) == '.' ? QualifierBefore(doc, start - 1) : null;
+        if (!force && qualifier == null && caret - start < 2) return;
+
+        var request = ++_request;
+        _start = start;
+        // Scanning the script for tables, aliases and CTEs is regex work over the whole text: off the UI thread.
+        var text = doc.Text;
+        var database = _database();
+        var entries = await Task.Run(() => CompletionSource.EntriesAsync(_session, database, text, qualifier));
+        if (request != _request || _start != start) return; // closed or reopened meanwhile
+        _entries = entries;
+        Refilter();
+    }
+
+    // ───────────────────────────── while open ─────────────────────────────
+
+    /// <summary>Filters by the word typed so far; closes once the caret leaves the word.</summary>
+    private void Refilter()
+    {
+        if (_start < 0) return;
+        var doc = _editor.Document;
+        var caret = _editor.CaretOffset;
+        if (caret < _start || caret > doc.TextLength || doc.GetText(_start, caret - _start).Any(c => !IsWordChar(c)))
+        {
+            Close();
+            return;
+        }
+        if (_entries == null) return; // still loading
+
+        var matches = CompletionSource.Filter(_entries, doc.GetText(_start, caret - _start).TrimStart('['));
+        var view = _editor.TextArea.TextView;
+        view.EnsureVisualLines();
+        var corner = view.GetVisualPosition(new TextViewPosition(doc.GetLocation(_start)), VisualYPosition.LineBottom) - view.ScrollOffset;
+        if (matches.Count == 0 || corner.Y < 0 || corner.Y > view.ActualHeight) _popup.Hide();
+        else _popup.Show(matches, corner);
+    }
+
+    private void Close()
+    {
+        _start = -1;
+        _entries = null;
+        _request++;
+        _popup.Hide();
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (KeyBindings.Matches(AppCommand.Autocomplete, e))
+        {
+            e.Handled = true;
+            if (_start < 0) _ = OpenAsync(force: true);
+            return;
+        }
+        if (!_popup.IsOpen) return;
+
+        switch (e.Key)
+        {
+            case Key.Down: _popup.Move(+1); break;
+            case Key.Up: _popup.Move(-1); break;
+            case Key.PageDown: _popup.Move(+12); break;
+            case Key.PageUp: _popup.Move(-12); break;
+            case Key.Tab or Key.Enter when Keyboard.Modifiers == ModifierKeys.None && _popup.Selected is { } entry:
+                Insert(entry);
+                break;
+            case Key.Escape:
+                _dismissedStart = _start;
+                Close();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Replaces the word with the entry. A function gets its brackets with the caret between them (after
+    /// them when it takes no arguments), unless a bracket already follows.
+    /// </summary>
+    private void Insert(CompletionEntry entry)
+    {
+        var doc = _editor.Document;
+        var start = _start;
+        var end = _editor.CaretOffset;
+        while (end < doc.TextLength && IsWordChar(doc.GetCharAt(end))) end++; // the rest of the word, when editing inside it
+        Close();
+        if (start < 0 || end < start) return;
+
+        var text = entry.Text;
+        var caretAfter = text.Length;
+        if (entry.Kind == EntryKind.Function && (end >= doc.TextLength || doc.GetCharAt(end) != '('))
+        {
+            var takesArguments = entry.Function is not { Parameters.Count: 0 };
+            text += "()";
+            caretAfter = takesArguments ? text.Length - 1 : text.Length;
+        }
+        doc.Replace(start, end - start, text);
+        _editor.CaretOffset = start + caretAfter;
+    }
+
+    // ───────────────────────────── text helpers ─────────────────────────────
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '#' or '@' or '$';
+
+    private int WordStart(int caret)
+    {
+        var doc = _editor.Document;
+        var start = caret;
+        while (start > 0 && IsWordChar(doc.GetCharAt(start - 1))) start--;
+        return start;
+    }
+
+    /// <summary>The name before a dot: o in "o.", dbo in "dbo.", [My Alias] in "[My Alias].".</summary>
+    private static string? QualifierBefore(TextDocument doc, int dot)
+    {
+        var end = dot;
+        if (end > 0 && doc.GetCharAt(end - 1) == ']')
+        {
+            var open = doc.Text.LastIndexOf('[', end - 1);
+            return open < 0 ? null : doc.GetText(open + 1, end - open - 2);
+        }
+        var start = end;
+        while (start > 0 && IsWordChar(doc.GetCharAt(start - 1))) start--;
+        return start == end ? null : doc.GetText(start, end - start);
+    }
+
+    /// <summary>A quick check that the caret isn't in a -- comment or a 'string' on its line.</summary>
+    private static bool InStringOrComment(TextDocument doc, int caret)
+    {
+        var line = doc.GetLineByOffset(caret);
+        var before = doc.GetText(line.Offset, caret - line.Offset);
+        var quotes = 0;
+        for (var i = 0; i < before.Length; i++)
+        {
+            if (before[i] == '\'') quotes++;
+            else if (quotes % 2 == 0 && before[i] == '-' && i + 1 < before.Length && before[i + 1] == '-') return true;
+        }
+        return quotes % 2 == 1;
+    }
+}

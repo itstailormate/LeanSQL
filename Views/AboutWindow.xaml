@@ -1,0 +1,72 @@
+<Window x:Class="LeanSQL.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/Resources/LeanSQL.ico"
+        Title="About LeanSQL"
+        Width="500"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Lean.PanelBg}"
+        Foreground="{DynamicResource Lean.TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Lean.FooterBg}"
+                BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource AccentToolButton}" MinWidth="84" Margin="0"
+                        IsDefault="True" IsCancel="True" />
+                <Button Content="Open data folder" Style="{StaticResource ToolButton}" HorizontalAlignment="Left"
+                        Click="OpenDataFolder_Click" ToolTip="Settings and favourites (no passwords)" />
+            </DockPanel>
+        </Border>
+
+        <StackPanel Margin="26,24,26,22">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="/Resources/LeanSQL-128.png" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="LeanSQL" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VersionText" Foreground="{DynamicResource Lean.SubtleTextBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="20"
+                       Text="A lightweight query client for SQL Server and Azure SQL. It keeps basic SSMS functionality (connecting, browsing objects, writing T-SQL and analyzing results) in a familiar format and UI, but drops all other non-essential functionality, focusing on being lightweight, fast, responsive and more streamlined." />
+
+            <Grid Margin="0,18,0,0" TextElement.FontSize="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.Resources>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                </Grid.Resources>
+
+                <TextBlock Text="Built with" Foreground="{DynamicResource Lean.SubtleTextBrush}" Margin="0,0,16,6" />
+                <TextBlock Grid.Column="1" Text=".NET 10 · WPF · Microsoft.Data.SqlClient · Azure.Identity · AvalonEdit" />
+
+                <TextBlock Grid.Row="1" Text="Your data" Foreground="{DynamicResource Lean.SubtleTextBrush}" Margin="0,0,16,6" />
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="DataText" />
+
+                <TextBlock Grid.Row="2" Text="Passwords" Foreground="{DynamicResource Lean.SubtleTextBrush}" Margin="0,0,16,6" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="Only if you choose to save one, in Windows Credential Manager" />
+
+                <TextBlock Grid.Row="3" Text="Source code" Foreground="{DynamicResource Lean.SubtleTextBrush}" Margin="0,0,16,6" />
+                <TextBlock Grid.Row="3" Grid.Column="1">
+                    <Hyperlink x:Name="SourceLink" Foreground="{DynamicResource Lean.AccentBrush}"
+                               RequestNavigate="SourceLink_RequestNavigate">GitHub</Hyperlink>
+                </TextBlock>
+            </Grid>
+        </StackPanel>
+    </DockPanel>
+</Window>

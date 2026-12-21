@@ -1,0 +1,176 @@
+<UserControl x:Class="LeanSQL.Views.QueryBuilderTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:views="clr-namespace:LeanSQL.Views"
+             xmlns:builder="clr-namespace:LeanSQL.Views.Builder"
+             Background="{DynamicResource Lean.AppBg}">
+    <DockPanel>
+        <!-- Block strip: CTEs, the parts of the result, Canvas / Flow -->
+        <Border DockPanel.Dock="Top" Padding="14,7" BorderThickness="0,0,0,1"
+                Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <RadioButton x:Name="CanvasMode" GroupName="mode" Content="▦ Canvas" MinWidth="0" MinHeight="26"
+                                 Padding="12,3" FontSize="12" Style="{StaticResource {x:Type ToggleButton}}" Checked="Mode_Checked"
+                                 ToolTip="Build the selected block by dragging tables and columns" />
+                    <RadioButton x:Name="FlowMode" GroupName="mode" Content="⇢ Flow" MinWidth="0" MinHeight="26"
+                                 Padding="12,3" FontSize="12" Style="{StaticResource {x:Type ToggleButton}}" Checked="Mode_Checked"
+                                 ToolTip="See how the whole query is built up, step by step" />
+                </StackPanel>
+                <WrapPanel x:Name="Strip" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Canvas (or flow), then the SQL and Results panes: each folds to its heading and is resized by dragging its top edge -->
+            <Grid x:Name="MainArea">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="CanvasRow" Height="*" MinHeight="120" />
+                    <RowDefinition x:Name="SqlRow" Height="240" />
+                    <RowDefinition x:Name="ResultsRow" Height="0" />
+                </Grid.RowDefinitions>
+
+                <!-- Canvas view: options bar + canvas of the selected block. Flow view: the whole statement. -->
+                <DockPanel x:Name="CanvasView">
+                    <!-- Query options of the selected block -->
+                    <Border x:Name="OptionsBar" DockPanel.Dock="Top" Padding="14,5" BorderThickness="0,0,0,1"
+                            Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                        <DockPanel>
+                            <TextBlock x:Name="GroupSummary" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource Lean.CteBrush}" />
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="QUERY OPTIONS" Style="{StaticResource PanelHeading}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                                <CheckBox x:Name="DistinctBox" Content="DISTINCT" MinWidth="0" Margin="0,0,18,0" VerticalAlignment="Center"
+                                          Click="Options_Changed" ToolTip="Leave out duplicate rows" />
+                                <CheckBox x:Name="TopBox" Content="TOP" MinWidth="0" VerticalAlignment="Center" Click="Options_Changed"
+                                          ToolTip="Return only the first rows" />
+                                <TextBox x:Name="TopValueBox" Width="64" Margin="8,0,12,0" VerticalAlignment="Center" FontSize="12"
+                                         TextChanged="TopValue_Changed" ToolTip="Number of rows (or percent), or a SQL expression" />
+                                <CheckBox x:Name="PercentBox" Content="PERCENT" MinWidth="0" Margin="0,0,12,0" VerticalAlignment="Center"
+                                          Click="Options_Changed" />
+                                <CheckBox x:Name="TiesBox" Content="WITH TIES" MinWidth="0" VerticalAlignment="Center" Click="Options_Changed"
+                                          ToolTip="Also return rows that tie with the last one. Needs a sort, and a query without UNION parts." />
+                            </WrapPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid>
+                        <ScrollViewer x:Name="CanvasScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                      views:SmoothScroll.Step="60" views:DragPan.Enabled="True">
+                            <Canvas x:Name="Surface" Width="4000" Height="3000" Background="{DynamicResource Lean.CanvasBrush}"
+                                    AllowDrop="True" DragOver="Surface_DragOver" Drop="Surface_Drop" />
+                        </ScrollViewer>
+
+
+                        <!-- A SELECT kept as written by an import -->
+                        <DockPanel x:Name="RawPanel" Visibility="Collapsed" Background="{DynamicResource Lean.AppBg}">
+                            <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,0,0,1"
+                                    Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Clear and start over" Style="{StaticResource SmallButton}"
+                                            Margin="6,0,0,0" VerticalAlignment="Center" Click="RawToVisual_Click"
+                                            ToolTip="Clear this SQL and build the SELECT on the canvas from scratch" />
+                                    <Button DockPanel.Dock="Right" Content="Try building it visually" Style="{StaticResource AccentToolButton}"
+                                            Margin="12,0,0,0" MinHeight="24" Padding="10,2" FontSize="12" VerticalAlignment="Center"
+                                            Click="RawRebuild_Click"
+                                            ToolTip="Open this SQL on the canvas again, e.g. after fixing what kept it as written" />
+                                    <TextBlock x:Name="RawReasonText" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                                </DockPanel>
+                            </Border>
+                            <ae:TextEditor x:Name="RawEditor" ShowLineNumbers="True" FontFamily="{StaticResource CodeFont}" FontSize="13"
+                                           Padding="12,8,0,0" Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                        </DockPanel>
+
+                        <Border x:Name="Hint" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,0,0,16" Padding="10,6"
+                                CornerRadius="6" BorderThickness="1" IsHitTestVisible="False"
+                                Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                            <TextBlock x:Name="HintText" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}" TextWrapping="Wrap" MaxWidth="700" />
+                        </Border>
+                    </Grid>
+                </DockPanel>
+                <ScrollViewer x:Name="FlowView" Visibility="Collapsed" HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto" views:SmoothScroll.Step="60" views:DragPan.Enabled="True"
+                              Background="{DynamicResource Lean.CanvasBrush}">
+                    <Canvas x:Name="FlowSurface" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" />
+                </ScrollViewer>
+
+                <DockPanel Grid.Row="1">
+                    <Grid DockPanel.Dock="Top">
+                    <Border Padding="12,6" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource Lean.LineBrush}" Background="{DynamicResource Lean.PanelBg}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <StackPanel x:Name="CanvasActions" Orientation="Horizontal">
+                                    <Button Content="Copy" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="CopySql_Click" />
+                                    <Button x:Name="PreviewButton" Content="Preview top 100" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
+                                            Click="Preview_Click" ToolTip="Run the query limited to 100 rows; results show below" />
+                                </StackPanel>
+                                <StackPanel x:Name="FlowActions" Orientation="Horizontal" Visibility="Collapsed">
+                                    <Button x:Name="EditStepButton" Content="Edit on canvas" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
+                                            Click="EditStep_Click" />
+                                    <Button x:Name="PreviewStepButton" Content="Preview top 100 up to this step" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
+                                            Click="PreviewStep_Click"
+                                            ToolTip="Run the query only up to the selected step and show the first 100 rows below: where do rows disappear?" />
+                                </StackPanel>
+                                <Button Content="Open in new query" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="OpenInQuery_Click"
+                                        ToolTip="Copy the SQL into a new query tab to edit it by hand" />
+                                <views:RunFrame x:Name="ExecuteFrame" Margin="-3,-3,-3,-3">
+                                    <views:ExecuteSplitButton x:Name="ExecuteButton" Compact="True" Description="Run the whole query here; the results show below" />
+                                </views:RunFrame>
+                            </StackPanel>
+                            <Border Style="{StaticResource PaneHeading}" MouseLeftButtonUp="SqlHeading_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="SqlChevron" Style="{StaticResource PaneChevron}" />
+                                    <TextBlock Style="{StaticResource PanelHeading}" VerticalAlignment="Center">
+                                        <Run x:Name="SqlTitle" Text="GENERATED SQL" /><Run x:Name="SqlSubtitle" Text="   updates as you build · read-only"
+                                             FontWeight="Normal" Foreground="{DynamicResource Lean.MutedBrush}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                    <Thumb x:Name="SqlGrip" Style="{StaticResource PaneGrip}" />
+                    </Grid>
+                    <ae:TextEditor x:Name="SqlView" IsReadOnly="True" ShowLineNumbers="False"
+                                   FontFamily="{StaticResource CodeFont}" FontSize="13" Padding="12,8,0,0"
+                                   Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                </DockPanel>
+
+                <!-- Results of Execute / Preview, run right here (hidden until the first run) -->
+                <views:ResultsArea x:Name="ResultsArea" Grid.Row="2" />
+            </Grid>
+
+            <!-- Right panel: Customizing (columns, WHERE, HAVING, ORDER BY) / Formatting -->
+            <Border x:Name="SidePanelHost" Grid.Column="1" Width="330" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Lean.LineBrush}"
+                    Background="{DynamicResource Lean.PanelBg}">
+                <Grid>
+                    <builder:SidePanel x:Name="RightPanel" />
+                    <!-- Folded: a slim strip; click it to bring the panel back -->
+                    <Border x:Name="SidePanelStrip" Visibility="Collapsed" Background="Transparent" Cursor="Hand" Padding="0,10,0,0"
+                            MouseLeftButtonUp="SidePanelStrip_Click" ToolTip="Show the panel">
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Style="{StaticResource PaneChevron}" Margin="0,0,0,12" HorizontalAlignment="Center">
+                                <Path.RenderTransform>
+                                    <RotateTransform Angle="90" />
+                                </Path.RenderTransform>
+                            </Path>
+                            <TextBlock x:Name="SidePanelStripText" Text="CUSTOMIZING" Style="{StaticResource PanelHeading}">
+                                <TextBlock.LayoutTransform>
+                                    <RotateTransform Angle="90" />
+                                </TextBlock.LayoutTransform>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

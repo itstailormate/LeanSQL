@@ -1,0 +1,66 @@
+<UserControl x:Class="LeanSQL.Views.ResultsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:json="clr-namespace:LeanSQL.Views.Json"
+             Background="{DynamicResource Lean.AppBg}">
+    <Grid>
+        <!-- Results | splitter | JSON viewer (hidden until a JSON cell is opened) -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="200" />
+            <ColumnDefinition x:Name="JsonSplitterColumn" Width="0" />
+            <ColumnDefinition x:Name="JsonColumn" Width="0" />
+        </Grid.ColumnDefinitions>
+        <Grid>
+        <TabControl x:Name="ResultTabs" Padding="0" BorderThickness="0" Background="{DynamicResource Lean.AppBg}">
+            <TabItem x:Name="MessagesTab" Header="Messages">
+                <ListBox x:Name="MessagesList"
+                         SelectionMode="Extended"
+                         Background="{DynamicResource Lean.AppBg}"
+                         BorderThickness="0"
+                         FontFamily="{StaticResource CodeFont}"
+                         FontSize="13"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         MouseDoubleClick="Messages_DoubleClick"
+                         ToolTip="Double-click an error to jump to its line">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Text}" TextWrapping="NoWrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Lean.TextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Lean.ErrorBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </TabItem>
+        </TabControl>
+
+        <!-- While a run has nothing to show yet: a quiet note instead of an empty Messages tab -->
+        <Border x:Name="WaitingNote" Visibility="Collapsed" Background="{DynamicResource Lean.AppBg}">
+            <TextBlock Text="Running… the results show here as soon as the first rows arrive."
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13"
+                       Foreground="{DynamicResource Lean.MutedBrush}" />
+        </Border>
+
+        <!-- Only while there is a result grid to copy or export -->
+        <StackPanel x:Name="GridActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,8,0"
+                    Visibility="Collapsed">
+            <Button Content="Copy with headers" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
+                    Click="CopyWithHeaders_Click"
+                    x:Name="CopyWithHeadersButton" />
+            <Button Content="Export CSV" Style="{StaticResource SmallButton}" Click="ExportCsv_Click" />
+        </StackPanel>
+        </Grid>
+
+        <GridSplitter x:Name="JsonSplitter" Grid.Column="1" HorizontalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Visibility="Collapsed" Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="1,0" />
+        <json:JsonPanel x:Name="JsonViewer" Grid.Column="2" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

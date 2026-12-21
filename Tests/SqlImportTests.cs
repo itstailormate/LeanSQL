@@ -1,0 +1,224 @@
+using System.Text.RegularExpressions;
+using LeanSQL.Builder;
+using LeanSQL.Builder.Import;
+using Xunit;
+
+namespace LeanSQL.Tests;
+
+/// <summary>
+/// SQL → builder → SQL. Each case checks the generated SQL (whitespace ignored), and every case
+/// also checks the round trip is stable: importing the generated SQL again gives the same SQL.
+/// </summary>
+public class SqlImportTests
+{
+    private static BuilderColumn Col(string name, string type, bool key = false) => new() { Name = name, Type = type, IsPrimaryKey = key };
+
+    private static readonly Dictionary<string, IReadOnlyList<BuilderColumn>> Catalog = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["dbo.Orders"] = new[] { Col("Id", "int", true), Col("CustomerId", "int"), Col("Total", "decimal(18,2)"), Col("Created", "datetime2"), Col("Tags", "nvarchar(200)") },
+        ["dbo.Customers"] = new[] { Col("Id", "int", true), Col("Name", "nvarchar(50)"), Col("Active", "bit") }
+    };
+
+    private static Task<IReadOnlyList<BuilderColumn>?> Columns(string database, string schema, string table) =>
+        Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null);
+
+    private static async Task<(ImportResult Result, string Sql)> Import(string sql)
+    {
+        var result = await SqlImport.ImportAsync(sql, "Shop", Columns);
+        return (result, SqlGenerator.Generate(result.Query));
+    }
+
+    private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
+
+    /// <summary>The generated SQL is <paramref name="expected"/>, and importing it again changes nothing.</summary>
+    private static async Task<ImportResult> AssertRoundTrip(string sql, string expected)
+    {
+        var (result, generated) = await Import(sql);
+        Assert.Equal(Flat(expected), Flat(generated));
+        var (_, again) = await Import(generated);
+        Assert.Equal(generated, again);
+        return result;
+    }
+
+    [Fact]
+    public Task Columns_and_a_filter() => AssertRoundTrip(
+        "SELECT r.Id, r.Customerid FROM dbo.Orders AS r WHERE r.Id > 5",
+        "SELECT r.Id, r.CustomerId FROM dbo.Orders AS r WHERE r.Id > 5;");
+
+    [Fact]
+    public async Task Joins_keep_their_kind_conditions_and_table_hints()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT o.Id, c.Name FROM dbo.Orders o WITH (NOLOCK) LEFT JOIN dbo.Customers c ON c.Id = o.CustomerId AND c.Active = 1",
+            "SELECT o.Id, c.Name FROM dbo.Orders AS o WITH (NOLOCK) LEFT JOIN dbo.Customers AS c ON c.Id = o.CustomerId AND c.Active = 1;");
+        var join = Assert.Single(result.Query.Parts[0].Joins);
+        Assert.Equal(JoinKind.Left, join.Kind);
+        Assert.Equal("o", join.First.Alias);
+        Assert.Equal(2, join.Conditions.Count);
+    }
+
+    [Fact]
+    public async Task Aggregates_group_by_having_and_order_by()
+    {
+        var result = await AssertRoundTrip(
+            """
+            SELECT c.Name, COUNT(*) AS Orders, SUM(o.Total) AS Revenue
+            FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.CustomerId
+            GROUP BY c.Name
+            HAVING COUNT(o.Id) > 10
+            ORDER BY Revenue DESC
+            """,
+            """
+            SELECT c.Name, COUNT(*) AS Orders, SUM(o.Total) AS Revenue
+            FROM dbo.Orders AS o INNER JOIN dbo.Customers AS c ON c.Id = o.CustomerId
+            GROUP BY c.Name
+            HAVING COUNT(o.Id) > 10
+            ORDER BY Revenue DESC;
+            """);
+        var part = result.Query.Parts[0];
+        Assert.True(part.IsGrouped);
+        Assert.Equal(Aggregate.Sum, part.Outputs[2].Agg);
+        Assert.NotNull(Assert.Single(result.Query.OrderBy).Output);
+    }
+
+    [Fact]
+    public async Task Cte_union_and_case()
+    {
+        var result = await AssertRoundTrip(
+            """
+            WITH Active AS (SELECT o.Id, o.Total FROM dbo.Orders o WHERE o.Total > 0)
+            SELECT a.Id, CASE WHEN a.Total >= 100 THEN 'Big' ELSE 'Small' END AS Size FROM Active a
+            UNION ALL
+            SELECT h.Id, 'History' FROM dbo.Orders h
+            """,
+            """
+            WITH Active AS ( SELECT o.Id, o.Total FROM dbo.Orders AS o WHERE o.Total > 0 )
+            SELECT a.Id, CASE WHEN a.Total >= 100 THEN 'Big' ELSE 'Small' END AS Size FROM Active AS a
+            UNION ALL
+            SELECT h.Id, 'History' AS Expr2 FROM dbo.Orders AS h;
+            """);
+        var query = result.Query;
+        Assert.Single(query.Ctes);
+        Assert.Equal(2, query.Parts.Count);
+        Assert.Equal(SetOperator.UnionAll, query.SetOps[0]);
+        Assert.Equal(SourceKind.Cte, query.Parts[0].Tables[0].Kind);
+        Assert.NotNull(query.Parts[0].Outputs[1].Case);
+    }
+
+    [Fact]
+    public async Task In_subselect_becomes_a_subselect_block()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT o.Id FROM dbo.Orders o WHERE o.CustomerId IN (SELECT c.Id FROM dbo.Customers c WHERE c.Active = 1)",
+            "SELECT o.Id FROM dbo.Orders AS o WHERE o.CustomerId IN ( SELECT c.Id FROM dbo.Customers AS c WHERE c.Active = 1 );");
+        var filter = Assert.Single(result.Query.Parts[0].Filters);
+        Assert.Equal(CompareOp.InSubquery, filter.Op);
+        Assert.NotNull(filter.Subquery);
+    }
+
+    [Fact]
+    public async Task Derived_table_becomes_a_subselect_source()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT t.CustomerId FROM (SELECT o.CustomerId FROM dbo.Orders o WHERE o.Total > 10) AS t",
+            "SELECT t.CustomerId FROM ( SELECT o.CustomerId FROM dbo.Orders AS o WHERE o.Total > 10 ) AS t;");
+        Assert.Equal(SourceKind.Subquery, result.Query.Parts[0].Tables[0].Kind);
+    }
+
+    [Fact]
+    public async Task Conditions_the_pickers_cant_show_are_kept_as_written()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT o.Id FROM dbo.Orders o WHERE (o.Total > 10 OR o.Total < 1) AND YEAR(o.Created) = 2025 AND o.CustomerId = 3",
+            "SELECT o.Id FROM dbo.Orders AS o WHERE (o.Total > 10 OR o.Total < 1) AND YEAR(o.Created) = 2025 AND o.CustomerId = 3;");
+        var filters = result.Query.Parts[0].Filters;
+        Assert.Equal(3, filters.Count);
+        Assert.NotNull(filters[0].Raw);
+        Assert.NotNull(filters[1].Raw);
+        Assert.Null(filters[2].Raw);
+    }
+
+    [Fact]
+    public async Task Apply_keeps_the_whole_select_as_written()
+    {
+        const string sql = "SELECT o.Id, x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x";
+        var result = await AssertRoundTrip(sql, sql + ";");
+        Assert.True(result.Query.Parts[0].IsRaw);
+        Assert.NotEmpty(result.Notes);
+    }
+
+    [Fact]
+    public async Task Distinct_top_and_order_by()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT DISTINCT TOP (5) o.CustomerId FROM dbo.Orders o ORDER BY o.CustomerId",
+            "SELECT DISTINCT TOP (5) o.CustomerId FROM dbo.Orders AS o ORDER BY CustomerId;");
+        Assert.True(result.Query.Parts[0].Distinct);
+        Assert.Equal("5", result.Query.Parts[0].TopValue);
+    }
+
+    [Fact]
+    public async Task Offset_and_option_are_kept_after_order_by()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT o.Id FROM dbo.Orders o ORDER BY o.Id OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY OPTION (RECOMPILE)",
+            "SELECT o.Id FROM dbo.Orders AS o ORDER BY Id OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY OPTION (RECOMPILE);");
+        Assert.Contains("OPTION (RECOMPILE)", result.Query.Suffix);
+    }
+
+    [Fact]
+    public Task Group_by_without_aggregates_is_distinct() => AssertRoundTrip(
+        "SELECT o.CustomerId FROM dbo.Orders o GROUP BY o.CustomerId",
+        "SELECT DISTINCT o.CustomerId FROM dbo.Orders AS o;");
+
+    [Fact]
+    public async Task Unknown_tables_get_the_columns_the_query_uses()
+    {
+        var result = await AssertRoundTrip(
+            "SELECT t.A, t.B FROM #work t",
+            "SELECT t.A, t.B FROM [#work] AS t;");
+        Assert.Equal(new[] { "A", "B" }, result.Query.Parts[0].Tables[0].Columns.Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task Only_select_statements_open()
+    {
+        await Assert.ThrowsAsync<ImportException>(() => SqlImport.ImportAsync("UPDATE dbo.Orders SET Total = 0", "Shop", Columns));
+        await Assert.ThrowsAsync<ImportException>(() => SqlImport.ImportAsync("SELECT FROM WHERE", "Shop", Columns));
+    }
+
+    [Fact]
+    public async Task Tables_are_arranged_by_joins_and_the_layout_line_puts_them_back()
+    {
+        var (first, _) = await Import("SELECT o.Id, c.Name FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.CustomerId");
+        var tables = first.Query.Parts[0].Tables;
+        Assert.True(tables[1].X > tables[0].X); // the joined table sits in the next column
+
+        tables[1].X = 700;
+        tables[1].Y = 500;
+        tables[1].Compact = true;
+        var signed = SqlGenerator.Generate(first.Query, signed: true, layout: true);
+        Assert.StartsWith(CanvasLayout.Signature + "\n-- LeanSQL layout: ", signed);
+
+        var again = await SqlImport.ImportAsync(signed, "Shop", Columns);
+        var c = again.Query.Parts[0].Tables[1];
+        Assert.Equal((700.0, 500.0, true), (c.X, c.Y, c.Compact));
+    }
+
+    [Fact]
+    public void Statement_at_the_cursor_keeps_the_layout_line_above_it()
+    {
+        const string script = "SELECT 1;\nGO\n/*Created with LeanSQL*/\n-- LeanSQL layout: {}\nSELECT o.Id FROM dbo.Orders o;";
+        var statement = SqlImport.StatementAt(script, script.IndexOf("o.Id", StringComparison.Ordinal));
+        Assert.StartsWith("/*Created with LeanSQL*/", statement);
+        Assert.Contains("-- LeanSQL layout:", statement);
+    }
+
+    [Fact]
+    public void Statement_at_the_cursor()
+    {
+        const string script = "SELECT 1;\nSELECT o.Id FROM dbo.Orders o;\nGO\nSELECT 2;";
+        var caret = script.IndexOf("o.Id", StringComparison.Ordinal);
+        Assert.StartsWith("SELECT o.Id", SqlImport.StatementAt(script, caret));
+    }
+}

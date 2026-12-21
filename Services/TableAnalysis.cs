@@ -1,0 +1,272 @@
+using Microsoft.Data.SqlClient;
+
+namespace LeanSQL.Services;
+
+public sealed record TableOverview(
+    long Rows, int Partitions, long ReservedKb, long DataKb, long IndexKb,
+    DateTime Created, DateTime SchemaChanged, string? Temporal);
+
+/// <summary>A column of the analyzed table; the profile fields stay null until "Profile columns" runs.</summary>
+public sealed record ColumnDetail(
+    int Ordinal, string Name, string Type, bool Nullable, bool IsPrimaryKey, string? References,
+    bool IsIdentity, string? Default, string? Computed, bool Comparable)
+{
+    public long? NullCount { get; init; }
+    public double? NullPercent { get; init; }
+    public long? DistinctCount { get; init; }
+    public string? Min { get; init; }
+    public string? Max { get; init; }
+
+    public string NullableText => Nullable ? "yes" : "";
+
+    public string Key => (IsPrimaryKey ? "PK" : "") + (IsPrimaryKey && References != null ? ", " : "") +
+                         (References != null ? $"FK → {References}" : "");
+
+    /// <summary>Identity, default or computed definition, whichever applies.</summary>
+    public string? Extra => IsIdentity ? "identity" : Computed != null ? $"= {Computed}" : Default;
+}
+
+public sealed record IndexDetail(string Name, string Type, bool Unique, bool PrimaryKey, string KeyColumns, string? Included, string? Filter)
+{
+    public string UniqueText => PrimaryKey ? "primary key" : Unique ? "unique" : "";
+}
+
+public sealed record ForeignKeyDetail(string Name, bool Outgoing, string FromTable, string FromColumns, string ToTable, string ToColumns)
+{
+    public string Direction => Outgoing ? "references" : "referenced by";
+    public string Description => Outgoing
+        ? $"({FromColumns}) → {ToTable} ({ToColumns})"
+        : $"{FromTable} ({FromColumns}) → ({ToColumns})";
+}
+
+public sealed record TableAnalysisResult(
+    TableOverview Overview, IReadOnlyList<ColumnDetail> Columns,
+    IReadOnlyList<IndexDetail> Indexes, IReadOnlyList<ForeignKeyDetail> ForeignKeys);
+
+public sealed record ProfileResult(long RowsScanned, IReadOnlyList<ColumnDetail> Columns);
+
+public sealed record TopValue(string? Value, long Count, double Percent);
+
+/// <summary>
+/// Facts about one table, from the catalog (instant, no table scan) and, on request, from
+/// the data itself (profiling). Row counts and sizes come from sys.partitions /
+/// sys.allocation_units, which needs no special permissions.
+/// </summary>
+public static class TableAnalysis
+{
+    // Types that can't be compared, sorted or grouped: no distinct / min / max / top values for these.
+    private static readonly HashSet<string> NotComparable = new(StringComparer.OrdinalIgnoreCase)
+        { "text", "ntext", "image", "xml", "geography", "geometry", "hierarchyid" };
+
+    private const int MaxShownChars = 200;
+
+    public static async Task<TableAnalysisResult> LoadAsync(ServerSession session, string database, string schema, string table, CancellationToken ct)
+    {
+        const string sql = """
+            DECLARE @id int = OBJECT_ID(@name);
+
+            SELECT
+                (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+                (SELECT COUNT(*) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+                (SELECT SUM(a.total_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id),
+                (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+                (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id > 1),
+                t.create_date, t.modify_date, t.temporal_type_desc
+            FROM sys.tables t WHERE t.object_id = @id;
+
+            SELECT c.column_id, c.name, ty.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity,
+                   dc.definition, cc.definition,
+                   CAST(CASE WHEN EXISTS (
+                        SELECT 1 FROM sys.index_columns ic
+                        JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+                        WHERE i.is_primary_key = 1 AND ic.object_id = c.object_id AND ic.column_id = c.column_id)
+                   THEN 1 ELSE 0 END AS bit),
+                   (SELECT TOP (1) OBJECT_SCHEMA_NAME(f.referenced_object_id) + '.' + OBJECT_NAME(f.referenced_object_id)
+                                   + '.' + COL_NAME(f.referenced_object_id, f.referenced_column_id)
+                    FROM sys.foreign_key_columns f
+                    WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
+            FROM sys.columns c
+            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+            LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+            WHERE c.object_id = @id
+            ORDER BY c.column_id;
+
+            SELECT ISNULL(i.name, '(heap)'), i.type_desc, i.is_unique, i.is_primary_key,
+                   ISNULL((SELECT STRING_AGG(COL_NAME(ic.object_id, ic.column_id) + CASE WHEN ic.is_descending_key = 1 THEN ' DESC' ELSE '' END, ', ')
+                                  WITHIN GROUP (ORDER BY ic.key_ordinal)
+                           FROM sys.index_columns ic
+                           WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0 AND ic.key_ordinal > 0), ''),
+                   (SELECT STRING_AGG(COL_NAME(ic.object_id, ic.column_id), ', ') WITHIN GROUP (ORDER BY ic.index_column_id)
+                    FROM sys.index_columns ic
+                    WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 1),
+                   i.filter_definition
+            FROM sys.indexes i
+            WHERE i.object_id = @id
+            ORDER BY i.index_id;
+
+            SELECT fk.name,
+                   CAST(CASE WHEN fk.parent_object_id = @id THEN 1 ELSE 0 END AS bit),
+                   OBJECT_SCHEMA_NAME(fk.parent_object_id) + '.' + OBJECT_NAME(fk.parent_object_id),
+                   (SELECT STRING_AGG(COL_NAME(k.parent_object_id, k.parent_column_id), ', ') WITHIN GROUP (ORDER BY k.constraint_column_id)
+                    FROM sys.foreign_key_columns k WHERE k.constraint_object_id = fk.object_id),
+                   OBJECT_SCHEMA_NAME(fk.referenced_object_id) + '.' + OBJECT_NAME(fk.referenced_object_id),
+                   (SELECT STRING_AGG(COL_NAME(k.referenced_object_id, k.referenced_column_id), ', ') WITHIN GROUP (ORDER BY k.constraint_column_id)
+                    FROM sys.foreign_key_columns k WHERE k.constraint_object_id = fk.object_id)
+            FROM sys.foreign_keys fk
+            WHERE fk.parent_object_id = @id OR fk.referenced_object_id = @id
+            ORDER BY CASE WHEN fk.parent_object_id = @id THEN 0 ELSE 1 END, fk.name;
+            """;
+
+        await using var conn = session.CreateConnection(database);
+        await conn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@name", Metadata.Quote(schema) + "." + Metadata.Quote(table));
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+
+        if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Table {schema}.{table} was not found (it may have been dropped or renamed).");
+        var overview = new TableOverview(
+            Rows: r.IsDBNull(0) ? 0 : r.GetInt64(0),
+            Partitions: r.GetInt32(1),
+            ReservedKb: (r.IsDBNull(2) ? 0 : r.GetInt64(2)) * 8,
+            DataKb: (r.IsDBNull(3) ? 0 : r.GetInt64(3)) * 8,
+            IndexKb: (r.IsDBNull(4) ? 0 : r.GetInt64(4)) * 8,
+            Created: r.GetDateTime(5),
+            SchemaChanged: r.GetDateTime(6),
+            Temporal: r.IsDBNull(7) || r.GetString(7) == "NON_TEMPORAL_TABLE" ? null : r.GetString(7).Replace('_', ' ').ToLowerInvariant());
+
+        await r.NextResultAsync(ct);
+        var columns = new List<ColumnDetail>();
+        while (await r.ReadAsync(ct))
+        {
+            var typeName = r.GetString(2);
+            columns.Add(new ColumnDetail(
+                Ordinal: r.GetInt32(0),
+                Name: r.GetString(1),
+                Type: Metadata.FormatType(typeName, r.GetInt16(3), r.GetByte(4), r.GetByte(5)),
+                Nullable: r.GetBoolean(6),
+                IsPrimaryKey: r.GetBoolean(10),
+                References: r.IsDBNull(11) ? null : r.GetString(11),
+                IsIdentity: r.GetBoolean(7),
+                Default: r.IsDBNull(8) ? null : r.GetString(8),
+                Computed: r.IsDBNull(9) ? null : r.GetString(9),
+                Comparable: !NotComparable.Contains(typeName)));
+        }
+
+        await r.NextResultAsync(ct);
+        var indexes = new List<IndexDetail>();
+        while (await r.ReadAsync(ct))
+        {
+            indexes.Add(new IndexDetail(
+                Name: r.GetString(0),
+                Type: r.GetString(1).Replace('_', ' ').ToLowerInvariant(),
+                Unique: r.GetBoolean(2),
+                PrimaryKey: r.GetBoolean(3),
+                KeyColumns: r.GetString(4),
+                Included: r.IsDBNull(5) ? null : r.GetString(5),
+                Filter: r.IsDBNull(6) ? null : r.GetString(6)));
+        }
+
+        await r.NextResultAsync(ct);
+        var foreignKeys = new List<ForeignKeyDetail>();
+        while (await r.ReadAsync(ct))
+        {
+            foreignKeys.Add(new ForeignKeyDetail(
+                r.GetString(0), r.GetBoolean(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)));
+        }
+
+        return new TableAnalysisResult(overview, columns, indexes, foreignKeys);
+    }
+
+    /// <summary>
+    /// Null count, distinct count, min and max for every column, in one pass over the data.
+    /// <paramref name="sampleRows"/> limits the scan to the first N rows as stored (fast); null scans the whole table.
+    /// </summary>
+    public static async Task<ProfileResult> ProfileAsync(ServerSession session, string database, string schema, string table,
+        IReadOnlyList<ColumnDetail> columns, int? sampleRows, CancellationToken ct)
+    {
+        var parts = new List<string> { "COUNT_BIG(*)" };
+        foreach (var c in columns)
+        {
+            var col = Metadata.Quote(c.Name);
+            parts.Add($"SUM(CAST(CASE WHEN {col} IS NULL THEN 1 ELSE 0 END AS bigint))");
+            if (c.Comparable)
+            {
+                // MIN/MAX don't accept bit; compare it as a number.
+                var comparable = c.Type == "bit" ? $"CAST({col} AS tinyint)" : col;
+                parts.Add($"COUNT_BIG(DISTINCT {col})");
+                parts.Add($"MIN({comparable})");
+                parts.Add($"MAX({comparable})");
+            }
+        }
+
+        var sql = $"SELECT {string.Join(",\n", parts)}\nFROM {Source(schema, table, sampleRows)};";
+
+        await using var conn = session.CreateConnection(database);
+        await conn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 0 };
+        if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await r.ReadAsync(ct);
+
+        var rows = r.GetInt64(0);
+        var profiled = new List<ColumnDetail>(columns.Count);
+        var i = 1;
+        foreach (var c in columns)
+        {
+            var nulls = r.IsDBNull(i) ? 0 : r.GetInt64(i); // NULL only when the table is empty
+            i++;
+            var p = c with { NullCount = nulls, NullPercent = rows == 0 ? 0 : 100.0 * nulls / rows };
+            if (c.Comparable)
+            {
+                p = p with
+                {
+                    DistinctCount = r.GetInt64(i),
+                    Min = Shorten(ValueFormat.Of(r, i + 1)),
+                    Max = Shorten(ValueFormat.Of(r, i + 2))
+                };
+                i += 3;
+            }
+            profiled.Add(p);
+        }
+        return new ProfileResult(rows, profiled);
+    }
+
+    /// <summary>The most frequent values of one column (same sample rule as profiling).</summary>
+    public static async Task<IReadOnlyList<TopValue>> TopValuesAsync(ServerSession session, string database, string schema, string table,
+        ColumnDetail column, int? sampleRows, int top, CancellationToken ct)
+    {
+        var col = Metadata.Quote(column.Name);
+        var sql = $"""
+            SELECT TOP ({top}) {col}, COUNT_BIG(*) AS n, SUM(COUNT_BIG(*)) OVER () AS total
+            FROM {Source(schema, table, sampleRows)}
+            GROUP BY {col}
+            ORDER BY n DESC;
+            """;
+
+        await using var conn = session.CreateConnection(database);
+        await conn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 0 };
+        if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+
+        var values = new List<TopValue>();
+        while (await r.ReadAsync(ct))
+        {
+            var count = r.GetInt64(1);
+            var total = r.GetInt64(2);
+            values.Add(new TopValue(Shorten(ValueFormat.Of(r, 0)), count, total == 0 ? 0 : 100.0 * count / total));
+        }
+        return values;
+    }
+
+    /// <summary>FROM clause: the table, or its first @sample rows as stored.</summary>
+    private static string Source(string schema, string table, int? sampleRows)
+    {
+        var name = Metadata.Quote(schema) + "." + Metadata.Quote(table);
+        return sampleRows == null ? $"{name} AS s" : $"(SELECT TOP (@sample) * FROM {name}) AS s";
+    }
+
+    private static string? Shorten(string? value) =>
+        value is { Length: > MaxShownChars } ? value[..MaxShownChars] + "…" : value;
+}
