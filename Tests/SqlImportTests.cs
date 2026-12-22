@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using Xunit;
@@ -19,26 +18,14 @@ public class SqlImportTests
         ["dbo.Customers"] = new[] { Col("Id", "int", true), Col("Name", "nvarchar(50)"), Col("Active", "bit") }
     };
 
+    private static readonly ImportCheck Check = new(Catalog);
+
     private static Task<IReadOnlyList<BuilderColumn>?> Columns(string database, string schema, string table) =>
-        Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null);
+        Check.Columns(database, schema, table);
 
-    private static async Task<(ImportResult Result, string Sql)> Import(string sql)
-    {
-        var result = await SqlImport.ImportAsync(sql, "Shop", Columns);
-        return (result, SqlGenerator.Generate(result.Query));
-    }
+    private static Task<(ImportResult Result, string Sql)> Import(string sql) => Check.Import(sql);
 
-    private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
-
-    /// <summary>The generated SQL is <paramref name="expected"/>, and a new import of it changes nothing.</summary>
-    private static async Task<ImportResult> AssertRoundTrip(string sql, string expected)
-    {
-        var (result, generated) = await Import(sql);
-        Assert.Equal(Flat(expected), Flat(generated));
-        var (_, again) = await Import(generated);
-        Assert.Equal(generated, again);
-        return result;
-    }
+    private static Task<ImportResult> AssertRoundTrip(string sql, string expected) => Check.RoundTrip(sql, expected);
 
     [Fact]
     public Task Columns_and_a_filter() => AssertRoundTrip(
@@ -138,17 +125,14 @@ public class SqlImportTests
     }
 
     [Theory]
+    [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c LEFT JOIN dbo.Orders AS p ON p.Id = o.Id")]
+    [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c INNER JOIN dbo.Orders AS p ON p.Id = o.Id")]
     [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c FULL JOIN dbo.Orders AS p ON p.Id = o.Id")]
     [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c RIGHT JOIN dbo.Orders AS p ON p.Id = o.Id")]
     [InlineData("dbo.Orders AS o FULL JOIN dbo.Orders AS p ON p.Id = o.Id CROSS JOIN dbo.Customers AS c")]
     [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c LEFT JOIN dbo.Orders AS p ON p.Id = o.Id FULL JOIN dbo.Orders AS q ON q.Id = p.Id")]
-    public Task Right_and_full_joins_keep_the_written_order(string from) =>
+    public Task Joins_keep_the_written_order(string from) =>
         AssertRoundTrip($"SELECT o.Id FROM {from}", $"SELECT o.Id FROM {from};");
-
-    [Fact]
-    public Task Without_right_and_full_joins_the_cross_join_still_goes_last() => AssertRoundTrip(
-        "SELECT o.Id FROM dbo.Orders o CROSS JOIN dbo.Customers c LEFT JOIN dbo.Orders p ON p.Id = o.Id",
-        "SELECT o.Id FROM dbo.Orders AS o LEFT JOIN dbo.Orders AS p ON p.Id = o.Id CROSS JOIN dbo.Customers AS c;");
 
     [Fact]
     public async Task Apply_opens_as_a_source()

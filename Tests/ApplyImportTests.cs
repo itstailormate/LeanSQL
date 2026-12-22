@@ -2,6 +2,7 @@ using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using Xunit;
 using static LeanSQL.Tests.ApplySamples;
+using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
 
@@ -17,23 +18,14 @@ public class ApplyImportTests
         ["dbo.LinesOf"] = new[] { Col("LineId"), Col("Price", "money") } // a table function
     };
 
+    private static readonly ImportCheck Check = new(Catalog);
+
     private static Task<IReadOnlyList<BuilderColumn>?> Columns(string database, string schema, string table) =>
-        Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null);
+        Check.Columns(database, schema, table);
 
-    private static async Task<(ImportResult Result, string Sql)> Import(string sql)
-    {
-        var result = await SqlImport.ImportAsync(sql, "Shop", Columns);
-        return (result, SqlGenerator.Generate(result.Query));
-    }
+    private static Task<(ImportResult Result, string Sql)> Import(string sql) => Check.Import(sql);
 
-    private static async Task<ImportResult> AssertRoundTrip(string sql, string expected)
-    {
-        var (result, generated) = await Import(sql);
-        Assert.Equal(Flat(expected), Flat(generated));
-        var (_, again) = await Import(generated);
-        Assert.Equal(generated, again);
-        return result;
-    }
+    private static Task<ImportResult> AssertRoundTrip(string sql, string expected) => Check.RoundTrip(sql, expected);
 
     private static string Names(BuilderTable table) => string.Join(", ", table.Columns.Select(c => $"{c.Name} {c.Type}".Trim()));
 
@@ -343,6 +335,13 @@ public class ApplyImportTests
             Flat(SqlGenerator.Generate(result.Query)));
     }
 
+    [Fact]
+    public async Task A_date_part_is_not_a_column_of_an_unreadable_table()
+    {
+        var (result, _) = await Import("SELECT DATEADD(day, 1, Due) AS Next FROM #work");
+        Assert.Equal("Due", Names(result.Query.Parts[0].Tables[0]));
+    }
+
     // ───────────────────────────── a typed call ─────────────────────────────
 
     [Fact]
@@ -350,20 +349,19 @@ public class ApplyImportTests
     {
         var (result, _) = await Import("SELECT x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') x");
         var block = result.Query.Parts[0];
-        var call = SqlImport.ParseCall("STRING_SPLIT(o.Tags, ';', 1)", block, block.Tables[1], out var columns, out var function);
-        Assert.Equal("STRING_SPLIT(o.Tags, ';', 1)", call.Text());
-        Assert.Equal(new[] { "value", "ordinal" }, columns!.Select(c => c.Name));
-        Assert.Null(function);
+        var read = SqlImport.ParseCall("STRING_SPLIT(o.Tags, ';', 1)", block, block.Tables[1]);
+        Assert.Equal("STRING_SPLIT(o.Tags, ';', 1)", read.Call.Text());
+        Assert.Equal(new[] { "value", "ordinal" }, read.Columns!.Select(c => c.Name));
+        Assert.Null(read.Function);
 
-        SqlImport.ParseCall("dbo.LinesOf(o.Id)", block, null, out columns, out function);
-        Assert.Null(columns);
-        Assert.Equal(("dbo", "LinesOf"), (function!.Value.Schema, function.Value.Name));
-        Assert.Null(function.Value.Database);
+        read = SqlImport.ParseCall("dbo.LinesOf(o.Id)", block, null);
+        Assert.Null(read.Columns);
+        Assert.Equal(new FunctionName(null, "dbo", "LinesOf"), read.Function);
 
-        call = SqlImport.ParseCall("(VALUES (o.Id)) AS v (N)", block, null, out columns, out _);
-        Assert.Equal("(VALUES (o.Id))", call.Text());
-        Assert.Equal(new[] { "N" }, call.AliasColumns);
-        Assert.Equal("N", Assert.Single(columns!).Name);
+        read = SqlImport.ParseCall("(VALUES (o.Id)) AS v (N)", block, null);
+        Assert.Equal("(VALUES (o.Id))", read.Call.Text());
+        Assert.Equal(new[] { "N" }, read.Call.AliasColumns);
+        Assert.Equal("N", Assert.Single(read.Columns!).Name);
     }
 
     [Theory]
@@ -378,7 +376,7 @@ public class ApplyImportTests
     {
         var (result, _) = await Import("SELECT x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') x");
         var block = result.Query.Parts[0];
-        var error = Assert.Throws<ImportException>(() => SqlImport.ParseCall(text, block, block.Tables[1], out _, out _));
+        var error = Assert.Throws<ImportException>(() => SqlImport.ParseCall(text, block, block.Tables[1]));
         Assert.NotEmpty(error.Message);
     }
 }

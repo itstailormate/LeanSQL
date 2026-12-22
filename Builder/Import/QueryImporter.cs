@@ -213,13 +213,12 @@ internal sealed partial class QueryImporter
     /// </summary>
     private void CheckOuterColumns(Scope scope, QuerySpecification spec)
     {
-        var uses = new ColumnUses(spec);
+        var uses = new OwnColumnUses(spec);
         spec.Accept(uses);
         foreach (var use in uses.Found)
         {
             if (use.ColumnType != ColumnType.Regular || use.MultiPartIdentifier.Identifiers is not [var single]) continue;
-            var known = scope.Block.Tables.Any(t =>
-                t.HasAllColumns && t.Columns.Any(c => string.Equals(c.Name, single.Value, StringComparison.OrdinalIgnoreCase)));
+            var known = scope.Block.Tables.Any(t => t.HasAllColumns && t.FindColumn(single.Value) != null);
             if (!known) throw new KeepWhole($"it uses {single.Value} without the alias of its source");
         }
     }
@@ -402,58 +401,6 @@ internal sealed partial class QueryImporter
                 string.Equals(node.SchemaObject.BaseIdentifier.Value, name, StringComparison.OrdinalIgnoreCase))
                 Found = true;
             base.Visit(node);
-        }
-    }
-
-    private sealed class ColumnFinder : TSqlFragmentVisitor
-    {
-        public List<ColumnReferenceExpression> Found { get; } = new();
-
-        public override void Visit(ColumnReferenceExpression node)
-        {
-            Found.Add(node);
-            base.Visit(node);
-        }
-    }
-
-    /// <summary>The sources of one SELECT by alias. Use them to resolve column references.</summary>
-    private sealed class Scope(QueryBlock block)
-    {
-        private readonly Dictionary<string, BuilderTable> _byAlias = new(StringComparer.OrdinalIgnoreCase);
-
-        public QueryBlock Block { get; } = block;
-
-        public void Add(string alias, BuilderTable table) => _byAlias[alias] = table;
-
-        public BuilderTable? Table(string alias) => _byAlias.GetValueOrDefault(alias);
-
-        /// <summary>
-        /// A column reference as a column of a source: by alias, or by the only source that has the column.
-        /// A column with COLLATE is not the plain column (the COLLATE must stay). But if the caller
-        /// made the COLLATE into a formatting step (<paramref name="ignoreCollation"/>), it is the plain column.
-        /// In a subselect, a name that the only source does not have can be a column of the outer query. Then the result is null.
-        /// </summary>
-        public ColumnRef? Column(ScalarExpression e, bool ignoreCollation = false)
-        {
-            while (e is ParenthesisExpression p) e = p.Expression;
-            if (e is not ColumnReferenceExpression { ColumnType: ColumnType.Regular, MultiPartIdentifier.Identifiers: { Count: > 0 } ids } reference)
-                return null;
-            if (reference.Collation != null && !ignoreCollation) return null;
-
-            var column = ids[^1].Value;
-            BuilderTable? table;
-            if (ids.Count >= 2) table = Table(ids[^2].Value);
-            else
-            {
-                var having = Block.Tables.Where(t => t.Columns.Any(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase))).ToList();
-                table = having.Count == 1 ? having[0]
-                    : Block.Tables is [var only] && (Block.Parent == null || !only.HasAllColumns) ? only
-                    : null;
-            }
-            if (table == null) return null;
-
-            var known = table.Columns.FirstOrDefault(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase));
-            return new ColumnRef(table, known?.Name ?? column);
         }
     }
 }

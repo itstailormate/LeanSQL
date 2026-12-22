@@ -9,8 +9,7 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Builder;
 
 /// <summary>The choices of the APPLY dialog. The caller applies them.</summary>
-/// <param name="ColumnsKnown">False if the app could not read the columns of the function.</param>
-public sealed record ApplyEdit(ApplyKind Kind, SourceCall Call, IReadOnlyList<BuilderColumn> Columns, bool ColumnsKnown);
+public sealed record ApplyEdit(ApplyKind Kind, SourceCall Call, SourceColumns Columns);
 
 /// <summary>
 /// Adds or edits an APPLY of a function call. The user types the call as SQL. The dialog reads it after the typing stops, and
@@ -25,8 +24,7 @@ public partial class ApplyDialog : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private int _version; // a catalog read can end after the user changed the text
     private SourceCall? _call;
-    private IReadOnlyList<BuilderColumn> _columns = Array.Empty<BuilderColumn>();
-    private bool _known;
+    private SourceColumns _columns = SourceColumns.None;
     private ApplyEdit? _edit;
     private bool _remove;
 
@@ -110,12 +108,10 @@ public partial class ApplyDialog : Window
         _call = null;
         ApplyButton.IsEnabled = false;
 
-        SourceCall call;
-        IReadOnlyList<BuilderColumn>? columns;
-        (string? Database, string Schema, string Name)? function;
+        ParsedCall read;
         try
         {
-            call = SqlImport.ParseCall(CallEditor.Text, _block, _existing, out columns, out function);
+            read = SqlImport.ParseCall(CallEditor.Text, _block, _existing);
         }
         catch (ImportException ex)
         {
@@ -123,7 +119,9 @@ public partial class ApplyDialog : Window
             return;
         }
 
-        if (columns == null && function is { } f)
+        var call = read.Call;
+        var columns = read.Columns;
+        if (columns == null && read.Function is { } f)
         {
             ShowColumns($"Reading the columns of {call.Name}…", "Lean.MutedBrush");
             columns = await BuilderCatalog.ColumnsOf(_session)(f.Database ?? _database, f.Schema, f.Name);
@@ -131,11 +129,11 @@ public partial class ApplyDialog : Window
         }
 
         // The columns that the canvas shows now are better than no columns.
-        _known = columns != null;
-        _columns = columns ?? (_existing?.Call?.Name == call.Name ? _existing.Columns : Array.Empty<BuilderColumn>());
+        _columns = columns != null ? SourceColumns.All(columns)
+            : SourceColumns.Some(_existing?.Call?.Name == call.Name ? _existing.Columns : Array.Empty<BuilderColumn>());
         _call = call;
         ApplyButton.IsEnabled = true;
-        if (_known) ShowColumns(string.Join("  ·  ", _columns.Select(c => $"{c.Name} {c.Type}".Trim())), "Lean.TextBrush");
+        if (_columns.Complete) ShowColumns(string.Join("  ·  ", _columns.List.Select(c => $"{c.Name} {c.Type}".Trim())), "Lean.TextBrush");
         else ShowColumns($"LeanSQL can't read the columns of {call.Name}: it doesn't exist, or your login can't see it. " +
                          "You can still add it, and use its columns in calculated columns and SQL conditions.", "Lean.WarningBrush");
     }
@@ -151,7 +149,7 @@ public partial class ApplyDialog : Window
     private void Apply_Click(object sender, RoutedEventArgs e)
     {
         if (_call == null) return;
-        _edit = new ApplyEdit(KindOuter.IsChecked == true ? ApplyKind.Outer : ApplyKind.Cross, _call, _columns, _known);
+        _edit = new ApplyEdit(KindOuter.IsChecked == true ? ApplyKind.Outer : ApplyKind.Cross, _call, _columns);
         Close();
     }
 

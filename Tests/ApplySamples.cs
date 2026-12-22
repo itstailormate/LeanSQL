@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using LeanSQL.Builder;
 
 namespace LeanSQL.Tests;
@@ -7,6 +6,8 @@ namespace LeanSQL.Tests;
 internal static class ApplySamples
 {
     public static BuilderColumn Col(string name, string type = "int") => new() { Name = name, Type = type };
+
+    public static SourceColumns All(params BuilderColumn[] columns) => SourceColumns.All(columns);
 
     /// <summary>Adds a table of the database Shop, with the specified alias.</summary>
     public static BuilderTable Table(this QueryBlock block, string name, string alias, params string[] columns)
@@ -20,7 +21,7 @@ internal static class ApplySamples
     public static BuilderTable Apply(this QueryBlock block, string name, string alias, BuilderTable source, string column,
         ApplyKind kind = ApplyKind.Cross, params string[] columns)
     {
-        var table = block.AddApply(kind, Call(name, new ColumnRef(source, column)), columns.Select(c => Col(c)).ToList(), 0, 0);
+        var table = block.AddApply(kind, Call(name, new ColumnRef(source, column)), All(columns.Select(c => Col(c)).ToArray()), 0, 0);
         block.RenameAlias(table, alias);
         return table;
     }
@@ -41,6 +42,4 @@ internal static class ApplySamples
         block.SetJoin(join);
         return join;
     }
-
-    public static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
 }

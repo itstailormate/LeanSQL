@@ -19,7 +19,7 @@ public enum SourceKind { Table, Cte, Subquery, Function }
 public sealed class BuilderTable
 {
     private readonly string _name = "";
-    private IReadOnlyList<BuilderColumn> _columns = Array.Empty<BuilderColumn>();
+    private SourceColumns _columns = SourceColumns.None;
 
     public string Database { get; set; } = "";
     public string Schema { get; init; } = "";
@@ -34,19 +34,14 @@ public sealed class BuilderTable
     /// <summary>The function call that this source reads from. Null for all other sources.</summary>
     public SourceCall? Call { get; private set; }
 
-    /// <param name="known">False if the app could not read the columns. Refer to <see cref="ColumnsKnown"/>.</param>
-    public void SetCall(SourceCall call, IReadOnlyList<BuilderColumn> columns, bool known = true)
+    public void SetCall(SourceCall call, SourceColumns columns)
     {
         Call = call;
         _columns = columns;
-        ColumnsKnown = known;
     }
 
-    /// <summary>False if the app could not read the columns of this table or function. It has only those that the query names.</summary>
-    public bool ColumnsKnown { get; set; } = true;
-
     /// <summary>True if <see cref="Columns"/> is the full list. Only then can the app write the columns in place of "*".</summary>
-    public bool HasAllColumns => Block?.HasAllColumns ?? ColumnsKnown;
+    public bool HasAllColumns => Block?.HasAllColumns ?? _columns.Complete;
 
     /// <summary>True if this is a call that reads <paramref name="source"/>, directly or through a different call.</summary>
     public bool ReadsFrom(BuilderTable source) => Call is { } call && call.Reads.Any(r => r == source || r.ReadsFrom(source));
@@ -56,7 +51,10 @@ public sealed class BuilderTable
     /// <summary>Table hints, kept as the user wrote them, for example "NOLOCK" (the SQL is WITH (NOLOCK)).</summary>
     public string Hints { get; set; } = "";
 
-    public IReadOnlyList<BuilderColumn> Columns { get => Block?.ResultColumns() ?? _columns; init => _columns = value; }
+    public IReadOnlyList<BuilderColumn> Columns { get => Block?.ResultColumns() ?? _columns.List; init => _columns = SourceColumns.All(value); }
+
+    /// <summary>The columns of a table or a function, and if the list is complete.</summary>
+    public SourceColumns OwnColumns { init => _columns = value; }
 
     /// <summary>The position on the canvas.</summary>
     public double X { get; set; }
@@ -76,6 +74,15 @@ public sealed class BuilderTable
     public override string ToString() => $"{Alias} · {DisplayName}";
 
     public BuilderColumn? Column(string name) => Columns.FirstOrDefault(c => c.Name == name);
+
+    /// <summary>The column with this name in SQL, where upper case and lower case are the same.</summary>
+    public BuilderColumn? FindColumn(string name) =>
+        Columns.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// True if this is a call, and it certainly does not have the column. This occurs after the user edited the call.
+    /// </summary>
+    public bool Lacks(string column) => Call != null && _columns.Complete && Column(column) == null;
 
     public bool Is(string database, string schema, string name) =>
         Kind == SourceKind.Table &&
@@ -112,10 +119,10 @@ public abstract class Condition
     public string Connector { get; set; } = "AND";
 
     /// <summary>
-    /// True if the condition uses a column of <paramref name="table"/>. If the user removes the table, the condition also
-    /// goes.
+    /// The columns that the condition uses. If one of them goes (for example, because the user removes its table), the condition
+    /// also goes.
     /// </summary>
-    public abstract bool References(BuilderTable table);
+    public abstract IEnumerable<ColumnRef> UsedColumns { get; }
 
     public abstract Condition Clone();
 }
@@ -145,7 +152,7 @@ public sealed class ColumnCondition : Condition
 
     public bool ComparesColumns => RightColumn != null;
 
-    public override bool References(BuilderTable table) => Left.Table == table || RightColumn?.Table == table;
+    public override IEnumerable<ColumnRef> UsedColumns => RightColumn is { } right ? new[] { Left, right } : new[] { Left };
 
     public override ColumnCondition Clone() => (ColumnCondition)MemberwiseClone();
 }
@@ -164,7 +171,7 @@ public sealed class SubqueryCondition : Condition
         ? Not ? CompareOp.NotExists : CompareOp.Exists
         : Not ? CompareOp.NotInSubquery : CompareOp.InSubquery;
 
-    public override bool References(BuilderTable table) => Column?.Table == table;
+    public override IEnumerable<ColumnRef> UsedColumns => Column is { } column ? new[] { column } : Array.Empty<ColumnRef>();
 
     public override SubqueryCondition Clone() => (SubqueryCondition)MemberwiseClone();
 }
@@ -178,10 +185,10 @@ public sealed class SqlCondition : Condition
     public required string Sql { get; set; }
 
     /// <summary>
-    /// Always false: the builder does not read the SQL. Thus, the condition stays when the user removes a table, and the
+    /// Always empty: the builder does not read the SQL. Thus, the condition stays when the user removes a table, and the
     /// user decides what to do with it.
     /// </summary>
-    public override bool References(BuilderTable table) => false;
+    public override IEnumerable<ColumnRef> UsedColumns => Array.Empty<ColumnRef>();
 
     public override SqlCondition Clone() => (SqlCondition)MemberwiseClone();
 }
@@ -199,6 +206,9 @@ public sealed class Join
 
     public bool Connects(BuilderTable a, BuilderTable b) => (First == a && Second == b) || (First == b && Second == a);
     public bool Touches(BuilderTable t) => First == t || Second == t;
+
+    /// <summary>The source on the other side of <paramref name="t"/>.</summary>
+    public BuilderTable Other(BuilderTable t) => First == t ? Second : First;
 
     public Join Clone() => new()
     {
@@ -356,49 +366,21 @@ public sealed class QueryBlock
             .Concat(Filters.OfType<SubqueryCondition>().Select(f => f.Subquery));
 
     public BuilderTable AddTable(string database, string schema, string name, IReadOnlyList<BuilderColumn> columns, double x, double y) =>
-        Add(new BuilderTable { Database = database, Schema = schema, Name = name, Alias = UniqueAlias(name), Columns = columns, X = x, Y = y });
+        AddTable(database, schema, name, SourceColumns.All(columns), x, y);
+
+    public BuilderTable AddTable(string database, string schema, string name, SourceColumns columns, double x, double y) =>
+        Add(new BuilderTable { Database = database, Schema = schema, Name = name, Alias = UniqueAlias(name), OwnColumns = columns, X = x, Y = y });
 
     /// <summary>Adds a CTE or a subquery as a source.</summary>
     public BuilderTable AddSource(QueryBlock block, double x, double y) =>
         Add(new BuilderTable { Block = block, Alias = UniqueAlias(block.Name ?? "q"), X = x, Y = y });
 
     /// <summary>Adds a function call with APPLY.</summary>
-    public BuilderTable AddApply(ApplyKind kind, SourceCall call, IReadOnlyList<BuilderColumn> columns, double x, double y, bool known = true)
+    public BuilderTable AddApply(ApplyKind kind, SourceCall call, SourceColumns columns, double x, double y)
     {
         var table = new BuilderTable { Alias = UniqueAlias(call.Name.Split('.')[^1]), Apply = kind, X = x, Y = y };
-        table.SetCall(call, columns, known);
+        table.SetCall(call, columns);
         return Add(table);
-    }
-
-    /// <summary>
-    /// Changes a call. The ticks, filters and joins on columns that still exist stay. The other ones go. If the columns are not
-    /// known (an empty list), all of them stay.
-    /// </summary>
-    public CallChange UpdateApply(BuilderTable table, ApplyKind kind, SourceCall call, IReadOnlyList<BuilderColumn> columns, bool known = true)
-    {
-        table.Apply = kind;
-        table.SetCall(call, columns, known);
-
-        bool Gone(ColumnRef? c) => columns.Count > 0 && c?.Table == table && table.Column(c.Column) == null;
-        bool Uses(Condition condition) => condition switch
-        {
-            ColumnCondition c => Gone(c.Left) || Gone(c.RightColumn),
-            SubqueryCondition c => Gone(c.Column),
-            _ => false
-        };
-
-        var removed = Outputs.RemoveAll(o => Gone(o.Ref)) + Filters.RemoveAll(Uses) + GroupFilters.RemoveAll(Uses);
-        foreach (var output in Outputs.Where(o => o.Case != null))
-            foreach (var leg in output.Case!.Legs) removed += leg.When.RemoveAll(Uses);
-        foreach (var join in Joins.Where(j => j.Touches(table)).ToList())
-        {
-            var conditions = join.Conditions.RemoveAll(Uses);
-            removed += conditions;
-            if (conditions > 0 && join.Conditions.Count == 0) Joins.Remove(join);
-        }
-
-        NotifyChanged();
-        return new CallChange(removed, Tables.Where(t => t.Call?.Parts.Any(p => Gone(p.Column)) == true).ToList());
     }
 
     /// <summary>
@@ -430,21 +412,30 @@ public sealed class QueryBlock
     public IReadOnlyList<BuilderTable> RemoveTable(BuilderTable table)
     {
         var calls = Tables.Where(t => t.ReadsFrom(table)).ToList();
-        Remove(table);
-        foreach (var call in calls) Remove(call);
+        var gone = calls.Prepend(table).ToHashSet();
+        Tables.RemoveAll(gone.Contains);
+        Joins.RemoveAll(j => gone.Contains(j.First) || gone.Contains(j.Second));
+        RemoveUses(c => gone.Contains(c.Table));
         NotifyChanged();
         return calls;
     }
 
-    private void Remove(BuilderTable table)
+    /// <summary>
+    /// Removes all items of the block that use a column that is gone: outputs, WHEN conditions, filters and join conditions. A join
+    /// without conditions also goes. Returns the number of removed items.
+    /// </summary>
+    internal int RemoveUses(Func<ColumnRef, bool> isGone)
     {
-        Tables.Remove(table);
-        Joins.RemoveAll(j => j.Touches(table));
-        Outputs.RemoveAll(o => o.Ref?.Table == table);
-        foreach (var output in Outputs.Where(o => o.Case != null))
-            foreach (var leg in output.Case!.Legs) leg.When.RemoveAll(c => c.References(table));
-        Filters.RemoveAll(f => f.References(table));
-        GroupFilters.RemoveAll(f => f.References(table));
+        bool Uses(Condition c) => c.UsedColumns.Any(isGone);
+
+        var removed = Outputs.RemoveAll(o => o.Ref is { } column && isGone(column)) + Filters.RemoveAll(Uses) + GroupFilters.RemoveAll(Uses);
+        foreach (var leg in Outputs.Where(o => o.Case != null).SelectMany(o => o.Case!.Legs)) removed += leg.When.RemoveAll(Uses);
+        foreach (var join in Joins.Where(j => j.Conditions.Any(Uses)).ToList())
+        {
+            removed += join.Conditions.RemoveAll(Uses);
+            if (join.Conditions.Count == 0) Joins.Remove(join);
+        }
+        return removed;
     }
 
     public OutputColumn? OutputFor(BuilderTable table, string column) =>
@@ -596,7 +587,7 @@ public sealed class Query
 
     public void NotifyChanged()
     {
-        Prune();
+        PruneSorts();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -631,29 +622,46 @@ public sealed class Query
     /// <summary>A new subquery of <paramref name="parent"/>. The caller adds it as a source or to a filter.</summary>
     public QueryBlock NewSubquery(QueryBlock parent) => Create(BlockRole.Subquery, $"Subselect{++_subqueryCounter}", parent);
 
-    /// <summary>
-    /// Removes a subselect and the source box or WHERE filter that uses it. Returns the calls that go with the source.
-    /// </summary>
-    public IReadOnlyList<BuilderTable> RemoveSubquery(QueryBlock sub)
+    /// <summary>Removes a source of <paramref name="block"/>, and the calls that read from it.</summary>
+    public SourceRemoval RemoveSource(QueryBlock block, BuilderTable source) => RemoveSources(new[] { new RemovedSource(block, source) });
+
+    /// <summary>Removes a subselect and the source box or WHERE filter that uses it.</summary>
+    public SourceRemoval RemoveSubquery(QueryBlock sub)
     {
-        if (sub.Parent is not { } parent) return Array.Empty<BuilderTable>();
-        if (parent.Tables.FirstOrDefault(t => t.Block == sub) is { } source)
-            return parent.RemoveTable(source); // sends a change notification
-        parent.Filters.RemoveAll(f => f is SubqueryCondition s && s.Subquery == sub);
-        NotifyChanged();
-        return Array.Empty<BuilderTable>();
+        var removal = RemoveSources(SourcesOf(sub));
+        if (sub.Parent?.Filters.RemoveAll(f => f is SubqueryCondition s && s.Subquery == sub) > 0) NotifyChanged();
+        return removal;
     }
 
-    /// <summary>Removes a CTE and all sources that read from it. Returns the calls that go with those sources.</summary>
-    public IReadOnlyList<BuilderTable> RemoveCte(QueryBlock cte)
+    /// <summary>Removes a CTE and all sources that read from it.</summary>
+    public SourceRemoval RemoveCte(QueryBlock cte)
     {
-        var calls = new List<BuilderTable>();
-        foreach (var block in AllBlocks().ToList())
-            foreach (var source in block.Tables.Where(t => t.Block == cte).ToList())
-                calls.AddRange(block.RemoveTable(source));
+        var removal = RemoveSources(SourcesOf(cte));
         Ctes.Remove(cte);
         NotifyChanged();
-        return calls;
+        return removal;
+    }
+
+    /// <summary>The sources that read from a CTE or a subselect.</summary>
+    private IReadOnlyList<RemovedSource> SourcesOf(QueryBlock used) =>
+        AllBlocks().SelectMany(b => b.Tables.Where(t => t.Block == used).Select(t => new RemovedSource(b, t))).ToList();
+
+    private static SourceRemoval RemoveSources(IReadOnlyList<RemovedSource> sources) =>
+        new(sources, sources.SelectMany(s => s.Block.RemoveTable(s.Source)).ToList());
+
+    /// <summary>
+    /// Changes a call. The ticks, filters, joins and sorts on columns that still exist stay. The other ones go. If the app does not
+    /// know the columns, all of them stay.
+    /// </summary>
+    public CallChange UpdateApply(QueryBlock block, BuilderTable table, ApplyKind kind, SourceCall call, SourceColumns columns)
+    {
+        table.Apply = kind;
+        table.SetCall(call, columns);
+        bool IsGone(ColumnRef c) => c.Table == table && table.Lacks(c.Column);
+
+        var removed = block.RemoveUses(IsGone) + PruneSorts();
+        block.NotifyChanged();
+        return new CallChange(removed, block.Tables.Where(t => t.Call?.Parts.Any(p => p.Column is { } c && IsGone(c)) == true).ToList());
     }
 
     public void RemovePart(QueryBlock part)
@@ -744,16 +752,12 @@ public sealed class Query
     /// </summary>
     public bool AllowsColumnSort => Parts.Count == 1 && !Parts[0].IsGrouped && !Parts[0].Distinct;
 
-    /// <summary>A call that the user edited does not have this column now.</summary>
-    private static bool IsGone(ColumnRef c) =>
-        c.Table.Kind == SourceKind.Function && c.Table.ColumnsKnown && c.Table.Column(c.Column) == null;
-
-    /// <summary>Removes the sort items whose column is not there or is not permitted.</summary>
-    private void Prune()
+    /// <summary>Removes the sort items whose column is not there or is not permitted. Returns their number.</summary>
+    private int PruneSorts()
     {
         var first = Parts[0];
-        OrderBy.RemoveAll(s => s.Raw == null && (s.Output != null
+        return OrderBy.RemoveAll(s => s.Raw == null && (s.Output != null
             ? !first.Outputs.Contains(s.Output)
-            : s.Column == null || !AllowsColumnSort || !first.Tables.Contains(s.Column.Table) || IsGone(s.Column)));
+            : s.Column is not { } column || !AllowsColumnSort || !first.Tables.Contains(column.Table) || column.Table.Lacks(column.Column)));
     }
 }

@@ -62,9 +62,24 @@ public partial class MainWindow
             OpenTab(session, origin.Database, sql);
             Activate();
         };
-        window.VisualQueryRequested += (_, sql) => Surface(OpenInVisualQueryAsync(session, origin.Database, () => sql, window));
+        window.VisualQueryRequested += (_, sql) => Surface(OpenInVisualQueryAsync(window, origin.Database, sql));
         ListenForOpenJson(window.Results, session); // the preview can hold JSON too
         window.Show();
+    }
+
+    /// <summary>Opens the SQL of a writer in Visual Query. The writer closes, but only if Visual Query can open the SQL.</summary>
+    private async Task OpenInVisualQueryAsync(OpenJsonWindow writer, string database, string sql)
+    {
+        writer.IsEnabled = false; // no second click during the read
+        ImportResult? result;
+        try { result = await ImportForBuilderAsync(writer, writer.Session, database, () => sql); }
+        finally { writer.IsEnabled = true; }
+
+        // The user can close the app or disconnect the server during the read.
+        if (result == null || _openJsonEnded || !_sessions.Contains(writer.Session)) return;
+        writer.Close();
+        Activate();
+        ShowInBuilder(writer.Session, result);
     }
 
     private void CannotWrite(string reason) => ThemedDialog.Notify(this, DialogKind.Info, "Can't write a query for this result", reason);

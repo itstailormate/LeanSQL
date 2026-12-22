@@ -70,93 +70,96 @@ internal sealed partial class QueryImporter
         _ => 1
     };
 
-    /// <summary>One source: a table or view, a CTE, or a subselect. With APPLY: a subselect or a function call.</summary>
+    /// <summary>Adds one source to the block and to the scope.</summary>
     private BuilderTable Leaf(Scope scope, QuerySpecification spec, TableReference reference, int leafCount, ApplyKind apply = ApplyKind.None)
     {
-        var block = scope.Block;
-        var n = block.Tables.Count;
-        var (x, y) = (40 + n % 4 * 330.0, 40 + n / 4 * 360.0);
-
-        BuilderTable table;
-        string alias;
-        switch (reference)
+        var (table, alias) = reference switch
         {
-            case NamedTableReference named:
-            {
-                if (apply != ApplyKind.None) throw new KeepWhole("it uses APPLY with a table");
-                if (named.TemporalClause != null || named.TableSampleClause != null)
-                    throw new KeepWhole("a table uses FOR SYSTEM_TIME or TABLESAMPLE");
-                var o = named.SchemaObject;
-                if (o.ServerIdentifier != null) throw new KeepWhole("it reads from a linked server");
-                var name = o.BaseIdentifier.Value;
-                alias = named.Alias?.Value ?? name;
-
-                if (o.SchemaIdentifier == null && o.DatabaseIdentifier == null && _ctes.TryGetValue(name, out var cte))
-                {
-                    table = block.AddSource(cte, x, y);
-                    break;
-                }
-
-                var database = o.DatabaseIdentifier?.Value ?? _database;
-                var schema = o.SchemaIdentifier?.Value ?? "";
-                var columns = _catalog.GetValueOrDefault(SqlImport.Key(database, schema.Length > 0 ? schema : "dbo", name));
-                var readable = columns != null;
-                if (columns == null)
-                {
-                    columns = ColumnsNamed(spec, alias, name, onlySource: leafCount == 1);
-                    if (!name.StartsWith('#'))
-                        _notes.Add($"{alias}: couldn't read the columns of {name}; showing the ones the query uses.");
-                }
-                table = block.AddTable(database, schema, name, columns, x, y);
-                table.ColumnsKnown = readable;
-                table.Hints = string.Join(", ", named.TableHints.Select(Text));
-                break;
-            }
-            case QueryDerivedTable derived:
-            {
-                if (derived.Columns.Count > 0) throw new KeepWhole("a subselect lists its column names after its alias");
-                alias = derived.Alias.Value;
-                var sub = _query.NewSubquery(block);
-                _query.Rename(sub, alias);
-                table = block.AddSource(sub, x, y);
-                table.Apply = apply; // before Fill, which looks at it
-                if (derived.QueryExpression is QuerySpecification inner) Fill(sub, inner, statementLevel: false);
-                else Keep(sub, derived.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
-                break;
-            }
-            case JoinParenthesisTableReference:
-                throw new KeepWhole("it groups joins in brackets");
-            case var _ when apply != ApplyKind.None:
-            {
-                // At this time, the block has only the sources before the call.
-                var (call, columns) = CallReader.Read(reference, _sql,
-                    use => CallReader.Resolve(use, block.Tables, guess: block.Parent == null), out var reason) ?? throw new KeepWhole(reason);
-                alias = ((TableReferenceWithAlias)reference).Alias.Value;
-                if (columns == null && CallReader.FunctionOf(reference) is { } f)
-                    columns = _catalog.GetValueOrDefault(SqlImport.Key(f.Database ?? _database, f.Schema, f.Name));
-                var known = columns != null;
-                if (!known) _notes.Add($"{alias}: couldn't read the columns of {call.Name}; showing the ones the query uses.");
-                table = block.AddApply(apply, call, columns ?? ColumnsNamed(spec, alias, alias, onlySource: false), x, y, known);
-                break;
-            }
-            default:
-                throw new KeepWhole("it reads from a table function, OPENJSON, VALUES or a table variable");
-        }
-
-        if (!string.Equals(table.Alias, alias, StringComparison.Ordinal)) block.RenameAlias(table, alias);
+            NamedTableReference when apply != ApplyKind.None => throw new KeepWhole("it uses APPLY with a table"),
+            NamedTableReference named => TableLeaf(scope.Block, spec, named, onlySource: leafCount == 1),
+            QueryDerivedTable derived => SubselectLeaf(scope.Block, derived, apply),
+            JoinParenthesisTableReference => throw new KeepWhole("it groups joins in brackets"),
+            _ when apply != ApplyKind.None => CallLeaf(scope, spec, reference, apply),
+            _ => throw new KeepWhole("it reads from a table function, OPENJSON, VALUES or a table variable")
+        };
+        if (!string.Equals(table.Alias, alias, StringComparison.Ordinal)) scope.Block.RenameAlias(table, alias);
         scope.Add(alias, table);
         return table;
     }
+
+    /// <summary>The position of the next box, until the layout sets it.</summary>
+    private static (double X, double Y) NextSpot(QueryBlock block)
+    {
+        var n = block.Tables.Count;
+        return (40 + n % 4 * 330.0, 40 + n / 4 * 360.0);
+    }
+
+    /// <summary>A table, a view or a CTE.</summary>
+    private (BuilderTable Table, string Alias) TableLeaf(QueryBlock block, QuerySpecification spec, NamedTableReference named, bool onlySource)
+    {
+        if (named.TemporalClause != null || named.TableSampleClause != null)
+            throw new KeepWhole("a table uses FOR SYSTEM_TIME or TABLESAMPLE");
+        var o = named.SchemaObject;
+        if (o.ServerIdentifier != null) throw new KeepWhole("it reads from a linked server");
+        var name = o.BaseIdentifier.Value;
+        var alias = named.Alias?.Value ?? name;
+        var (x, y) = NextSpot(block);
+
+        if (o.SchemaIdentifier == null && o.DatabaseIdentifier == null && _ctes.TryGetValue(name, out var cte))
+            return (block.AddSource(cte, x, y), alias);
+
+        var database = o.DatabaseIdentifier?.Value ?? _database;
+        var schema = o.SchemaIdentifier?.Value ?? "";
+        var columns = CatalogColumns(database, schema.Length > 0 ? schema : "dbo", name);
+        if (columns == null && !name.StartsWith('#')) NoteUnreadable(alias, name);
+        var table = block.AddTable(database, schema, name, columns ?? ColumnsNamed(spec, alias, name, onlySource), x, y);
+        table.Hints = string.Join(", ", named.TableHints.Select(Text));
+        return (table, alias);
+    }
+
+    private (BuilderTable Table, string Alias) SubselectLeaf(QueryBlock block, QueryDerivedTable derived, ApplyKind apply)
+    {
+        if (derived.Columns.Count > 0) throw new KeepWhole("a subselect lists its column names after its alias");
+        var alias = derived.Alias.Value;
+        var (x, y) = NextSpot(block);
+        var sub = _query.NewSubquery(block);
+        _query.Rename(sub, alias);
+        var table = block.AddSource(sub, x, y);
+        table.Apply = apply; // before Fill, which looks at it
+        if (derived.QueryExpression is QuerySpecification inner) Fill(sub, inner, statementLevel: false);
+        else Keep(sub, derived.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
+        return (table, alias);
+    }
+
+    /// <summary>A function call with APPLY. At this time, the scope has only the sources before the call.</summary>
+    private (BuilderTable Table, string Alias) CallLeaf(Scope scope, QuerySpecification spec, TableReference reference, ApplyKind apply)
+    {
+        var read = CallReader.Read(reference, _sql, scope, out var reason) ?? throw new KeepWhole(reason);
+        var alias = ((TableReferenceWithAlias)reference).Alias.Value;
+        var columns = read.Columns != null ? SourceColumns.All(read.Columns)
+            : read.Function is { } f ? CatalogColumns(f.Database ?? _database, f.Schema, f.Name)
+            : null;
+        if (columns == null) NoteUnreadable(alias, read.Call.Name);
+        var (x, y) = NextSpot(scope.Block);
+        return (scope.Block.AddApply(apply, read.Call, columns ?? ColumnsNamed(spec, alias, alias, onlySource: false), x, y), alias);
+    }
+
+    /// <summary>The columns of a table or a table function. Null if the app could not read them.</summary>
+    private SourceColumns? CatalogColumns(string database, string schema, string name) =>
+        _catalog.GetValueOrDefault(SqlImport.Key(database, schema, name)) is { } columns ? SourceColumns.All(columns) : null;
+
+    private void NoteUnreadable(string alias, string name) =>
+        _notes.Add($"{alias}: couldn't read the columns of {name}; showing the ones the query uses.");
 
     /// <summary>
     /// Use this if the app cannot read the columns of a table (a #temp table, or no permission). It gives the columns
     /// that the query names.
     /// </summary>
-    private static IReadOnlyList<BuilderColumn> ColumnsNamed(QuerySpecification spec, string alias, string name, bool onlySource)
+    private static SourceColumns ColumnsNamed(QuerySpecification spec, string alias, string name, bool onlySource)
     {
-        var finder = new ColumnFinder();
+        var finder = new ColumnUses();
         spec.Accept(finder);
-        return finder.Found
+        return SourceColumns.Some(finder.Found
             .Where(c => c.ColumnType == ColumnType.Regular && c.MultiPartIdentifier != null)
             .Select(c => c.MultiPartIdentifier.Identifiers)
             .Where(ids => ids.Count >= 2
@@ -165,7 +168,7 @@ internal sealed partial class QueryImporter
             .Select(ids => ids[^1].Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(column => new BuilderColumn { Name = column, Type = "" })
-            .ToList();
+            .ToList());
     }
 
     // ───────────────────────────── SELECT list ─────────────────────────────

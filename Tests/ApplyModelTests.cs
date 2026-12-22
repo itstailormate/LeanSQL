@@ -1,5 +1,8 @@
 using LeanSQL.Builder;
+using LeanSQL.Builder.Import;
+using LeanSQL.Views.Builder;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 
 namespace LeanSQL.Tests;
 
@@ -95,7 +98,7 @@ public class ApplyModelTests
         Block.Filters.Add(new ColumnCondition { Left = new ColumnRef(r, "Price"), Op = CompareOp.IsNotNull });
         Block.Join(r, p, "Price");
 
-        var change = Block.UpdateApply(r, ApplyKind.Outer, r.Call!, new[] { ApplySamples.Col("Code") });
+        var change = _query.UpdateApply(Block, r, ApplyKind.Outer, r.Call!, All(Col("Code")));
         Assert.Equal(3, change.Removed);
         Assert.Equal(new[] { i }, change.Broken);
         Assert.Equal("Code", Assert.Single(Block.Outputs).Ref!.Column);
@@ -112,10 +115,10 @@ public class ApplyModelTests
         _query.OrderBy.Add(new SortItem { Column = new ColumnRef(r, "Price") });
         _query.OrderBy.Add(new SortItem { Column = new ColumnRef(r, "Code") });
 
-        Block.UpdateApply(r, ApplyKind.Cross, r.Call!, Array.Empty<BuilderColumn>(), known: false);
+        _query.UpdateApply(Block, r, ApplyKind.Cross, r.Call!, SourceColumns.Some(Array.Empty<BuilderColumn>()));
         Assert.Equal(2, _query.OrderBy.Count); // not known: all of them stay
 
-        Block.UpdateApply(r, ApplyKind.Cross, r.Call!, new[] { ApplySamples.Col("Code") });
+        _query.UpdateApply(Block, r, ApplyKind.Cross, r.Call!, All(Col("Code")));
         Assert.Equal("Code", Assert.Single(_query.OrderBy).Column!.Column);
     }
 
@@ -125,7 +128,7 @@ public class ApplyModelTests
         var o = Block.Table("Orders", "o", "Id", "Tags");
         var r = Block.Apply("dbo.F", "r", o, "Tags", columns: new[] { "Code" });
         Block.SetSelected(r, "Code", true);
-        Assert.Equal(0, Block.UpdateApply(r, ApplyKind.Cross, r.Call!, Array.Empty<BuilderColumn>()).Removed);
+        Assert.Equal(0, _query.UpdateApply(Block, r, ApplyKind.Cross, r.Call!, SourceColumns.Some(Array.Empty<BuilderColumn>())).Removed);
         Assert.Single(Block.Outputs);
     }
 
@@ -151,5 +154,53 @@ public class ApplyModelTests
     [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = [o].Id", true)]
     [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = foo.Id", false)]
     [InlineData("SELECT o.Id FROM dbo.Orders AS o WHERE o.Id = 1", false)] // its own source
+    [InlineData("SELECT o.* FROM dbo.Lines l", true)]
+    [InlineData("SELECT t.c.value('.', 'int') AS V FROM o.Payload.nodes('/a') AS t (c)", true)]
+    [InlineData("SELECT l.Id, 'o.Id' AS T FROM dbo.Lines l -- not o.Id", false)] // text and comments do not count
+    [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = o.", false)] // not complete
     public void Alias_in_the_text_of_a_subselect(string sql, bool uses) => Assert.Equal(uses, AliasUse.Uses(sql, "o"));
+
+    // ───────────────────────────── removals and their notes ─────────────────────────────
+
+    [Fact]
+    public void A_removed_cte_names_the_calls_and_the_subselects_that_used_it()
+    {
+        var cte = _query.AddCte();
+        _query.Rename(cte, "src");
+        cte.RawSql = "SELECT 1 AS Id, '[]' AS Payload";
+        cte.RawColumns = new[] { Col("Id"), Col("Payload") };
+        var o = Block.Table("Orders", "o", "Id");
+        var src = Block.AddSource(cte, 0, 0);
+        Block.RenameAlias(src, "src");
+        Block.Apply("OPENJSON", "r", src, "Payload");
+        var sub = _query.NewSubquery(Block);
+        _query.Rename(sub, "l");
+        sub.RawSql = "SELECT TOP 1 x.Id FROM dbo.Lines x WHERE x.OrderId = src.Id ORDER BY x.Id";
+        Block.AddSource(sub, 0, 0).Apply = ApplyKind.Outer;
+
+        var removal = _query.RemoveCte(cte);
+        Assert.Equal("Also removed: r, because it reads from src.", BuilderNotes.Removed(removal));
+        Assert.Equal("l still uses src, which is no longer there.", BuilderNotes.StillUsed(_query, removal));
+        Assert.Equal(o, Block.Tables[0]);
+    }
+
+    [Fact]
+    public void A_removal_without_effects_has_no_note()
+    {
+        Block.Table("Orders", "o", "Id");
+        var removal = _query.RemoveSource(Block, Block.Table("Customers", "c", "Id"));
+        Assert.Null(BuilderNotes.Join(BuilderNotes.Removed(removal), BuilderNotes.StillUsed(_query, removal)));
+    }
+
+    [Fact]
+    public void A_removed_source_also_goes_from_the_joins_of_other_sources()
+    {
+        var a = Block.Table("A", "a", "Id");
+        var b = Block.Table("B", "b", "Id");
+        var c = Block.Table("C", "c", "Id");
+        Block.Join(a, b, "Id");
+        Block.Join(a, c, "Id").Conditions.Add(new ColumnCondition { Left = new ColumnRef(c, "Id"), RightColumn = new ColumnRef(b, "Id") });
+        Block.RemoveTable(b);
+        Assert.Single(Assert.Single(Block.Joins).Conditions);
+    }
 }

@@ -3,18 +3,25 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
 
+/// <summary>The name of a table function. Database is null if the SQL does not give it.</summary>
+public sealed record FunctionName(string? Database, string Schema, string Name);
+
+/// <summary>
+/// The right side of an APPLY, as the parser gives it. <paramref name="Columns"/> is null if only the catalog knows them. Then
+/// <paramref name="Function"/> is the function to look for.
+/// </summary>
+public sealed record ParsedCall(SourceCall Call, IReadOnlyList<BuilderColumn>? Columns, FunctionName? Function);
+
 /// <summary>
 /// Reads the right side of an APPLY as a <see cref="SourceCall"/>. The import and the APPLY dialog use it. Pure.
 /// </summary>
 internal static partial class CallReader
 {
     /// <summary>
-    /// The call and its columns. Columns is null if only the catalog knows them (a table function). The result is null if the
-    /// builder cannot show the call. Then <paramref name="reason"/> tells why.
+    /// The call, or null if the builder cannot show it. Then <paramref name="reason"/> tells why.
     /// </summary>
-    /// <param name="resolve">The source column of a column reference. Null if there is no such source.</param>
-    public static (SourceCall Call, IReadOnlyList<BuilderColumn>? Columns)? Read(TableReference reference, string sql,
-        Func<ColumnReferenceExpression, ColumnRef?> resolve, out string reason)
+    /// <param name="scope">The sources that the call can read.</param>
+    public static ParsedCall? Read(TableReference reference, string sql, Scope scope, out string reason)
     {
         reason = "it uses APPLY with something other than OPENJSON, STRING_SPLIT, VALUES, a table function or a SELECT";
         if (Describe(reference, sql) is not { } described) return null;
@@ -24,7 +31,7 @@ internal static partial class CallReader
             return null;
         }
 
-        var uses = new ColumnUses();
+        var uses = new OwnColumnUses(select: null);
         reference.Accept(uses);
         if (uses.HasInnerSelect)
         {
@@ -39,7 +46,7 @@ internal static partial class CallReader
         foreach (var use in uses.Found.OrderBy(u => NameOf(u).StartOffset))
         {
             var name = NameOf(use); // only the name changes: a COLLATE after it stays
-            if (resolve(use) is not { } column)
+            if (scope.Column(use, ignoreCollation: true) is not { } column)
             {
                 reason = $"the call of {alias.Value} uses {TextOf(name, sql)}, which is not a column of a source before it";
                 return null;
@@ -54,41 +61,19 @@ internal static partial class CallReader
         var columns = names.Count > 0
             ? names.Select(n => new BuilderColumn { Name = n, Type = "" }).ToList()
             : described.Columns;
-        return (new SourceCall(described.Name, parts, names), columns);
+        return new ParsedCall(new SourceCall(described.Name, parts, names), columns, FunctionOf(reference));
     }
 
-    /// <summary>The database, schema and name of a table function. Null for the other calls.</summary>
-    public static (string? Database, string Schema, string Name)? FunctionOf(TableReference reference)
-    {
-        if (reference is not SchemaObjectFunctionTableReference { SchemaObject: { } o }) return null;
-        return (o.DatabaseIdentifier?.Value, o.SchemaIdentifier?.Value ?? "dbo", o.BaseIdentifier.Value);
-    }
+    private static FunctionName? FunctionOf(TableReference reference) =>
+        reference is SchemaObjectFunctionTableReference { SchemaObject: { } o }
+            ? new FunctionName(o.DatabaseIdentifier?.Value, o.SchemaIdentifier?.Value ?? "dbo", o.BaseIdentifier.Value)
+            : null;
 
     /// <summary>
     /// "x.nodes('…')" of an XML column. The parser gives it as a table function with the name x.nodes. The names of the XML
     /// methods are case-sensitive.
     /// </summary>
     public static bool IsXmlNodes(SchemaObjectName name) => name.BaseIdentifier.Value == "nodes";
-
-    /// <summary>
-    /// A column reference as a column of one of the <paramref name="sources"/>: by alias, or by the only source that has the
-    /// column. If <paramref name="guess"/> is true, a name that no source has is a column of the only source.
-    /// </summary>
-    public static ColumnRef? Resolve(ColumnReferenceExpression use, IReadOnlyList<BuilderTable> sources, bool guess)
-    {
-        if (use.ColumnType != ColumnType.Regular || use.MultiPartIdentifier?.Identifiers is not { Count: > 0 } ids) return null;
-        var name = ids[^1].Value;
-        BuilderTable? source;
-        if (ids.Count >= 2) source = sources.FirstOrDefault(t => Same(t.Alias, ids[^2].Value));
-        else
-        {
-            var having = sources.Where(t => t.Columns.Any(c => Same(c.Name, name))).ToList();
-            source = having.Count == 1 ? having[0] : having.Count == 0 && guess && sources.Count == 1 ? sources[0] : null;
-        }
-        return source == null ? null : new ColumnRef(source, source.Columns.FirstOrDefault(c => Same(c.Name, name))?.Name ?? name);
-    }
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ───────────────────────────── kinds of calls ─────────────────────────────
 
@@ -107,7 +92,7 @@ internal static partial class CallReader
             case OpenJsonTableReference:
                 return ("OPENJSON", Columns(("key", "nvarchar(4000)"), ("value", "nvarchar(max)"), ("type", "int")));
 
-            case GlobalFunctionTableReference split when Same(split.Name.Value, "STRING_SPLIT"):
+            case GlobalFunctionTableReference split when split.Name.Value.Equals("STRING_SPLIT", StringComparison.OrdinalIgnoreCase):
                 return ("STRING_SPLIT", split.Parameters.Count > 2 && split.Parameters[2] is not (IntegerLiteral { Value: "0" } or NullLiteral)
                     ? Columns(("value", "nvarchar"), ("ordinal", "bigint"))
                     : Columns(("value", "nvarchar")));
@@ -164,43 +149,4 @@ internal static partial class CallReader
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
-}
-
-/// <summary>
-/// The column references in a call or in one SELECT, without the SELECTs in it. Date parts, for example the
-/// "day" of DATEADD(day, …), are not columns, but the parser gives them as columns.
-/// </summary>
-/// <param name="select">The SELECT to read. If this is null, each SELECT is an inner SELECT.</param>
-internal sealed class ColumnUses(QuerySpecification? select = null) : TSqlFragmentVisitor
-{
-    private static readonly HashSet<string> DateFunctions = new(StringComparer.OrdinalIgnoreCase)
-        { "DATEADD", "DATEDIFF", "DATEDIFF_BIG", "DATENAME", "DATEPART", "DATETRUNC", "DATE_BUCKET" };
-
-    private readonly HashSet<TSqlFragment> _dateParts = new();
-
-    public List<ColumnReferenceExpression> Found { get; } = new();
-
-    public bool HasInnerSelect { get; private set; }
-
-    public override void ExplicitVisit(QuerySpecification node)
-    {
-        if (node == select) base.ExplicitVisit(node);
-        else HasInnerSelect = true;
-    }
-
-    public override void Visit(FunctionCall node)
-    {
-        if (node.Parameters.Count > 0 && DateFunctions.Contains(node.FunctionName.Value)) _dateParts.Add(node.Parameters[0]);
-
-        // x.value('…', 'int') of an XML column, or o.Geo.STBuffer(10): the parser gives the column as the target of the method, not
-        // as a column. A target with one name can also be a schema (dbo.F). Thus, only the XML methods count for it.
-        if (node.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier: { } target } &&
-            (target.Identifiers.Count > 1 || node.FunctionName.Value is "value" or "query" or "exist"))
-            Found.Add(new ColumnReferenceExpression { MultiPartIdentifier = target });
-    }
-
-    public override void Visit(ColumnReferenceExpression node)
-    {
-        if (!_dateParts.Contains(node)) Found.Add(node);
-    }
 }

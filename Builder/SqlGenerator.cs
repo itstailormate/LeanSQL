@@ -177,7 +177,7 @@ public static partial class SqlGenerator
         {
             sb.Append('\n');
             if (step.Join is { } kind) sb.Append(JoinClause(q, kind, step.Table, step.Conditions));
-            else sb.Append($"{ApplyText(step.Apply)} {SourceWithAlias(q, step.Table)}");
+            else sb.Append($"{ApplyText(step.Table.Apply)} {SourceWithAlias(q, step.Table)}");
         }
         return sb.ToString();
     }

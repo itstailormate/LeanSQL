@@ -72,21 +72,15 @@ public static partial class SqlImport
     /// needs its alias and column names: (VALUES (o.A), (o.B)) AS v (Amount). The app ignores the alias.
     /// </summary>
     /// <param name="self">The source that the user edits. The call cannot read it, or a call that reads it.</param>
-    /// <param name="columns">The columns of the call. Null if only the catalog knows them (refer to the next parameter).</param>
-    /// <param name="function">The database, schema and name of a table function. Null for the other calls.</param>
     /// <exception cref="ImportException">The builder cannot read the call. The message has the reason.</exception>
-    public static SourceCall ParseCall(string call, QueryBlock block, BuilderTable? self,
-        out IReadOnlyList<BuilderColumn>? columns, out (string? Database, string Schema, string Name)? function)
+    public static ParsedCall ParseCall(string call, QueryBlock block, BuilderTable? self)
     {
         var (sql, reference) = ParseApply(call);
         if (reference is QueryDerivedTable)
             throw new ImportException("For a SELECT, use + Subselect. Then right-click its box and select Use as › CROSS APPLY or OUTER APPLY.");
-        var sources = block.Tables.Where(t => t != self && (self == null || !t.ReadsFrom(self))).ToList();
-        var read = CallReader.Read(reference, sql, use => CallReader.Resolve(use, sources, guess: false), out var reason)
-            ?? throw new ImportException($"This can't be used here: {reason}.");
-        columns = read.Columns;
-        function = CallReader.FunctionOf(reference);
-        return read.Call;
+        var scope = new Scope(block);
+        foreach (var source in block.Tables.Where(t => t != self && (self == null || !t.ReadsFrom(self)))) scope.Add(source.Alias, source);
+        return CallReader.Read(reference, sql, scope, out var reason) ?? throw new ImportException($"This can't be used here: {reason}.");
     }
 
     /// <summary>The parser reads only full statements. Thus, the call goes into a small SELECT with an APPLY.</summary>

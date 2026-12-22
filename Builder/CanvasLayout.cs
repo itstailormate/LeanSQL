@@ -114,7 +114,7 @@ public static partial class CanvasLayout
 
     /// <summary>The sources that a join or a call links to <paramref name="table"/>.</summary>
     private static IEnumerable<BuilderTable> Linked(QueryBlock block, BuilderTable table) =>
-        block.Joins.Where(j => j.Touches(table)).Select(j => j.First == table ? j.Second : j.First)
+        block.Joins.Where(j => j.Touches(table)).Select(j => j.Other(table))
             .Concat(block.Tables.Where(t => t.Call?.Reads.Contains(table) == true))
             .Concat(table.Call?.Reads ?? Array.Empty<BuilderTable>());
 

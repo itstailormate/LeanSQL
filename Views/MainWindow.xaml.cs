@@ -372,42 +372,39 @@ public partial class MainWindow : Window
             return;
         }
 
-        Surface(OpenInVisualQueryAsync(tab.Session, tab.Database, tab.BuilderSource));
+        Surface(OpenInVisualQueryAsync(tab));
     }
 
-    /// <summary>
-    /// Opens a SELECT in a new Visual Query, and tells the user what is kept as written. If Visual Query cannot open it, the app
-    /// shows the reason.
-    /// </summary>
-    /// <param name="sql">Gives the SQL. It can throw an <see cref="ImportException"/> with a reason for the user.</param>
-    /// <param name="writer">The window that the SQL comes from. It closes, but only if Visual Query can open the SQL.</param>
-    private async Task OpenInVisualQueryAsync(ServerSession session, string database, Func<string> sql, Window? writer = null)
+    private async Task OpenInVisualQueryAsync(QueryTab tab)
     {
-        ImportResult result;
+        if (await ImportForBuilderAsync(this, tab.Session, tab.Database, tab.BuilderSource) is { } result) ShowInBuilder(tab.Session, result);
+    }
+
+    /// <summary>Reads a SELECT for Visual Query. If Visual Query cannot open it, shows the reason and returns null.</summary>
+    /// <param name="sql">Gives the SQL. It can throw an <see cref="ImportException"/> with a reason for the user.</param>
+    private static async Task<ImportResult?> ImportForBuilderAsync(Window owner, ServerSession session, string database, Func<string> sql)
+    {
+        string problem;
         Mouse.OverrideCursor = Cursors.Wait;
-        if (writer != null) writer.IsEnabled = false; // no second click during the read
         try
         {
-            result = await SqlImport.ImportAsync(sql(), database, BuilderCatalog.ColumnsOf(session));
+            return await SqlImport.ImportAsync(sql(), database, BuilderCatalog.ColumnsOf(session));
         }
         catch (ImportException ex)
         {
-            Mouse.OverrideCursor = null;
-            ThemedDialog.Notify(writer ?? this, DialogKind.Warning, "Can't open this in Visual Query", ex.Message);
-            return;
+            problem = ex.Message;
         }
         finally
         {
             Mouse.OverrideCursor = null;
-            if (writer != null) writer.IsEnabled = true;
         }
+        ThemedDialog.Notify(owner, DialogKind.Warning, "Can't open this in Visual Query", problem);
+        return null;
+    }
 
-        if (writer != null)
-        {
-            if (_openJsonEnded || !_sessions.Contains(session)) return; // the app closed, or the server disconnected, during the read
-            writer.Close();
-            Activate();
-        }
+    /// <summary>Opens an imported query in a new tab, and tells the user what is kept as written.</summary>
+    private void ShowInBuilder(ServerSession session, ImportResult result)
+    {
         OpenBuilder(session, result.Query);
         if (result.Notes.Count == 0) return;
         const int shown = 12;

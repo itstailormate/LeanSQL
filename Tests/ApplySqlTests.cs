@@ -1,6 +1,7 @@
 using LeanSQL.Builder;
 using Xunit;
 using static LeanSQL.Tests.ApplySamples;
+using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
 
@@ -21,7 +22,7 @@ public class ApplySqlTests
         var o = Block.Table("Orders", "o", "Id", "Tags");
         var call = new SourceCall("STRING_SPLIT",
             new CallPart[] { new("STRING_SPLIT("), new("o.Tags", new ColumnRef(o, "Tags")), new(", ',')") }, Array.Empty<string>());
-        Block.RenameAlias(Block.AddApply(kind, call, new[] { Col("value", "nvarchar") }, 0, 0), "t");
+        Block.RenameAlias(Block.AddApply(kind, call, All(Col("value", "nvarchar")), 0, 0), "t");
         Assert.Equal($"FROM dbo.Orders AS o {keyword} STRING_SPLIT(o.Tags, ',') AS t", From());
     }
 
@@ -33,7 +34,7 @@ public class ApplySqlTests
         {
             new("(VALUES ("), new("o.A", new ColumnRef(o, "A")), new("), ("), new("o.B", new ColumnRef(o, "B")), new("))")
         }, new[] { "Amount" });
-        Block.RenameAlias(Block.AddApply(ApplyKind.Cross, call, new[] { Col("Amount", "") }, 0, 0), "v");
+        Block.RenameAlias(Block.AddApply(ApplyKind.Cross, call, All(Col("Amount", "")), 0, 0), "v");
         Assert.Equal("FROM dbo.Orders AS o CROSS APPLY (VALUES (o.A), (o.B)) AS v (Amount)", From());
     }
 
@@ -55,7 +56,7 @@ public class ApplySqlTests
         var o = Block.Table("Orders", "o", "Id", "Tags");
         var b = Block.Apply("OPENJSON", "b", o, "Tags", columns: new[] { "Code" });
         var a = Block.Apply("OPENJSON", "a", o, "Tags", columns: new[] { "Items" });
-        b.SetCall(Call("OPENJSON", new ColumnRef(a, "Items")), b.Columns); // now b reads the source after it
+        b.SetCall(Call("OPENJSON", new ColumnRef(a, "Items")), SourceColumns.All(b.Columns)); // now b reads the source after it
         Assert.Equal("FROM dbo.Orders AS o CROSS APPLY OPENJSON(o.Tags) AS a CROSS APPLY OPENJSON(a.Items) AS b", From());
     }
 
@@ -144,7 +145,7 @@ public class ApplySqlTests
         var f = Block.Apply("OPENJSON", "f", o, "Tags", columns: new[] { "Code" });
         var s = Block.AddSource(_query.NewSubquery(Block), 0, 0);
         s.Apply = ApplyKind.Outer;
-        Block.UpdateApply(f, ApplyKind.Cross, Call("OPENJSON", new ColumnRef(s, "Items")), f.Columns);
+        _query.UpdateApply(Block, f, ApplyKind.Cross, Call("OPENJSON", new ColumnRef(s, "Items")), SourceColumns.All(f.Columns));
         Assert.Equal(new[] { s, f }, FromPlan.For(Block).Steps.Select(x => x.Table));
     }
 
@@ -157,7 +158,7 @@ public class ApplySqlTests
         s1.Apply = ApplyKind.Cross;
         var s2 = Block.AddSource(_query.NewSubquery(Block), 0, 0);
         s2.Apply = ApplyKind.Cross;
-        Block.UpdateApply(f, ApplyKind.Cross, Call("OPENJSON", new ColumnRef(s2, "Items")), f.Columns);
+        _query.UpdateApply(Block, f, ApplyKind.Cross, Call("OPENJSON", new ColumnRef(s2, "Items")), SourceColumns.All(f.Columns));
         Assert.Equal(new[] { s1, s2, f }, FromPlan.For(Block).Steps.Select(x => x.Table));
     }
 

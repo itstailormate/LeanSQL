@@ -2,196 +2,123 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// One source after the first source in the FROM clause. If <paramref name="Join"/> is null, the source has no ON clause:
-/// it is an APPLY, or a CROSS JOIN if <paramref name="Apply"/> is None.
+/// it is an APPLY or a CROSS JOIN (refer to <see cref="BuilderTable.Apply"/>).
 /// </summary>
-public sealed record FromStep(BuilderTable Table, JoinKind? Join, ApplyKind Apply, IReadOnlyList<Condition> Conditions);
+public sealed record FromStep(BuilderTable Table, JoinKind? Join, IReadOnlyList<Condition> Conditions);
 
 /// <summary>
-/// The sequence of the sources in the FROM clause. Each ON clause and each APPLY uses only sources that are already in the
-/// clause. <paramref name="NotWritten"/> has the joins that have no ON clause to go to. The app shows them to the user.
+/// The FROM clause of a block. First, the plan sets the sequence of the sources. Then each join goes to the ON clause of its
+/// later source. <paramref name="NotWritten"/> has the joins whose later source has no ON clause. The app shows them to the user.
 /// </summary>
 public sealed record FromPlan(BuilderTable Root, IReadOnlyList<FromStep> Steps, IReadOnlyList<Join> NotWritten)
 {
-    public static FromPlan For(QueryBlock block) => new Planner(block).Plan();
+    public static FromPlan For(QueryBlock block)
+    {
+        var sources = new Sequence(block).Sources();
+        var steps = new List<FromStep>();
+        var notWritten = new List<Join>();
+        for (var i = 1; i < sources.Count; i++)
+        {
+            var source = sources[i];
+            var earlier = sources.Take(i).ToList();
+            var joins = block.Joins.Where(j => j.Touches(source) && earlier.Contains(j.Other(source))).ToList();
+            if (source.Apply == ApplyKind.None && joins.Count > 0)
+            {
+                steps.Add(new FromStep(source, KindFor(joins[0], source), OnClause(joins)));
+                continue;
+            }
+            steps.Add(new FromStep(source, null, Array.Empty<Condition>()));
+            notWritten.AddRange(joins); // an APPLY has no ON clause
+        }
+        return new FromPlan(sources[0], steps, notWritten);
+    }
+
+    /// <summary>The type of the join when <paramref name="later"/> is on its right side (LEFT ↔ RIGHT if it is the first source).</summary>
+    private static JoinKind KindFor(Join join, BuilderTable later) => join.Kind switch
+    {
+        JoinKind.Left when join.First == later => JoinKind.Right,
+        JoinKind.Right when join.First == later => JoinKind.Left,
+        var kind => kind
+    };
+
+    /// <summary>The conditions of all joins, with AND between the joins.</summary>
+    private static List<Condition> OnClause(IEnumerable<Join> joins) => joins.SelectMany(join => join.Conditions.Select((c, i) =>
+    {
+        var copy = c.Clone();
+        if (i == 0) copy.Connector = "AND";
+        return copy;
+    })).ToList();
 
     /// <summary>
-    /// Follows the joins in their sequence. If a join goes in the opposite direction, the planner turns it (LEFT ↔ RIGHT).
-    /// If the two sources of a join are already in the clause (a loop), its conditions go to the ON clause of the later source.
-    /// Sources without a join become CROSS JOINs.
-    /// <para>
-    /// In a block with an APPLY, or with a RIGHT or FULL join, a joined source waits for the sources before it. Thus, the written
-    /// sequence stays. A different sequence can return different rows. With only INNER, LEFT and CROSS joins, it cannot.
-    /// </para>
+    /// The sequence of the sources. Each source goes in as soon as it is ready, and the sources of the block are tried in their own
+    /// sequence. Thus, an opened query keeps the sequence that the user wrote. This is important for RIGHT and FULL joins:
+    /// a different sequence can return different rows.
     /// </summary>
-    private sealed class Planner(QueryBlock block)
+    private sealed class Sequence(QueryBlock block)
     {
         private readonly List<BuilderTable> _placed = new();
-        private readonly List<FromStep> _steps = new();
-        private readonly Dictionary<BuilderTable, List<Condition>> _on = new();
-        private readonly List<Join> _pending = block.Joins.ToList();
-        private readonly List<Join> _notWritten = new();
-        private readonly bool _keepsOrder = block.Tables.Any(t => t.Apply != ApplyKind.None) ||
-                                            block.Joins.Any(j => j.Kind is JoinKind.Right or JoinKind.Full);
 
-        public FromPlan Plan()
+        public IReadOnlyList<BuilderTable> Sources()
         {
             // An APPLY needs a source before it. If only APPLYs stay, the first one that reads no source starts the clause.
-            var root = block.Tables.FirstOrDefault(t => t.Apply == ApplyKind.None)
+            _placed.Add(block.Tables.FirstOrDefault(t => t.Apply == ApplyKind.None)
                 ?? block.Tables.FirstOrDefault(t => t.Call?.Reads.Any() != true)
-                ?? block.Tables[0];
-            _placed.Add(root);
+                ?? block.Tables[0]);
 
-            while (true)
-            {
-                while (PlaceJoins()) { }
-                var rest = block.Tables.Where(t => !IsPlaced(t)).ToList();
-                if (rest.Count == 0) break;
-
-                var next = NextJoin();
-                if (rest.FirstOrDefault(IsFree) is { } free && (next == null || !GoesBefore(next, free))) PlaceAlone(free);
-                else if (next != null) PlaceJoined(next);
-                else PlaceAlone(rest.FirstOrDefault(t => t.Apply == ApplyKind.None)
-                    ?? rest.FirstOrDefault(t => t.Call == null) // a subselect waits for all the sources before it, but it seldom reads all
-                    ?? rest[0]);
-            }
-            return new FromPlan(root, _steps, _notWritten);
+            while (block.Tables.Where(t => !IsPlaced(t)).ToList() is { Count: > 0 } rest) _placed.Add(Next(rest));
+            return _placed;
         }
+
+        private BuilderTable Next(IReadOnlyList<BuilderTable> rest) =>
+            rest.FirstOrDefault(IsReady)
+            // The sources wait for each other. Take the one that does the least damage.
+            ?? rest.FirstOrDefault(t => IsJoined(t) && HasOnSources(t))
+            ?? rest.FirstOrDefault(IsJoined)
+            ?? rest.FirstOrDefault(t => t.Apply == ApplyKind.None)
+            ?? rest.FirstOrDefault(t => t.Call == null) // a subselect waits for all the sources before it, but it seldom reads all
+            ?? rest[0];
 
         private bool IsPlaced(BuilderTable table) => _placed.Contains(table);
 
-        // ───────────────────────────── joins ─────────────────────────────
+        private IEnumerable<Join> JoinsOf(BuilderTable table) => block.Joins.Where(j => j.Touches(table));
 
-        /// <summary>Goes through the joins one time. Returns false if no join can go on.</summary>
-        private bool PlaceJoins()
+        private bool IsReady(BuilderTable table)
         {
-            var progress = false;
-            foreach (var join in _pending.ToList())
-            {
-                if (IsPlaced(join.First) && IsPlaced(join.Second)) AddToLaterSource(join);
-                else if (HasNewSource(join) && !Waits(join)) PlaceJoined(join);
-                else continue;
-                progress = true;
-            }
-            return progress;
+            if (table.Call is { } call) return call.Reads.All(IsPlaced);
+            // A subselect with APPLY can read each source before it. A call that reads the subselect must come after it.
+            if (table.Apply != ApplyKind.None)
+                return block.Tables.TakeWhile(t => t != table).All(t => IsPlaced(t) || t.ReadsFrom(table));
+            return IsJoined(table) ? HasOnSources(table) && HasApplies(table) : !IsLinked(table);
         }
 
-        /// <summary>One side is in the clause, and the other side can get an ON clause (an APPLY cannot).</summary>
-        private bool HasNewSource(Join join) => IsPlaced(join.First) != IsPlaced(join.Second) && NewSource(join).Apply == ApplyKind.None;
+        /// <summary>A join attaches the source to a source in the clause, and it can have an ON clause.</summary>
+        private bool IsJoined(BuilderTable table) =>
+            table.Apply == ApplyKind.None && JoinsOf(table).Any(j => IsPlaced(j.Other(table)));
 
-        private BuilderTable NewSource(Join join) => IsPlaced(join.First) ? join.Second : join.First;
+        /// <summary>The ON clause that the source gets now uses only sources that are in the clause.</summary>
+        private bool HasOnSources(BuilderTable table) =>
+            JoinsOf(table).Where(j => IsPlaced(j.Other(table)))
+                .SelectMany(j => j.Conditions).SelectMany(c => c.UsedColumns)
+                .All(c => c.Table == table || IsPlaced(c.Table));
 
-        private static BuilderTable Other(Join join, BuilderTable table) => join.First == table ? join.Second : join.First;
+        /// <summary>The APPLYs that the source has a join with are in the clause. An APPLY has no ON clause, so it must be first.</summary>
+        private bool HasApplies(BuilderTable table) =>
+            JoinsOf(table).Select(j => j.Other(table)).All(o => o.Apply == ApplyKind.None || IsPlaced(o) || !block.CanJoin(table, o));
 
-        /// <summary>The new source of the join must wait, because the clause must have a different source first.</summary>
-        private bool Waits(Join join)
-        {
-            if (UsesLaterSource(join)) return true;
-            if (!_keepsOrder) return false;
-            var source = NewSource(join);
-            return block.Tables.TakeWhile(t => t != source).Any(t => !IsPlaced(t) && !t.ReadsFrom(source)) ||
-                   _pending.Any(j => j.Touches(source) && WaitsForApply(source, Other(j, source)));
-        }
-
-        /// <summary>The source has a join with an APPLY that can go in the clause before it.</summary>
-        private bool WaitsForApply(BuilderTable source, BuilderTable other) =>
-            other.Apply != ApplyKind.None && !IsPlaced(other) && block.CanJoin(source, other);
-
-        /// <summary>
-        /// The ON clause of the new source uses a third source that is not in the clause yet. All joins between the new source and
-        /// the sources in the clause go to that ON clause.
-        /// </summary>
-        private bool UsesLaterSource(Join join)
-        {
-            var source = NewSource(join);
-            var conditions = _pending.Where(j => j.Touches(source) && IsPlaced(Other(j, source))).SelectMany(j => j.Conditions).ToList();
-            return block.Tables.Any(t => t != source && !IsPlaced(t) && conditions.Any(c => c.References(t)));
-        }
-
-        /// <summary>
-        /// The source of the join is before the APPLY in the block, and it does not need an APPLY. Thus, an APPLY that the user adds
-        /// last does not go before a join that is already there.
-        /// </summary>
-        private bool GoesBefore(Join join, BuilderTable free)
-        {
-            var source = NewSource(join);
-            return free.Apply != ApplyKind.None && !UsesLaterSource(join) &&
-                   block.Tables.IndexOf(source) < block.Tables.IndexOf(free) &&
-                   !_pending.Any(j => j.Touches(source) && WaitsForApply(source, Other(j, source)));
-        }
-
-        /// <summary>If all sources wait for each other: the join that can go on, preferably with a correct ON clause.</summary>
-        private Join? NextJoin() => _pending.Where(HasNewSource).OrderBy(j => UsesLaterSource(j)).FirstOrDefault();
-
-        private void PlaceJoined(Join join)
-        {
-            var source = NewSource(join);
-            var kind = IsPlaced(join.First) ? join.Kind : Flip(join.Kind);
-            var conditions = join.Conditions.Select(c => c.Clone()).ToList();
-            _pending.Remove(join);
-            _placed.Add(source);
-            _on[source] = conditions;
-            _steps.Add(new FromStep(source, kind, ApplyKind.None, conditions));
-        }
-
-        private void AddToLaterSource(Join join)
-        {
-            _pending.Remove(join);
-            var later = _placed.IndexOf(join.First) > _placed.IndexOf(join.Second) ? join.First : join.Second;
-            if (!_on.TryGetValue(later, out var conditions))
-            {
-                _notWritten.Add(join); // an APPLY or a CROSS JOIN: there is no ON clause for the conditions
-                return;
-            }
-            conditions.AddRange(join.Conditions.Select((c, i) =>
-            {
-                var copy = c.Clone();
-                if (i == 0) copy.Connector = "AND";
-                return copy;
-            }));
-        }
-
-        private static JoinKind Flip(JoinKind kind) => kind switch
-        {
-            JoinKind.Left => JoinKind.Right,
-            JoinKind.Right => JoinKind.Left,
-            _ => kind
-        };
-
-        // ───────────────────────────── sources without an ON clause ─────────────────────────────
-
-        /// <summary>
-        /// The source can go in the clause now, without a join: an APPLY that has all the sources that it reads, or a source that
-        /// no join links to the clause.
-        /// </summary>
-        private bool IsFree(BuilderTable table)
-        {
-            if (table.Apply == ApplyKind.None) return !IsLinked(table);
-            return table.Call is { } call
-                ? call.Reads.All(IsPlaced)
-                // A subselect can read each source before it. A call that reads the subselect must come after it.
-                : block.Tables.TakeWhile(t => t != table).All(t => IsPlaced(t) || t.ReadsFrom(table));
-        }
-
-        /// <summary>Joins link the source to a source in the clause, or to an APPLY that is not in the clause yet.</summary>
+        /// <summary>Joins link the source to the clause or to an APPLY, directly or through other sources. If not, it is a CROSS JOIN.</summary>
         private bool IsLinked(BuilderTable start)
         {
             var found = new List<BuilderTable> { start };
             for (var i = 0; i < found.Count; i++)
             {
                 var table = found[i];
-                foreach (var other in _pending.Where(j => j.Touches(table)).Select(j => Other(j, table)))
+                foreach (var other in JoinsOf(table).Select(j => j.Other(table)))
                 {
                     if (IsPlaced(other) || other.Apply != ApplyKind.None) return true;
                     if (!found.Contains(other)) found.Add(other);
                 }
             }
             return false;
-        }
-
-        private void PlaceAlone(BuilderTable table)
-        {
-            _placed.Add(table);
-            _steps.Add(new FromStep(table, null, table.Apply, Array.Empty<Condition>()));
         }
     }
 }

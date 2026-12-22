@@ -216,7 +216,7 @@ public sealed class FlowDiagram
                 JoinKind.Left => "⟕ LEFT",
                 JoinKind.Right => "⟖ RIGHT",
                 JoinKind.Full => "⟗ FULL",
-                _ when step.Apply != ApplyKind.None => "⤷ " + SqlGenerator.ApplyText(step.Apply),
+                _ when step.Table.Apply != ApplyKind.None => "⤷ " + SqlGenerator.ApplyText(step.Table.Apply),
                 _ => "× CROSS"
             };
             lines.Add($"{keyword} {step.Table.Alias}  {SourceName(step.Table)}");
