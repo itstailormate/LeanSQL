@@ -51,6 +51,9 @@ public partial class OpenJsonWindow : Window
     /// <summary>The SQL to open in a new query tab.</summary>
     public event EventHandler<string>? QueryRequested;
 
+    /// <summary>The SQL to open in Visual Query. The main window closes the writer if Visual Query can open the SQL.</summary>
+    public event EventHandler<string>? VisualQueryRequested;
+
     /// <summary>The selected array first, then the arrays around it. An outer array without other keys does not show.</summary>
     private List<LevelRows> Levels()
     {
@@ -127,12 +130,15 @@ public partial class OpenJsonWindow : Window
     private void UpdateActions()
     {
         var canRun = _query.HasColumns && !_query.Source.UsesTempTable;
+        var hasVariables = _query.Source.Prologue.Length > 0; // Visual Query holds one SELECT, without DECLARE
         PreviewButton.Content = Results.IsRunning ? "Cancel" : $"Preview top {RunModes.PreviewRows}";
         PreviewButton.IsEnabled = Results.IsRunning || canRun;
         CopyButton.IsEnabled = _query.HasColumns;
         OpenButton.IsEnabled = canRun;
+        VisualQueryButton.IsEnabled = canRun && !hasVariables;
         ActionNote.Text = !_query.HasColumns ? "Tick at least one column."
             : _query.Source.UsesTempTable ? "Your query reads a #temp table, which only its own tab can see. Copy the SQL and run it there."
+            : hasVariables ? "Visual Query can't hold the variables of your query. Open it in a new query."
             : "";
     }
 
@@ -143,6 +149,8 @@ public partial class OpenJsonWindow : Window
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(_sql);
+
+    private void VisualQuery_Click(object sender, RoutedEventArgs e) => VisualQueryRequested?.Invoke(this, _sql);
 
     /// <summary>The SQL goes to a query tab. Then the writer closes, so that its windows do not collect.</summary>
     private void Open_Click(object sender, RoutedEventArgs e)

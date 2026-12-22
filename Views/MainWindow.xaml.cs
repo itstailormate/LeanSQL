@@ -362,7 +362,8 @@ public partial class MainWindow : Window
         if (PreferredSession is { } session) OpenBuilder(session);
         else Connect();
     }
-    private async void OpenInBuilder_Click(object sender, RoutedEventArgs e)
+
+    private void OpenInBuilder_Click(object sender, RoutedEventArgs e)
     {
         if (ActiveTab is not { } tab)
         {
@@ -371,23 +372,43 @@ public partial class MainWindow : Window
             return;
         }
 
+        Surface(OpenInVisualQueryAsync(tab.Session, tab.Database, tab.BuilderSource));
+    }
+
+    /// <summary>
+    /// Opens a SELECT in a new Visual Query, and tells the user what is kept as written. If Visual Query cannot open it, the app
+    /// shows the reason.
+    /// </summary>
+    /// <param name="sql">Gives the SQL. It can throw an <see cref="ImportException"/> with a reason for the user.</param>
+    /// <param name="writer">The window that the SQL comes from. It closes, but only if Visual Query can open the SQL.</param>
+    private async Task OpenInVisualQueryAsync(ServerSession session, string database, Func<string> sql, Window? writer = null)
+    {
         ImportResult result;
         Mouse.OverrideCursor = Cursors.Wait;
+        if (writer != null) writer.IsEnabled = false; // no second click during the read
         try
         {
-            result = await SqlImport.ImportAsync(tab.BuilderSource(), tab.Database, BuilderCatalog.ColumnsOf(tab.Session));
+            result = await SqlImport.ImportAsync(sql(), database, BuilderCatalog.ColumnsOf(session));
         }
         catch (ImportException ex)
         {
-            ThemedDialog.Notify(this, DialogKind.Warning, "Can't open this in Visual Query", ex.Message);
+            Mouse.OverrideCursor = null;
+            ThemedDialog.Notify(writer ?? this, DialogKind.Warning, "Can't open this in Visual Query", ex.Message);
             return;
         }
         finally
         {
             Mouse.OverrideCursor = null;
+            if (writer != null) writer.IsEnabled = true;
         }
 
-        OpenBuilder(tab.Session, result.Query);
+        if (writer != null)
+        {
+            if (_openJsonEnded || !_sessions.Contains(session)) return; // the app closed, or the server disconnected, during the read
+            writer.Close();
+            Activate();
+        }
+        OpenBuilder(session, result.Query);
         if (result.Notes.Count == 0) return;
         const int shown = 12;
         var lines = result.Notes.Take(shown).Select(n => "• " + n);

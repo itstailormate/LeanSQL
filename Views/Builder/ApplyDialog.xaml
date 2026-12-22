@@ -1,0 +1,60 @@
+<Window x:Class="LeanSQL.Views.Builder.ApplyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+        Icon="/Resources/LeanSQL.ico"
+        Title="APPLY"
+        Width="720"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Lean.PanelBg}"
+        Foreground="{DynamicResource Lean.TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Lean.FooterBg}"
+                BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="0,1,0,0" Padding="22,12">
+            <DockPanel>
+                <Button x:Name="RemoveButton" DockPanel.Dock="Left" Content="Remove" Style="{StaticResource ToolButton}"
+                        Foreground="{DynamicResource Lean.ErrorBrush}" Click="Remove_Click" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Style="{StaticResource ToolButton}" MinWidth="84" IsCancel="True" />
+                    <!-- Not the default button: Enter starts a new line in the editor. -->
+                    <Button x:Name="ApplyButton" Content="Apply" Style="{StaticResource AccentToolButton}" MinWidth="84" Margin="0" Click="Apply_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <StackPanel Margin="24,20,24,18">
+            <TextBlock Text="APPLY" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}" TextWrapping="Wrap"
+                       Text="Runs a function for every row of the sources before it, and adds the rows it returns." />
+
+            <TextBlock Text="Rows without a result" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+            <Border HorizontalAlignment="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="2">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="KindCross" GroupName="apply" Content="Drop them · CROSS APPLY" Style="{StaticResource Segment}" />
+                    <RadioButton x:Name="KindOuter" GroupName="apply" Content="Keep them · OUTER APPLY" Style="{StaticResource Segment}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Call" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                <ae:TextEditor x:Name="CallEditor" Height="190" ShowLineNumbers="False" Margin="2"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13" Padding="10,8,0,0"
+                               Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+            </Border>
+            <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
+                       Text="OPENJSON, STRING_SPLIT, a table function, or VALUES with column names: (VALUES (o.A), (o.B)) AS v (Amount). To change the alias, use the menu of the box." />
+
+            <TextBlock Text="Columns" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+            <!-- A fixed height: the window does not jump while the user types. -->
+            <ScrollViewer Height="62" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ColumnsText" TextWrapping="Wrap" Margin="0,0,14,0" />
+            </ScrollViewer>
+        </StackPanel>
+    </DockPanel>
+</Window>

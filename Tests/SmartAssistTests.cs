@@ -86,6 +86,7 @@ public class SmartAssistTests
     [InlineData("CREATE TABLE dbo.Orders (Id int)")]
     [InlineData("create or alter view dbo.v as select 1 as x")]
     [InlineData("DROP TABLE IF EXISTS dbo.Old")]
+    [InlineData("ALTER FUNCTION dbo.F (@Id int) RETURNS TABLE AS RETURN SELECT 1 AS A")]
     [InlineData("ALTER TABLE dbo.Samples ADD Note nvarchar(50)")]
     [InlineData("EXEC sp_rename 'dbo.A', 'B'")]
     [InlineData("SELECT * INTO dbo.Copy FROM dbo.Samples")]

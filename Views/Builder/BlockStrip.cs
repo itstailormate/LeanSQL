@@ -27,6 +27,9 @@ public sealed class BlockStrip
     /// <summary>"+ Subselect": adds one to the block that the user edits (the owner puts it on the canvas).</summary>
     public event EventHandler? AddSubselectRequested;
 
+    /// <summary>"+ Apply": adds a function call with APPLY to the block that the user edits.</summary>
+    public event EventHandler? AddApplyRequested;
+
     public void Render(Query query, QueryBlock current)
     {
         var items = _panel.Children;
@@ -50,6 +53,13 @@ public sealed class BlockStrip
         foreach (var sub in query.AllBlocks().Where(b => b.Role == BlockRole.Subquery)) items.Add(Chip(query, sub, current));
         items.Add(StripButton("+ Subselect", $"Add an inline SELECT as a source of {query.Label(current)}",
             () => AddSubselectRequested?.Invoke(this, EventArgs.Empty)));
+
+        var apply = StripButton("+ Apply",
+            $"Add CROSS APPLY / OUTER APPLY to {query.Label(current)}: OPENJSON, STRING_SPLIT, a table function or VALUES. Add a source first.",
+            () => AddApplyRequested?.Invoke(this, EventArgs.Empty));
+        apply.IsEnabled = !current.IsRaw && current.Tables.Count > 0;
+        ToolTipService.SetShowOnDisabled(apply, true);
+        items.Add(apply);
     }
 
     private void Open(QueryBlock block) => OpenRequested?.Invoke(this, block);

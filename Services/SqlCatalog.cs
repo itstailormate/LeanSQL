@@ -53,12 +53,12 @@ public static partial class SqlCatalog
     }
 
     /// <summary>
-    /// CREATE / ALTER / DROP of a table, view or synonym, sp_rename, or SELECT … INTO a real table.
+    /// CREATE / ALTER / DROP of a table, view, synonym or function, sp_rename, or SELECT … INTO a real table.
     /// A false positive causes only a new load. Thus, this check matches more items, not fewer.
     /// </summary>
     public static bool ChangesObjects(string script) => DdlPattern().IsMatch(script);
 
-    [GeneratedRegex(@"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|SYNONYM)\b|\bsp_rename\b|\bINTO\s+(?![#@])(?:\[[^\]]+\]|\w+)(?:\s*\.\s*(?:\[[^\]]+\]|\w+)){0,2}\s+FROM\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|SYNONYM|FUNCTION)\b|\bsp_rename\b|\bINTO\s+(?![#@])(?:\[[^\]]+\]|\w+)(?:\s*\.\s*(?:\[[^\]]+\]|\w+)){0,2}\s+FROM\b", RegexOptions.IgnoreCase)]
     private static partial Regex DdlPattern();
 
     private static async Task<List<Metadata.ObjectInfo>?> LoadObjectsAsync(ServerSession session, string database)

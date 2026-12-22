@@ -8,7 +8,7 @@ using LeanSQL.Builder;
 namespace LeanSQL.Views.Builder;
 
 /// <summary>
-/// One source on the builder canvas (a table, a CTE or a subquery). It has a header that you drag to move
+/// One source on the builder canvas (a table, a CTE, a subquery or a function call with APPLY). It has a header that you drag to move
 /// the box, and a row for each column with a checkbox (include in SELECT) and its aggregate badge.
 /// To make a join, drag a column row onto a column of a different box.
 /// </summary>
@@ -27,6 +27,7 @@ public sealed class TableBox : Border
     private readonly Dictionary<string, (Border Row, CheckBox Check, Border Badge)> _rowFor = new();
     private string _columnSignature = "";
     private readonly TextBlock _aliasText = new();
+    private Border? _header;
     private readonly Button _compactButton;
     private Point? _dragOffset;
     private Point _pressPoint;
@@ -48,6 +49,12 @@ public sealed class TableBox : Border
 
     /// <summary>Renames the subquery that this box reads from.</summary>
     public event EventHandler? RenameBlockRequested;
+
+    /// <summary>Edits the function call of this box.</summary>
+    public event EventHandler? EditApplyRequested;
+
+    /// <summary>Uses the subquery as a joined source (None) or with an APPLY.</summary>
+    public event EventHandler<ApplyKind>? UseAsRequested;
 
     public TableBox(QueryBlock block, BuilderTable table)
     {
@@ -131,12 +138,10 @@ public sealed class TableBox : Border
             CornerRadius = new CornerRadius(8, 8, 0, 0),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Cursor = Cursors.SizeAll,
-            ToolTip = Table.Kind == SourceKind.Table
-                ? $"{Table.Database}.{Table.DisplayName}\nDrag to move · double-click to rename the alias"
-                : $"{(Table.Kind == SourceKind.Cte ? "CTE" : "Subselect")} {Table.DisplayName}\nDrag to move · double-click to open it on its own canvas",
             Child = dock,
             ContextMenu = BuildMenu()
         };
+        _header = header;
         header.SetResourceReference(BackgroundProperty, Table.Kind == SourceKind.Cte ? "Lean.CteBg" : "Lean.RaisedBg");
         header.SetResourceReference(BorderBrushProperty, "Lean.LineStrongBrush");
 
@@ -144,7 +149,12 @@ public sealed class TableBox : Border
         {
             if (e.ClickCount == 2)
             {
-                (Table.Kind == SourceKind.Table ? RenameRequested : OpenRequested)?.Invoke(this, EventArgs.Empty);
+                (Table.Kind switch
+                {
+                    SourceKind.Table => RenameRequested,
+                    SourceKind.Function => EditApplyRequested,
+                    _ => OpenRequested
+                })?.Invoke(this, EventArgs.Empty);
                 e.Handled = true;
                 return;
             }
@@ -168,6 +178,16 @@ public sealed class TableBox : Border
         return header;
     }
 
+    /// <summary>The text changes with the aliases of the sources that a call reads. Thus, each refresh sets it again.</summary>
+    private string HeaderToolTip() => Table.Kind switch
+    {
+        SourceKind.Table => $"{Table.Database}.{Table.DisplayName}\nDrag to move · double-click to rename the alias",
+        SourceKind.Function => $"{SqlGenerator.ApplyText(Table.Apply)} {Table.Call!.Text()}\nDrag to move · double-click to edit the call",
+        SourceKind.Cte => $"CTE {Table.DisplayName}\nDrag to move · double-click to open it on its own canvas",
+        _ => $"{(Table.Apply == ApplyKind.None ? "Subselect" : SqlGenerator.ApplyText(Table.Apply))} {Table.DisplayName}\n" +
+             "Drag to move · double-click to open it on its own canvas"
+    };
+
     private ContextMenu BuildMenu()
     {
         var menu = new ContextMenu();
@@ -177,11 +197,21 @@ public sealed class TableBox : Border
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        if (Table.Kind != SourceKind.Table)
+        if (Table.Kind == SourceKind.Function)
+        {
+            Add("Edit APPLY…", () => EditApplyRequested?.Invoke(this, EventArgs.Empty));
+            menu.Items.Add(new Separator());
+        }
+        else if (Table.Kind != SourceKind.Table)
         {
             Add(Table.Kind == SourceKind.Cte ? "Open CTE" : "Open subselect", () => OpenRequested?.Invoke(this, EventArgs.Empty));
             if (Table.Kind == SourceKind.Subquery)
+            {
                 Add("Rename subselect…", () => RenameBlockRequested?.Invoke(this, EventArgs.Empty));
+                var useAs = new MenuItem { Header = "Use as" };
+                AddUseAs(useAs, Table, kind => UseAsRequested?.Invoke(this, kind));
+                menu.Items.Add(useAs);
+            }
             menu.Items.Add(new Separator());
         }
         Add("Rename alias…", () => RenameRequested?.Invoke(this, EventArgs.Empty));
@@ -190,6 +220,17 @@ public sealed class TableBox : Border
         menu.Items.Add(new Separator());
         Add("Remove from query", () => RemoveRequested?.Invoke(this, EventArgs.Empty));
         return menu;
+    }
+
+    /// <summary>The items Source, CROSS APPLY and OUTER APPLY, with a check mark on the current one.</summary>
+    public static void AddUseAs(ItemsControl menu, BuilderTable table, Action<ApplyKind> pick)
+    {
+        foreach (var kind in Enum.GetValues<ApplyKind>())
+        {
+            var item = new MenuItem { Header = kind == ApplyKind.None ? "Source" : SqlGenerator.ApplyText(kind), IsChecked = table.Apply == kind };
+            item.Click += (_, _) => pick(kind);
+            menu.Items.Add(item);
+        }
     }
 
     private void SelectAll(bool selected)
@@ -216,12 +257,17 @@ public sealed class TableBox : Border
         return icon;
     }
 
-    /// <summary>The small "CTE" / "SUB" label in front of the name of a block.</summary>
+    /// <summary>The small "CTE" / "SUB" / "ƒ" label in front of the name of a block or a call.</summary>
     public static Border KindBadge(SourceKind kind)
     {
-        var cte = kind == SourceKind.Cte;
-        var text = new TextBlock { Text = cte ? "CTE" : "SUB", FontSize = 9.5, FontWeight = FontWeights.Bold };
-        text.SetResourceReference(TextBlock.ForegroundProperty, cte ? "Lean.CteBrush" : "Lean.SubtleTextBrush");
+        var (label, foreground, border) = kind switch
+        {
+            SourceKind.Cte => ("CTE", "Lean.CteBrush", "Lean.CteBrush"),
+            SourceKind.Function => ("ƒ", "Lean.AccentBrush", "Lean.AccentBrush"),
+            _ => ("SUB", "Lean.SubtleTextBrush", "Lean.LineStrongBrush")
+        };
+        var text = new TextBlock { Text = label, FontSize = 9.5, FontWeight = FontWeights.Bold };
+        text.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         var badge = new Border
         {
             Child = text,
@@ -231,7 +277,7 @@ public sealed class TableBox : Border
             Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        badge.SetResourceReference(Border.BorderBrushProperty, cte ? "Lean.CteBrush" : "Lean.LineStrongBrush");
+        badge.SetResourceReference(Border.BorderBrushProperty, border);
         return badge;
     }
 
@@ -260,10 +306,12 @@ public sealed class TableBox : Border
 
     // ───────────────────────────── column rows (select, join by drag) ─────────────────────────────
 
+    /// <summary>A line goes to this column: a join uses it, or a call reads it.</summary>
     private bool IsJoined(string column) =>
         _block.Joins.Any(j => j.Conditions.OfType<ColumnCondition>().Any(c =>
             (c.Left.Table == Table && c.Left.Column == column) ||
-            (c.RightColumn?.Table == Table && c.RightColumn.Column == column)));
+            (c.RightColumn?.Table == Table && c.RightColumn.Column == column))) ||
+        _block.Tables.Any(t => t.Call?.Parts.Any(p => p.Column?.Table == Table && p.Column.Column == column) == true);
 
     private void BuildRows()
     {
@@ -282,7 +330,9 @@ public sealed class TableBox : Border
         if (_rows.Children.Count == 0)
             _rows.Children.Add(new TextBlock
             {
-                Text = columns.Count == 0 ? "No columns yet: open it and add a source" : "No columns selected or joined",
+                Text = columns.Count > 0 ? "No columns selected or joined"
+                    : Table.Kind == SourceKind.Function ? "The columns of this call aren't known"
+                    : "No columns yet: open it and add a source",
                 Margin = new Thickness(10, 6, 10, 8), FontSize = 12, Opacity = 0.7
             });
         RefreshState();
@@ -435,6 +485,7 @@ public sealed class TableBox : Border
     public void RefreshState()
     {
         _aliasText.Text = Table.Alias;
+        if (_header != null) _header.ToolTip = HeaderToolTip();
         var grouped = _block.IsGrouped;
         foreach (var (column, (row, check, badge)) in _rowFor)
         {

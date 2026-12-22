@@ -67,6 +67,51 @@ public static partial class SqlImport
         return notes;
     }
 
+    /// <summary>
+    /// Reads a call that the user typed for an APPLY in <paramref name="block"/>, for example STRING_SPLIT(o.Tags, ','). VALUES
+    /// needs its alias and column names: (VALUES (o.A), (o.B)) AS v (Amount). The app ignores the alias.
+    /// </summary>
+    /// <param name="self">The source that the user edits. The call cannot read it, or a call that reads it.</param>
+    /// <param name="columns">The columns of the call. Null if only the catalog knows them (refer to the next parameter).</param>
+    /// <param name="function">The database, schema and name of a table function. Null for the other calls.</param>
+    /// <exception cref="ImportException">The builder cannot read the call. The message has the reason.</exception>
+    public static SourceCall ParseCall(string call, QueryBlock block, BuilderTable? self,
+        out IReadOnlyList<BuilderColumn>? columns, out (string? Database, string Schema, string Name)? function)
+    {
+        var (sql, reference) = ParseApply(call);
+        if (reference is QueryDerivedTable)
+            throw new ImportException("For a SELECT, use + Subselect. Then right-click its box and select Use as › CROSS APPLY or OUTER APPLY.");
+        var sources = block.Tables.Where(t => t != self && (self == null || !t.ReadsFrom(self))).ToList();
+        var read = CallReader.Read(reference, sql, use => CallReader.Resolve(use, sources, guess: false), out var reason)
+            ?? throw new ImportException($"This can't be used here: {reason}.");
+        columns = read.Columns;
+        function = CallReader.FunctionOf(reference);
+        return read.Call;
+    }
+
+    /// <summary>The parser reads only full statements. Thus, the call goes into a small SELECT with an APPLY.</summary>
+    private static (string Sql, TableReference Reference) ParseApply(string call)
+    {
+        string? error = null;
+        foreach (var alias in new[] { "\nAS [call]", "" }) // first without an alias, then with the alias that the user typed
+        {
+            var sql = "SELECT * FROM (SELECT 1 AS x) AS [_] CROSS APPLY " + call.Trim() + alias;
+            var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
+            if (errors.Count > 0)
+            {
+                error ??= errors[0].Message;
+                continue;
+            }
+            var statements = ((TSqlScript)fragment).Batches.SelectMany(b => b.Statements).ToList();
+            if (statements is [SelectStatement { QueryExpression: QuerySpecification spec }] &&
+                spec is { WhereClause: null, GroupByClause: null, HavingClause: null, OrderByClause: null } &&
+                spec.FromClause.TableReferences is [UnqualifiedJoin { FirstTableReference: QueryDerivedTable } join])
+                return (sql, join.SecondTableReference);
+            error = "Type one call only.";
+        }
+        throw new ImportException(error ?? "Type a call.");
+    }
+
     private static bool IsInside(QueryBlock block, QueryBlock container)
     {
         for (var b = block.Parent; b != null; b = b.Parent)
@@ -85,7 +130,10 @@ public static partial class SqlImport
             : null;
     }
 
-    /// <summary>Do one catalog lookup for each different table before the mapping starts. Thus, the mapping has no side effects.</summary>
+    /// <summary>
+    /// Do one catalog lookup for each different table or table function before the mapping starts. Thus, the mapping has no side
+    /// effects.
+    /// </summary>
     private static async Task<Dictionary<string, IReadOnlyList<BuilderColumn>?>> CatalogAsync(SelectStatement statement, string database,
         IEnumerable<string> cteNames, Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf)
     {
@@ -94,9 +142,8 @@ public static partial class SqlImport
         statement.Accept(tables);
 
         var columns = new Dictionary<string, IReadOnlyList<BuilderColumn>?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var reference in tables.Found)
+        foreach (var name in tables.Found)
         {
-            var name = reference.SchemaObject;
             var table = name.BaseIdentifier.Value;
             if (table.StartsWith('#') || name.ServerIdentifier != null) continue;
             if (name.SchemaIdentifier == null && name.DatabaseIdentifier == null && ctes.Contains(table)) continue;
@@ -145,11 +192,18 @@ public static partial class SqlImport
 
     private sealed class TableCollector : TSqlFragmentVisitor
     {
-        public List<NamedTableReference> Found { get; } = new();
+        public List<SchemaObjectName> Found { get; } = new();
 
         public override void Visit(NamedTableReference node)
         {
-            Found.Add(node);
+            Found.Add(node.SchemaObject);
+            base.Visit(node);
+        }
+
+        /// <summary>A table function: the catalog has its columns, the same as for a table.</summary>
+        public override void Visit(SchemaObjectFunctionTableReference node)
+        {
+            if (!CallReader.IsXmlNodes(node.SchemaObject)) Found.Add(node.SchemaObject);
             base.Visit(node);
         }
     }

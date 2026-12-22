@@ -77,7 +77,8 @@ public static partial class CanvasLayout
 
     /// <summary>
     /// Puts the tables in columns by join distance. The first table is on the left. The tables that join to it are in the next
-    /// column, and so on. Thus, most join lines go from left to right. Each table without a join starts a new column.
+    /// column, and so on. A call is linked to the sources that it reads, the same as with a join. Thus, most lines go from left to
+    /// right. Each table without a join starts a new column.
     /// </summary>
     private static void Arrange(QueryBlock block, List<BuilderTable> tables, double left)
     {
@@ -90,9 +91,8 @@ public static partial class CanvasLayout
             while (queue.Count > 0)
             {
                 var table = queue.Dequeue();
-                foreach (var join in block.Joins.Where(j => j.Touches(table)))
+                foreach (var other in Linked(block, table))
                 {
-                    var other = join.First == table ? join.Second : join.First;
                     if (!tables.Contains(other) || depth.ContainsKey(other)) continue;
                     depth[other] = depth[table] + 1;
                     queue.Enqueue(other);
@@ -111,6 +111,12 @@ public static partial class CanvasLayout
             }
         }
     }
+
+    /// <summary>The sources that a join or a call links to <paramref name="table"/>.</summary>
+    private static IEnumerable<BuilderTable> Linked(QueryBlock block, BuilderTable table) =>
+        block.Joins.Where(j => j.Touches(table)).Select(j => j.First == table ? j.Second : j.First)
+            .Concat(block.Tables.Where(t => t.Call?.Reads.Contains(table) == true))
+            .Concat(table.Call?.Reads ?? Array.Empty<BuilderTable>());
 
     /// <summary>The height of a box before the app draws it: the header and a maximum of 10 visible rows.</summary>
     private static double EstimatedHeight(BuilderTable table) => 34 + Math.Clamp(table.Columns.Count, 1, 10) * 26 + 4;

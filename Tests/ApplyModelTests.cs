@@ -1,0 +1,155 @@
+using LeanSQL.Builder;
+using Xunit;
+
+namespace LeanSQL.Tests;
+
+/// <summary>An APPLY in the model: what it reads, what goes with it, and what it can join to.</summary>
+public class ApplyModelTests
+{
+    private readonly Query _query = new();
+
+    private QueryBlock Block => _query.Parts[0];
+
+    [Fact]
+    public void Rename_of_a_source_changes_the_call()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var t = Block.Apply("OPENJSON", "t", o, "Tags");
+        Assert.True(Block.RenameAlias(o, "ord"));
+        Assert.Equal("OPENJSON(ord.Tags)", t.Call!.Text());
+        Assert.Equal(SourceKind.Function, t.Kind);
+        Assert.Equal("OPENJSON", t.DisplayName);
+    }
+
+    [Fact]
+    public void Remove_of_a_source_removes_the_calls_that_read_it()
+    {
+        var c = Block.Table("Customers", "c", "Id");
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var a = Block.Apply("OPENJSON", "a", o, "Tags", columns: new[] { "Items" });
+        var b = Block.Apply("OPENJSON", "b", a, "Items", columns: new[] { "Code" });
+        Block.SetSelected(c, "Id", true);
+        Block.SetSelected(b, "Code", true);
+        Block.Filters.Add(new ColumnCondition { Left = new ColumnRef(a, "Items"), Op = CompareOp.IsNotNull });
+
+        Assert.Equal(new[] { a, b }, Block.RemoveTable(o));
+        Assert.Equal(new[] { c }, Block.Tables);
+        Assert.Equal(c, Assert.Single(Block.Outputs).Ref!.Table);
+        Assert.Empty(Block.Filters);
+    }
+
+    [Fact]
+    public void Removing_a_call_leaves_its_source()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var a = Block.Apply("OPENJSON", "a", o, "Tags");
+        Assert.Empty(Block.RemoveTable(a));
+        Assert.Equal(new[] { o }, Block.Tables);
+    }
+
+    [Fact]
+    public void A_call_cannot_join_to_a_source_that_it_reads()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var a = Block.Apply("OPENJSON", "a", o, "Tags", columns: new[] { "Items" });
+        var b = Block.Apply("OPENJSON", "b", a, "Items", columns: new[] { "Code" });
+        var p = Block.Table("Prices", "p", "Code");
+        Assert.False(Block.CanJoin(a, o));
+        Assert.False(Block.CanJoin(o, b)); // through a
+        Assert.False(Block.CanJoin(a, b));
+        Assert.True(Block.CanJoin(b, p));
+        Assert.True(Block.CanJoin(o, p));
+    }
+
+    [Fact]
+    public void A_subselect_with_apply_joins_only_to_the_sources_after_it()
+    {
+        var o = Block.Table("Orders", "o", "Id");
+        var s = Block.AddSource(_query.NewSubquery(Block), 0, 0);
+        s.Apply = ApplyKind.Outer;
+        var p = Block.Table("Prices", "p", "Id");
+        Assert.False(Block.CanJoin(o, s));
+        Assert.True(Block.CanJoin(s, p));
+    }
+
+    [Fact]
+    public void Column_list_names_the_columns_of_a_cte()
+    {
+        var cte = _query.AddCte();
+        cte.RawSql = "SELECT Id, Id FROM dbo.Orders";
+        cte.ColumnList = new[] { "A", "B" };
+        Assert.Equal(new[] { "A", "B" }, cte.ResultColumns().Select(c => c.Name));
+    }
+
+    // ───────────────────────────── edits ─────────────────────────────
+
+    [Fact]
+    public void An_edit_keeps_the_items_on_columns_that_still_exist()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var r = Block.Apply("OPENJSON", "r", o, "Tags", columns: new[] { "Code", "Price", "Items" });
+        var i = Block.Apply("OPENJSON", "i", r, "Items");
+        var p = Block.Table("Prices", "p", "Code", "Price");
+        Block.SetSelected(r, "Code", true);
+        Block.SetSelected(r, "Price", true);
+        Block.Filters.Add(new ColumnCondition { Left = new ColumnRef(r, "Price"), Op = CompareOp.IsNotNull });
+        Block.Join(r, p, "Price");
+
+        var change = Block.UpdateApply(r, ApplyKind.Outer, r.Call!, new[] { ApplySamples.Col("Code") });
+        Assert.Equal(3, change.Removed);
+        Assert.Equal(new[] { i }, change.Broken);
+        Assert.Equal("Code", Assert.Single(Block.Outputs).Ref!.Column);
+        Assert.Empty(Block.Filters);
+        Assert.Empty(Block.Joins);
+        Assert.Equal(ApplyKind.Outer, r.Apply);
+    }
+
+    [Fact]
+    public void An_edit_removes_the_sorts_on_columns_that_are_gone()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var r = Block.Apply("dbo.F", "r", o, "Tags", columns: new[] { "Code", "Price" });
+        _query.OrderBy.Add(new SortItem { Column = new ColumnRef(r, "Price") });
+        _query.OrderBy.Add(new SortItem { Column = new ColumnRef(r, "Code") });
+
+        Block.UpdateApply(r, ApplyKind.Cross, r.Call!, Array.Empty<BuilderColumn>(), known: false);
+        Assert.Equal(2, _query.OrderBy.Count); // not known: all of them stay
+
+        Block.UpdateApply(r, ApplyKind.Cross, r.Call!, new[] { ApplySamples.Col("Code") });
+        Assert.Equal("Code", Assert.Single(_query.OrderBy).Column!.Column);
+    }
+
+    [Fact]
+    public void An_edit_without_known_columns_removes_nothing()
+    {
+        var o = Block.Table("Orders", "o", "Id", "Tags");
+        var r = Block.Apply("dbo.F", "r", o, "Tags", columns: new[] { "Code" });
+        Block.SetSelected(r, "Code", true);
+        Assert.Equal(0, Block.UpdateApply(r, ApplyKind.Cross, r.Call!, Array.Empty<BuilderColumn>()).Removed);
+        Assert.Single(Block.Outputs);
+    }
+
+    [Fact]
+    public void A_subselect_that_becomes_an_apply_loses_its_joins_and_goes_last()
+    {
+        var s = Block.AddSource(_query.NewSubquery(Block), 0, 0);
+        var o = Block.Table("Orders", "o", "Id");
+        Block.Join(s, o, "Id");
+        Block.SetApply(s, ApplyKind.Cross);
+        Assert.Empty(Block.Joins);
+        Assert.Equal(new[] { o, s }, Block.Tables);
+
+        var p = Block.Table("Prices", "p", "Id");
+        Block.Join(s, p, "Id");
+        Block.SetApply(s, ApplyKind.Outer); // only the type of the APPLY changes
+        Assert.Single(Block.Joins);
+        Assert.Equal(new[] { o, s, p }, Block.Tables);
+    }
+
+    [Theory]
+    [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = o.Id", true)]
+    [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = [o].Id", true)]
+    [InlineData("SELECT l.Id FROM dbo.Lines l WHERE l.OrderId = foo.Id", false)]
+    [InlineData("SELECT o.Id FROM dbo.Orders AS o WHERE o.Id = 1", false)] // its own source
+    public void Alias_in_the_text_of_a_subselect(string sql, bool uses) => Assert.Equal(uses, AliasUse.Uses(sql, "o"));
+}

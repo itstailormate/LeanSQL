@@ -31,13 +31,19 @@ internal sealed partial class QueryImporter
                     Walk(cross.FirstTableReference);
                     Leaf(scope, spec, cross.SecondTableReference, leafCount); // sources without a join become CROSS JOINs
                     break;
-                case UnqualifiedJoin:
-                    throw new KeepWhole("it uses CROSS APPLY or OUTER APPLY");
+                case UnqualifiedJoin apply:
+                    Walk(apply.FirstTableReference);
+                    Leaf(scope, spec, apply.SecondTableReference, leafCount,
+                        apply.UnqualifiedJoinType == UnqualifiedJoinType.OuterApply ? ApplyKind.Outer : ApplyKind.Cross);
+                    break;
                 default:
                     Leaf(scope, spec, reference, leafCount);
                     break;
             }
         }
+        // "A, B RIGHT JOIN C" joins B and C first. The builder writes one chain (A CROSS JOIN B RIGHT JOIN C), which gives different rows.
+        if (spec.FromClause.TableReferences.Skip(1).Any(HasRightOrFullJoin))
+            throw new KeepWhole("a RIGHT or FULL JOIN comes after a comma in its FROM clause");
         foreach (var reference in spec.FromClause.TableReferences) Walk(reference);
 
         // Attach each join to the earlier source that its ON clause compares with (or to the first source, if there is no such source).
@@ -54,14 +60,18 @@ internal sealed partial class QueryImporter
         }
     }
 
+    private static bool HasRightOrFullJoin(TableReference reference) =>
+        reference is QualifiedJoin { QualifiedJoinType: QualifiedJoinType.RightOuter or QualifiedJoinType.FullOuter } ||
+        (reference is JoinTableReference join && (HasRightOrFullJoin(join.FirstTableReference) || HasRightOrFullJoin(join.SecondTableReference)));
+
     private static int CountLeaves(TableReference reference) => reference switch
     {
         JoinTableReference join => CountLeaves(join.FirstTableReference) + CountLeaves(join.SecondTableReference),
         _ => 1
     };
 
-    /// <summary>One source: a table or view, a CTE, or a subselect.</summary>
-    private BuilderTable Leaf(Scope scope, QuerySpecification spec, TableReference reference, int leafCount)
+    /// <summary>One source: a table or view, a CTE, or a subselect. With APPLY: a subselect or a function call.</summary>
+    private BuilderTable Leaf(Scope scope, QuerySpecification spec, TableReference reference, int leafCount, ApplyKind apply = ApplyKind.None)
     {
         var block = scope.Block;
         var n = block.Tables.Count;
@@ -73,6 +83,7 @@ internal sealed partial class QueryImporter
         {
             case NamedTableReference named:
             {
+                if (apply != ApplyKind.None) throw new KeepWhole("it uses APPLY with a table");
                 if (named.TemporalClause != null || named.TableSampleClause != null)
                     throw new KeepWhole("a table uses FOR SYSTEM_TIME or TABLESAMPLE");
                 var o = named.SchemaObject;
@@ -89,6 +100,7 @@ internal sealed partial class QueryImporter
                 var database = o.DatabaseIdentifier?.Value ?? _database;
                 var schema = o.SchemaIdentifier?.Value ?? "";
                 var columns = _catalog.GetValueOrDefault(SqlImport.Key(database, schema.Length > 0 ? schema : "dbo", name));
+                var readable = columns != null;
                 if (columns == null)
                 {
                     columns = ColumnsNamed(spec, alias, name, onlySource: leafCount == 1);
@@ -96,6 +108,7 @@ internal sealed partial class QueryImporter
                         _notes.Add($"{alias}: couldn't read the columns of {name}; showing the ones the query uses.");
                 }
                 table = block.AddTable(database, schema, name, columns, x, y);
+                table.ColumnsKnown = readable;
                 table.Hints = string.Join(", ", named.TableHints.Select(Text));
                 break;
             }
@@ -106,12 +119,26 @@ internal sealed partial class QueryImporter
                 var sub = _query.NewSubquery(block);
                 _query.Rename(sub, alias);
                 table = block.AddSource(sub, x, y);
+                table.Apply = apply; // before Fill, which looks at it
                 if (derived.QueryExpression is QuerySpecification inner) Fill(sub, inner, statementLevel: false);
                 else Keep(sub, derived.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
                 break;
             }
             case JoinParenthesisTableReference:
                 throw new KeepWhole("it groups joins in brackets");
+            case var _ when apply != ApplyKind.None:
+            {
+                // At this time, the block has only the sources before the call.
+                var (call, columns) = CallReader.Read(reference, _sql,
+                    use => CallReader.Resolve(use, block.Tables, guess: block.Parent == null), out var reason) ?? throw new KeepWhole(reason);
+                alias = ((TableReferenceWithAlias)reference).Alias.Value;
+                if (columns == null && CallReader.FunctionOf(reference) is { } f)
+                    columns = _catalog.GetValueOrDefault(SqlImport.Key(f.Database ?? _database, f.Schema, f.Name));
+                var known = columns != null;
+                if (!known) _notes.Add($"{alias}: couldn't read the columns of {call.Name}; showing the ones the query uses.");
+                table = block.AddApply(apply, call, columns ?? ColumnsNamed(spec, alias, alias, onlySource: false), x, y, known);
+                break;
+            }
             default:
                 throw new KeepWhole("it reads from a table function, OPENJSON, VALUES or a table variable");
         }
@@ -161,7 +188,7 @@ internal sealed partial class QueryImporter
                         : new List<BuilderTable> { scope.Table(star.Qualifier.Identifiers[^1].Value) ?? throw new KeepWhole("it selects * from an unknown source") };
                     foreach (var source in sources)
                     {
-                        if (source.Block is { IsRaw: true, RawColumns: null } || !HasCatalogColumns(source))
+                        if (!source.HasAllColumns)
                             throw new KeepWhole($"it selects {source.Alias}.* and the columns of {source.Alias} couldn't be read");
                         foreach (var column in source.Columns)
                         {
@@ -174,7 +201,7 @@ internal sealed partial class QueryImporter
 
                 case SelectScalarExpression scalar:
                     var (output, key) = Output(scope, scalar.Expression);
-                    output.Alias = scalar.ColumnName?.Value;
+                    output.Alias = scalar.ColumnName?.Value ?? NameOf(output, scalar.Expression);
                     block.Outputs.Add(output);
                     if (key != null) _outputKeys[output] = key;
                     if (output.Agg == Aggregate.None && key != null && !SqlGenerator.IsConstant(output)) keys.Add(key);
@@ -187,10 +214,15 @@ internal sealed partial class QueryImporter
         return keys;
     }
 
-    /// <summary>A database table. The app read its columns from the catalog (it did not guess them from the query).</summary>
-    private bool HasCatalogColumns(BuilderTable table) =>
-        table.Kind != SourceKind.Table ||
-        _catalog.GetValueOrDefault(SqlImport.Key(table.Database, table.Schema.Length > 0 ? table.Schema : "dbo", table.Name)) != null;
+    /// <summary>
+    /// The name of a column that the app could not attach to a source: a column of the outer query (o.Total → Total), or a column
+    /// without an alias of a source that the app cannot read. The builder shows it as a calculated column. Without this name, it
+    /// gets a different one, and then other blocks cannot find it.
+    /// </summary>
+    private static string? NameOf(OutputColumn output, ScalarExpression e) =>
+        output.IsCalculated && e is ColumnReferenceExpression { ColumnType: ColumnType.Regular } column
+            ? column.MultiPartIdentifier.Identifiers[^1].Value
+            : null;
 
     /// <summary>
     /// One SELECT item: a column, an aggregate, a CASE column, or a calculated column as written.

@@ -137,13 +137,27 @@ public class SqlImportTests
         Assert.IsType<ColumnCondition>(filters[2]);
     }
 
+    [Theory]
+    [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c FULL JOIN dbo.Orders AS p ON p.Id = o.Id")]
+    [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c RIGHT JOIN dbo.Orders AS p ON p.Id = o.Id")]
+    [InlineData("dbo.Orders AS o FULL JOIN dbo.Orders AS p ON p.Id = o.Id CROSS JOIN dbo.Customers AS c")]
+    [InlineData("dbo.Orders AS o CROSS JOIN dbo.Customers AS c LEFT JOIN dbo.Orders AS p ON p.Id = o.Id FULL JOIN dbo.Orders AS q ON q.Id = p.Id")]
+    public Task Right_and_full_joins_keep_the_written_order(string from) =>
+        AssertRoundTrip($"SELECT o.Id FROM {from}", $"SELECT o.Id FROM {from};");
+
     [Fact]
-    public async Task Apply_keeps_the_whole_select_as_written()
+    public Task Without_right_and_full_joins_the_cross_join_still_goes_last() => AssertRoundTrip(
+        "SELECT o.Id FROM dbo.Orders o CROSS JOIN dbo.Customers c LEFT JOIN dbo.Orders p ON p.Id = o.Id",
+        "SELECT o.Id FROM dbo.Orders AS o LEFT JOIN dbo.Orders AS p ON p.Id = o.Id CROSS JOIN dbo.Customers AS c;");
+
+    [Fact]
+    public async Task Apply_opens_as_a_source()
     {
-        const string sql = "SELECT o.Id, x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x";
-        var result = await AssertRoundTrip(sql, sql + ";");
-        Assert.True(result.Query.Parts[0].IsRaw);
-        Assert.NotEmpty(result.Notes);
+        var result = await AssertRoundTrip(
+            "SELECT o.Id, x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x",
+            "SELECT o.Id, x.value FROM dbo.Orders AS o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x;");
+        Assert.False(result.Query.Parts[0].IsRaw);
+        Assert.Empty(result.Notes);
     }
 
     [Fact]

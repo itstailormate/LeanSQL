@@ -13,7 +13,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **JSON parsing:** Automatic JSON parsing for JSON elements, with clear beautification and indentation. JSON elements are also extractable.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.14.5**
+Current version: **1.15.0**
 
 ## Contents
 
@@ -278,7 +278,7 @@ Right-click a database › **Analyze database…** (opens on the Overview tab) o
 - **Tree view:** types coloured, find, expand all, and **Parse inner** for JSON stored inside a string. Or switch to **indented text**.
 - Step through rows with **◂ ▸**, or turn on *Follow the grid*.
 - For the selected value: its **JSON path**, **Copy JSON_VALUE / JSON_QUERY(…)**, and an **array of objects as a table**. Nested objects get their own columns (`question.code`, `answer.text`); nested lists stay JSON in one cell.
-- **Write OPENJSON query** (on an array): opens a window that turns the array into rows, for every row of your result. Pick the columns, change names and types, choose CROSS or OUTER APPLY, preview the first 100 rows, then open the SQL in a new query. Lists inside lists are read level by level. To start with only some keys, Ctrl+click their column headers first. Needs compatibility level 130 or higher.
+- **Write OPENJSON query** (on an array): opens a window that turns the array into rows, for every row of your result. Pick the columns, change names and types, choose CROSS or OUTER APPLY, preview the first 100 rows, then open the SQL in a new query or in Visual Query. Lists inside lists are read level by level. To start with only some keys, Ctrl+click their column headers first. Needs compatibility level 130 or higher.
 
 ## **Performance Analyzer**
 
@@ -324,6 +324,11 @@ Plans need the **SHOWPLAN** permission. Without it, the query runs normally and 
 - Each source is a box of columns. Tick columns to add them to the SELECT.
 - **Drag a column onto a column of another source to join them.** Real foreign keys become joins automatically.
 - The **join dialog** sets Inner / Left / Right / Full and any number of conditions: column-to-column (optionally with **COLLATE**) or column-to-value, combined with AND / OR.
+- **CROSS / OUTER APPLY:** **+ Apply** in the strip adds a call: OPENJSON, STRING_SPLIT, a table function or VALUES. Type it as SQL; LeanSQL reads its columns, and you tick, filter, sort and join on them like any other.
+  - A line runs from each column the call reads to its box (**ƒ**). Click the line or double-click the box to edit the call, or to switch between CROSS and OUTER.
+  - Renaming a source updates the calls that read it. Removing a source removes them too.
+  - An APPLY has no ON: dropping one of its columns on a column it reads offers a filter instead.
+  - A subselect can be an APPLY too: right-click its box › **Use as**.
 - **Query options:** DISTINCT, and TOP (n / PERCENT / WITH TIES).
 - The toolbar's **Database** dropdown moves a Visual Query to another database.
 
@@ -371,8 +376,8 @@ Right-click a chip to rename or remove it.
 
 #### Opening existing SQL
 **⇢ Open in Visual Query** (Ctrl+Shift+B) opens the SELECT in the active query tab (the selection, or the statement at the cursor) in a new Visual Query.
-- CTEs, UNION parts, subselects, joins, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
-- Whatever Visual Query can't show is **kept as written**: a single condition, sort or column (as a calculated column), a whole SELECT (APPLY, a CTE with UNION, GROUP BY ROLLUP …; edited as SQL and marked ≡ in the strip), or OFFSET / FOR / OPTION after the ORDER BY.
+- CTEs, UNION parts, subselects, joins, CROSS / OUTER APPLY, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
+- Whatever Visual Query can't show is **kept as written**: a single condition, sort or column (as a calculated column), a whole SELECT (`.nodes()` on XML, a CTE with UNION, GROUP BY ROLLUP …; edited as SQL and marked ≡ in the strip), or OFFSET / FOR / OPTION after the ORDER BY.
 - Table hints such as `WITH (NOLOCK)` are kept.
 - A summary lists what was kept as written.
 - SQL written by Visual Query starts with `/*Created with LeanSQL*/` and a `-- LeanSQL layout:` line, so opening it again puts every box back where it was (turn this off in Settings). Without a layout line, tables are arranged by their joins.

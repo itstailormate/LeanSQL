@@ -9,7 +9,7 @@ namespace LeanSQL.Builder.Import;
 /// <list type="bullet">
 /// <item>a condition that the builder cannot show becomes a "kept as written" condition;</item>
 /// <item>a column that the builder cannot show becomes a calculated column (its expression as written);</item>
-/// <item>a SELECT that the builder cannot show (APPLY, a CTE with UNION, GROUP BY ROLLUP, …) stays as one full item;</item>
+/// <item>a SELECT that the builder cannot show (a CTE with UNION, GROUP BY ROLLUP, …) stays as one full item;</item>
 /// <item>OFFSET / FOR / OPTION after the ORDER BY stay as written after it.</item>
 /// </list>
 /// </summary>
@@ -24,6 +24,8 @@ internal sealed partial class QueryImporter
     private readonly Dictionary<QueryBlock, Scope> _scopes = new();
     private readonly Dictionary<OutputColumn, string> _outputKeys = new();
 
+    private const string NamesAfterCte = "its column names are listed after the CTE name";
+
     /// <param name="query">The query that gets the new items (when the app builds one block again). If null, the method
     /// makes a new query.</param>
     public QueryImporter(string sql, string database, IReadOnlyDictionary<string, IReadOnlyList<BuilderColumn>?> catalog, Query? query = null)
@@ -31,7 +33,7 @@ internal sealed partial class QueryImporter
         _sql = sql;
         _database = database;
         _catalog = catalog;
-        _query = query ?? new Query { DefaultDatabase = database };
+        _query = query ?? new Query { DefaultDatabase = database, StaysInDatabase = database.Length > 0 };
     }
 
     /// <summary>The method throws this in a SELECT that must stay as one full item. <see cref="Fill"/> catches it.</summary>
@@ -78,7 +80,26 @@ internal sealed partial class QueryImporter
         block.RawColumns = null;
         if (statement.QueryExpression is QuerySpecification spec) Fill(block, spec, statementLevel: false);
         else Keep(block, statement.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
+        if (!block.IsRaw && block.ColumnList is { } names) NameOutputs(block, names, statement.QueryExpression);
         return _notes;
+    }
+
+    /// <summary>
+    /// src (A, B) AS (SELECT x, y …) → src AS (SELECT x AS A, y AS B …). On the canvas, the user can add and remove columns, and
+    /// then a list after the name of the CTE is not correct. If the names and the columns do not agree, the SELECT stays as
+    /// written.
+    /// </summary>
+    private void NameOutputs(QueryBlock block, IReadOnlyList<string> names, QueryExpression e)
+    {
+        if (block.Outputs.Count != names.Count)
+        {
+            _notes.Clear(); // notes about the parts that the method removes
+            Reset(block);
+            Keep(block, e, NamesAfterCte);
+            return;
+        }
+        for (var i = 0; i < names.Count; i++) block.Outputs[i].Alias = names[i];
+        block.ColumnList = null;
     }
 
     private void ImportCte(CommonTableExpression cte)
@@ -88,7 +109,11 @@ internal sealed partial class QueryImporter
         _query.Rename(block, name);
         _ctes[name] = block;
 
-        if (cte.Columns.Count > 0) Keep(block, cte.QueryExpression, "its column names are listed after the CTE name");
+        if (cte.Columns.Count > 0)
+        {
+            block.ColumnList = cte.Columns.Select(c => c.Value).ToList();
+            Keep(block, cte.QueryExpression, NamesAfterCte);
+        }
         else if (ReadsFrom(cte.QueryExpression, name)) Keep(block, cte.QueryExpression, "it is recursive (it reads from itself)");
         else if (cte.QueryExpression is QuerySpecification spec) Fill(block, spec, statementLevel: false);
         else Keep(block, cte.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
@@ -144,6 +169,7 @@ internal sealed partial class QueryImporter
         var scope = new Scope(block);
         _scopes[block] = scope;
         ImportSources(scope, spec);
+        if (IsInApply(block) || (IsBesideApply(block) && !block.Tables.All(t => t.HasAllColumns))) CheckOuterColumns(scope, spec);
 
         if (spec.UniqueRowFilter == UniqueRowFilter.Distinct) block.Distinct = true;
         if (spec.TopRowFilter is { } top)
@@ -160,6 +186,42 @@ internal sealed partial class QueryImporter
         if (spec.HavingClause?.SearchCondition is { } having)
             block.GroupFilters.AddRange(Conditions(scope, having, "HAVING", subqueries: false, having: true));
         CheckGrouping(scope, spec, groupKeys);
+    }
+
+    /// <summary>True for a subselect with APPLY, and for each subselect in it. They can use columns of the outer query.</summary>
+    private static bool IsInApply(QueryBlock block)
+    {
+        for (var b = block; b.Parent is { } parent; b = parent)
+            if (parent.Tables.Any(t => t.Block == b && t.Apply != ApplyKind.None)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// True for an IN or EXISTS subselect of a SELECT with an APPLY. It can use a column of the call without an alias, for example
+    /// "value" of STRING_SPLIT.
+    /// </summary>
+    private static bool IsBesideApply(QueryBlock block)
+    {
+        for (var b = block.Parent; b != null; b = b.Parent)
+            if (b.Tables.Any(t => t.Apply != ApplyKind.None)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A column without an alias can be a column of the outer query. If the app does not know for sure that a source of this
+    /// SELECT has it, the SELECT stays as written: with a wrong alias, the query fails or returns different rows.
+    /// </summary>
+    private void CheckOuterColumns(Scope scope, QuerySpecification spec)
+    {
+        var uses = new ColumnUses(spec);
+        spec.Accept(uses);
+        foreach (var use in uses.Found)
+        {
+            if (use.ColumnType != ColumnType.Regular || use.MultiPartIdentifier.Identifiers is not [var single]) continue;
+            var known = scope.Block.Tables.Any(t =>
+                t.HasAllColumns && t.Columns.Any(c => string.Equals(c.Name, single.Value, StringComparison.OrdinalIgnoreCase)));
+            if (!known) throw new KeepWhole($"it uses {single.Value} without the alias of its source");
+        }
     }
 
     /// <summary>
@@ -369,6 +431,7 @@ internal sealed partial class QueryImporter
         /// A column reference as a column of a source: by alias, or by the only source that has the column.
         /// A column with COLLATE is not the plain column (the COLLATE must stay). But if the caller
         /// made the COLLATE into a formatting step (<paramref name="ignoreCollation"/>), it is the plain column.
+        /// In a subselect, a name that the only source does not have can be a column of the outer query. Then the result is null.
         /// </summary>
         public ColumnRef? Column(ScalarExpression e, bool ignoreCollation = false)
         {
@@ -383,7 +446,9 @@ internal sealed partial class QueryImporter
             else
             {
                 var having = Block.Tables.Where(t => t.Columns.Any(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase))).ToList();
-                table = having.Count == 1 ? having[0] : Block.Tables.Count == 1 ? Block.Tables[0] : null;
+                table = having.Count == 1 ? having[0]
+                    : Block.Tables is [var only] && (Block.Parent == null || !only.HasAllColumns) ? only
+                    : null;
             }
             if (table == null) return null;
 

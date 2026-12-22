@@ -75,7 +75,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     public QueryBuilderTab(ServerSession session, Query? query = null)
     {
         InitializeComponent();
-        _joinLines = new JoinLines(Surface, EditJoin);
+        _joinLines = new JoinLines(Surface, EditJoin, EditApply);
         ExecuteButton.Run += ExecuteButton_Run;
         Session = session;
         _title = $"Visual Query {++_counter}";
@@ -108,6 +108,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.RenameRequested += (_, block) => RenameBlock(block);
         _strip.RemoveRequested += (_, block) => RemoveBlock(block);
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
+        _strip.AddApplyRequested += (_, _) => AddApply();
 
         RightPanel.SqlChanged += (_, _) => Invalidate(Refresh.Sql);
         RightPanel.OpenRequested += (_, block) => SwitchTo(block);
@@ -252,14 +253,14 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         {
             var detail = _query.UsesCte(block) ? "Sources that read from it are removed too." : "Nothing reads from it yet.";
             if (ThemedDialog.Confirm(owner, DialogKind.Question, $"Remove CTE {block.Name}?", detail, "Remove", "Keep"))
-                _query.RemoveCte(block);
+                NoteRemoved(_query.RemoveCte(block), block.Name);
         }
         else if (block.Role == BlockRole.Subquery)
         {
             var usedBy = block.Parent!.Tables.Any(t => t.Block == block) ? "Its box on the canvas" : "The filter that uses it";
             if (ThemedDialog.Confirm(owner, DialogKind.Question, $"Remove subselect {block.Name}?",
                     $"{usedBy} in {_query.Label(block.Parent!)} is removed too.", "Remove", "Keep"))
-                _query.RemoveSubquery(block);
+                NoteRemoved(_query.RemoveSubquery(block), block.Name);
         }
         else if (block.Role == BlockRole.Part && _query.Parts.Count > 1)
         {
@@ -267,6 +268,103 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 ThemedDialog.Confirm(owner, DialogKind.Question, $"Remove {_query.Label(block)}?", "Its tables, joins and filters are removed.", "Remove", "Keep"))
                 _query.RemovePart(block);
         }
+    }
+
+    /// <summary>The next redraw tells the user which calls went with a source.</summary>
+    private void NoteRemoved(IReadOnlyList<BuilderTable> calls, string? source)
+    {
+        if (calls.Count == 0) return;
+        var reads = calls.Count == 1 ? "it reads" : "they read";
+        _notice = $"Also removed: {string.Join(", ", calls.Select(c => c.Alias))}, because {reads} from {source}.";
+    }
+
+    /// <summary>Removes a source from the canvas. The next redraw tells the user what went with it, and what still uses it.</summary>
+    private void RemoveSource(QueryBlock block, BuilderTable table)
+    {
+        NoteRemoved(block.RemoveTable(table), table.Alias);
+        if (AliasUse.InSubselects(_query, block, table.Alias) is not { Count: > 0 } users) return;
+        var note = $"{string.Join(", ", users)} still use{(users.Count == 1 ? "s" : "")} {table.Alias}, which is no longer there.";
+        _notice = _notice == null ? note : $"{_notice} {note}";
+    }
+
+    // ───────────────────────────── APPLY ─────────────────────────────
+
+    /// <summary>"+ Apply": a new function call in the block on the canvas.</summary>
+    private void AddApply()
+    {
+        var block = _block;
+        if (ApplyDialog.Show(Window.GetWindow(this), Session, Database, block, existing: null).Edit is not { } edit) return;
+        var spot = NextFreeSpot(block);
+        block.AddApply(edit.Kind, edit.Call, edit.Columns, spot.X, spot.Y, edit.ColumnsKnown);
+    }
+
+    /// <summary>A click on an APPLY line, or a double-click on the box of a call. For a subselect: the "Use as" menu.</summary>
+    private void EditApply(BuilderTable table)
+    {
+        var block = _block;
+        if (table.Call == null)
+        {
+            var menu = new ContextMenu { PlacementTarget = Surface, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+            TableBox.AddUseAs(menu, table, kind => UseAs(block, table, kind));
+            menu.IsOpen = true;
+            return;
+        }
+
+        var (edit, remove) = ApplyDialog.Show(Window.GetWindow(this), Session, Database, block, table);
+        if (remove) RemoveSource(block, table);
+        if (edit == null) return;
+
+        var sorts = _query.OrderBy.Count;
+        var change = block.UpdateApply(table, edit.Kind, edit.Call, edit.Columns, edit.ColumnsKnown);
+        ForgetBox(table);
+        var notes = new List<string>();
+        var removed = change.Removed + sorts - _query.OrderBy.Count; // the change also removes the sorts
+        if (removed > 0)
+            notes.Add($"Removed {removed} item{(removed == 1 ? "" : "s")} (outputs, conditions or sorts) " +
+                      $"on columns that {table.Alias} no longer has.");
+        if (change.Broken.Count > 0)
+            notes.Add($"{string.Join(", ", change.Broken.Select(t => t.Alias))} still read{(change.Broken.Count == 1 ? "s" : "")} " +
+                      $"a column that {table.Alias} no longer has. Edit the call.");
+        if (notes.Count > 0) _notice = string.Join(" ", notes);
+    }
+
+    /// <summary>A subselect as a joined source, or with CROSS APPLY or OUTER APPLY.</summary>
+    private void UseAs(QueryBlock block, BuilderTable subselect, ApplyKind kind)
+    {
+        if (kind == subselect.Apply) return;
+        if (subselect.Apply == ApplyKind.None)
+        {
+            var owner = Window.GetWindow(this);
+            if (!block.Tables.Any(t => t != subselect && t.Apply == ApplyKind.None))
+            {
+                ThemedDialog.Notify(owner, DialogKind.Info, "An APPLY needs another source",
+                    "It runs once for every row of the sources before it. Add a table or a CTE first.");
+                return;
+            }
+            var joins = block.Joins.Count(j => j.Touches(subselect));
+            if (joins > 0 && !ThemedDialog.Confirm(owner, DialogKind.Question, $"Use {subselect.Alias} with {SqlGenerator.ApplyText(kind)}?",
+                    $"An APPLY has no ON, so its {(joins == 1 ? "join is" : $"{joins} joins are")} removed. " +
+                    "Filter inside the subselect instead, for example with = and the outer column.", "Remove and change", "Keep"))
+                return;
+        }
+        else if (kind == ApplyKind.None)
+        {
+            var sql = SqlGenerator.Block(_query, subselect.Block!);
+            var outer = block.Tables.Where(t => t != subselect && AliasUse.Uses(sql, t.Alias)).Select(t => t.Alias).ToList();
+            if (outer.Count > 0 && !ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Warning, $"Use {subselect.Alias} as a joined source?",
+                    $"Its SQL uses {string.Join(", ", outer)}, and only an APPLY can do that. The query fails until you change it.",
+                    "Change anyway", "Keep"))
+                return;
+        }
+        block.SetApply(subselect, kind);
+        ForgetBox(subselect);
+    }
+
+    /// <summary>The next redraw makes the box again, because its name or its menu changed.</summary>
+    private void ForgetBox(BuilderTable table)
+    {
+        if (!_boxes.Remove(table, out var box)) return;
+        Surface.Children.Remove(box);
     }
 
     // ───────────────────────────── model → screen ─────────────────────────────
@@ -347,7 +445,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             Hint.Visibility = Visibility.Collapsed;
         else if (_notice != null)
         {
-            ShowHint(_notice);
+            ShowHint(string.Join(" ", new[] { _notice, NotWrittenHint() }.OfType<string>()));
             _notice = null;
         }
         else if (_block.Tables.Count == 0)
@@ -358,11 +456,19 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 _ => "Drag tables here from the explorer, or right-click a table → Add to Visual Query." +
                      (_query.Ctes.Count > 0 ? " Drag a CTE chip from the strip to use it." : "")
             });
-        else if (_block.Joins.Count == 0 && _block.Tables.Count > 1)
+        else if (NotWrittenHint() is { } notWritten)
+            ShowHint(notWritten);
+        else if (_block.Joins.Count == 0 && _block.Tables.Count(t => t.Apply == ApplyKind.None) > 1)
             ShowHint("Drag a column onto a column of another source to join them.");
         else
             Hint.Visibility = Visibility.Collapsed;
     }
+
+    /// <summary>A join that is not in the SQL, because the FROM clause has no ON clause for it. Null if there is no such join.</summary>
+    private string? NotWrittenHint() =>
+        _block.Tables.Count > 0 && FromPlan.For(_block).NotWritten is [var join, ..]
+            ? $"The join between {join.First.Alias} and {join.Second.Alias} can't be written. Join one of them to another source."
+            : null;
 
     private void ShowHint(string text)
     {
@@ -391,10 +497,12 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 GrowSurface();
             };
             box.ColumnsLinked += (_, link) => LinkColumns(link.Dragged, link.Target);
-            box.RemoveRequested += (_, _) => block.RemoveTable(table);
+            box.RemoveRequested += (_, _) => RemoveSource(block, table);
             box.RenameRequested += (_, _) => RenameAlias(table);
             box.OpenRequested += (_, _) => { if (table.Block != null) SwitchTo(table.Block); };
             box.RenameBlockRequested += (_, _) => { if (table.Block != null) RenameBlock(table.Block); };
+            box.EditApplyRequested += (_, _) => EditApply(table);
+            box.UseAsRequested += (_, kind) => UseAs(block, table, kind);
             _boxes[table] = box;
             Surface.Children.Add(box);
         }
@@ -507,15 +615,26 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         });
     }
 
-    private void DrawJoins() => _joinLines.Draw(_block.Joins, _boxes);
+    private void DrawJoins() => _joinLines.Draw(_block, _boxes);
 
     // ───────────────────────────── joins ─────────────────────────────
 
     /// <summary>The user dropped a column on a column of a different source. Add a condition to their join (or start a join).</summary>
     private void LinkColumns(ColumnRef dragged, ColumnRef target)
     {
+        if (!_block.CanJoin(dragged.Table, target.Table))
+        {
+            if (!ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Question, "An APPLY has no ON",
+                    $"Add {target} = {dragged} as a filter (WHERE) instead?", "Add filter")) return;
+            _block.Filters.Add(new ColumnCondition { Left = target, RightColumn = dragged });
+            _block.NotifyChanged();
+            return;
+        }
+
         var existing = _block.JoinBetween(dragged.Table, target.Table);
-        var draft = existing?.Clone() ?? new Join { First = dragged.Table, Second = target.Table };
+        // An APPLY has no ON clause. Thus, the other source is the one that gets the join.
+        var (first, second) = target.Table.Apply == ApplyKind.None ? (dragged.Table, target.Table) : (target.Table, dragged.Table);
+        var draft = existing?.Clone() ?? new Join { First = first, Second = second };
         draft.Conditions.Add(new ColumnCondition { Left = target, RightColumn = dragged });
         ShowJoinDialog(draft, existing);
     }
@@ -540,9 +659,17 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         var alias = ThemedDialog.AskText(Window.GetWindow(this), "Rename alias",
             $"Short name for {table.DisplayName} in the query.", table.Alias);
-        if (alias != null && !_block.RenameAlias(table, alias))
+        if (alias == null) return;
+        var old = table.Alias;
+        if (!_block.RenameAlias(table, alias))
+        {
             ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Warning, "Alias not changed",
                 "The alias can't be empty or the same as another source's.");
+            return;
+        }
+        if (!string.Equals(table.Alias, old, StringComparison.OrdinalIgnoreCase) &&
+            AliasUse.InSubselects(_query, _block, old) is { Count: > 0 } users)
+            _notice = $"{string.Join(", ", users)} still use{(users.Count == 1 ? "s" : "")} the old alias {old}. Change it there.";
     }
 
     // ───────────────────────────── drag sources onto the canvas ─────────────────────────────
@@ -643,6 +770,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _block.RawSql = null;
         _block.RawReason = null;
         _block.RawColumns = null;
+        _block.ColumnList = null; // the names belong to the SQL that the user clears
         _query.NotifyChanged();
     }
 

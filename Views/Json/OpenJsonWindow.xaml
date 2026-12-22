@@ -95,6 +95,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="PreviewButton" Content="Preview top 100" Style="{StaticResource ToolButton}" MinWidth="120" Click="Preview_Click" />
                         <Button x:Name="CopyButton" Content="Copy SQL" Style="{StaticResource ToolButton}" Click="Copy_Click" />
+                        <Button x:Name="VisualQueryButton" Content="Open in Visual Query" Style="{StaticResource ToolButton}" Click="VisualQuery_Click"
+                                ToolTip="Show the query as boxes: your query, then each list with its columns" />
                         <Button x:Name="OpenButton" Content="Open in new query" Style="{StaticResource AccentToolButton}" Margin="0" Click="Open_Click" />
                     </StackPanel>
                     <TextBlock x:Name="ActionNote" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,0,16,0"

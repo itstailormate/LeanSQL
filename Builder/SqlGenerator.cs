@@ -36,7 +36,16 @@ public static partial class SqlGenerator
     private static string WithClause(Query q) =>
         q.Ctes.Count == 0
             ? ""
-            : "WITH " + string.Join(",\n", q.Ctes.Select(c => $"{Name(c.Name!)} AS (\n{Indented(Block(q, c))}\n)")) + "\n";
+            : "WITH " + string.Join(",\n", q.Ctes.Select(c => CteText(q, c))) + "\n";
+
+    /// <summary>"name AS (SELECT …)", or "name (column names) AS (SELECT …)".</summary>
+    private static string CteText(Query q, QueryBlock cte)
+    {
+        var columns = cte.ColumnList == null ? "" : ColumnNames(cte.ColumnList);
+        return $"{Name(cte.Name!)}{columns} AS (\n{Indented(Block(q, cte))}\n)";
+    }
+
+    private static string ColumnNames(IEnumerable<string> names) => $" ({string.Join(", ", names.Select(Name))})";
 
     /// <summary>The parts, with UNION, EXCEPT or INTERSECT between them.</summary>
     private static string SetBody(Query q)
@@ -158,22 +167,28 @@ public static partial class SqlGenerator
         _ => inner
     };
 
-    /// <summary>"FROM … JOIN …" in a sequence where each ON clause uses only sources that are already in the list.</summary>
+    /// <summary>"FROM … JOIN … CROSS APPLY …", in the sequence of <see cref="FromPlan"/>.</summary>
     public static string FromText(Query q, QueryBlock b)
     {
         if (b.Tables.Count == 0) return "-- no sources yet";
-        var (root, steps) = Plan(b);
-        var sb = new StringBuilder($"FROM {SourceText(q, root)} AS {Name(root.Alias)}{HintText(root)}");
-        foreach (var step in steps)
+        var plan = FromPlan.For(b);
+        var sb = new StringBuilder($"FROM {SourceWithAlias(q, plan.Root)}");
+        foreach (var step in plan.Steps)
         {
             sb.Append('\n');
-            if (step.Kind == null)
-                sb.Append($"CROSS JOIN {SourceText(q, step.Table)} AS {Name(step.Table.Alias)}{HintText(step.Table)}");
-            else
-                sb.Append(JoinClause(q, step.Kind.Value, step.Table, step.Conditions));
+            if (step.Join is { } kind) sb.Append(JoinClause(q, kind, step.Table, step.Conditions));
+            else sb.Append($"{ApplyText(step.Apply)} {SourceWithAlias(q, step.Table)}");
         }
         return sb.ToString();
     }
+
+    /// <summary>"CROSS APPLY" or "OUTER APPLY". A source without a join and without an APPLY is a CROSS JOIN.</summary>
+    public static string ApplyText(ApplyKind kind) => kind switch
+    {
+        ApplyKind.Cross => "CROSS APPLY",
+        ApplyKind.Outer => "OUTER APPLY",
+        _ => "CROSS JOIN"
+    };
 
     public static string WhereText(Query q, QueryBlock b) =>
         b.Filters.Count == 0 ? "" : "WHERE " + ConditionList(q, b.Filters, Indent[..1] + " ");
@@ -209,7 +224,13 @@ public static partial class SqlGenerator
             _ => "INNER JOIN"
         };
         var on = conditions.Count == 0 ? "1 = 1" : ConditionList(q, conditions, Indent);
-        return $"{keyword} {SourceText(q, joined)} AS {Name(joined.Alias)}{HintText(joined)}\n        ON {on}";
+        return $"{keyword} {SourceWithAlias(q, joined)}\n        ON {on}";
+    }
+
+    private static string SourceWithAlias(Query q, BuilderTable t)
+    {
+        var columns = t.Call is { AliasColumns: { Count: > 0 } names } ? ColumnNames(names) : "";
+        return $"{SourceText(q, t)} AS {Name(t.Alias)}{columns}{HintText(t)}";
     }
 
     private static string HintText(BuilderTable t) => t.Hints.Trim() is { Length: > 0 } hints ? $" WITH ({hints})" : "";
@@ -218,6 +239,7 @@ public static partial class SqlGenerator
     {
         SourceKind.Cte => Name(t.Name),
         SourceKind.Subquery => $"(\n{Indented(Block(q, t.Block!))}\n)",
+        SourceKind.Function => t.Call!.Text(),
         _ => TableName(q, t)
     };
 
@@ -226,7 +248,7 @@ public static partial class SqlGenerator
     /// <summary>The SQL that a step of the flow view represents.</summary>
     public static string StepText(Query q, FlowStage stage, QueryBlock? b) => stage switch
     {
-        FlowStage.Cte when b != null => $"{Name(b.Name!)} AS (\n{Indented(Block(q, b))}\n)",
+        FlowStage.Cte when b != null => CteText(q, b),
         FlowStage.Subquery when b != null => Block(q, b),
         FlowStage.Sources when b != null => FromText(q, b),
         FlowStage.Filter when b != null => WhereText(q, b),
@@ -254,86 +276,6 @@ public static partial class SqlGenerator
             _ => Generate(q)
         };
     }
-
-    /// <summary>
-    /// The join sequence of the FROM clause: the first source, then each joined source (if Kind is null, it is a CROSS
-    /// JOIN).
-    /// </summary>
-    public static (BuilderTable Root, IReadOnlyList<(BuilderTable Table, JoinKind? Kind)> Steps) JoinOrder(QueryBlock b)
-    {
-        var (root, steps) = Plan(b);
-        return (root, steps.Select(s => (s.Table, s.Kind)).ToList());
-    }
-
-    // ───────────────────────────── FROM / JOIN order ─────────────────────────────
-
-    private sealed record JoinStep(BuilderTable Table, JoinKind? Kind, List<Condition> Conditions);
-
-    /// <summary>
-    /// Puts the joins in a sequence where each ON clause refers only to sources that are already in the FROM clause.
-    /// If a join goes in the opposite direction, this method turns it (LEFT ↔ RIGHT). If the two sources of a join are
-    /// already in the clause (a loop), the join adds its conditions to the ON clause of the later source.
-    /// Sources without a join become CROSS JOINs, with a comment.
-    /// </summary>
-    private static (BuilderTable Root, List<JoinStep> Steps) Plan(QueryBlock b)
-    {
-        var root = b.Tables[0];
-        var placed = new List<BuilderTable> { root };
-        var steps = new List<JoinStep>();
-        var pending = b.Joins.ToList();
-
-        while (true)
-        {
-            bool progress;
-            do
-            {
-                progress = false;
-                foreach (var join in pending.ToList())
-                {
-                    var firstPlaced = placed.Contains(join.First);
-                    var secondPlaced = placed.Contains(join.Second);
-                    if (!firstPlaced && !secondPlaced) continue;
-
-                    pending.Remove(join);
-                    progress = true;
-
-                    if (firstPlaced && secondPlaced)
-                    {
-                        var later = placed.IndexOf(join.First) > placed.IndexOf(join.Second) ? join.First : join.Second;
-                        var step = steps.FirstOrDefault(s => s.Table == later);
-                        if (step == null || step.Kind == null) continue; // the later source is the root or a CROSS JOIN: there is no ON clause for the conditions
-                        step.Conditions.AddRange(join.Conditions.Select((c, i) =>
-                        {
-                            var copy = c.Clone();
-                            if (i == 0) copy.Connector = "AND";
-                            return copy;
-                        }));
-                        continue;
-                    }
-
-                    var newTable = firstPlaced ? join.Second : join.First;
-                    var kind = firstPlaced ? join.Kind : Flip(join.Kind);
-                    placed.Add(newTable);
-                    steps.Add(new JoinStep(newTable, kind, join.Conditions.Select(c => c.Clone()).ToList()));
-                }
-            }
-            while (progress);
-
-            var unjoined = b.Tables.FirstOrDefault(t => !placed.Contains(t));
-            if (unjoined == null) break;
-            placed.Add(unjoined);
-            steps.Add(new JoinStep(unjoined, null, new List<Condition>()));
-        }
-
-        return (root, steps);
-    }
-
-    private static JoinKind Flip(JoinKind kind) => kind switch
-    {
-        JoinKind.Left => JoinKind.Right,
-        JoinKind.Right => JoinKind.Left,
-        _ => kind
-    };
 
     // ───────────────────────────── conditions ─────────────────────────────
 

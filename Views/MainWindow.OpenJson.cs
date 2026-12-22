@@ -62,6 +62,7 @@ public partial class MainWindow
             OpenTab(session, origin.Database, sql);
             Activate();
         };
+        window.VisualQueryRequested += (_, sql) => Surface(OpenInVisualQueryAsync(session, origin.Database, () => sql, window));
         ListenForOpenJson(window.Results, session); // the preview can hold JSON too
         window.Show();
     }

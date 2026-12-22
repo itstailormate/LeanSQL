@@ -62,7 +62,7 @@ public static class Metadata
                         SELECT 1 FROM sys.foreign_key_columns f
                         WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
                    THEN 1 ELSE 0 END AS bit)
-            FROM sys.columns c
+            FROM sys.all_columns c
             JOIN sys.types t ON t.user_type_id = c.user_type_id
             WHERE c.object_id = OBJECT_ID(@name)
             ORDER BY c.column_id;

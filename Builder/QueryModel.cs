@@ -9,23 +9,47 @@ public sealed class BuilderColumn
     public bool IsForeignKey { get; init; }
 }
 
-public enum SourceKind { Table, Cte, Subquery }
+public enum SourceKind { Table, Cte, Subquery, Function }
 
 /// <summary>
 /// A source on the canvas of a block. The source is a database table or view, a CTE, or an inline subquery
 /// (a SELECT in the FROM clause). The columns of a CTE or a subquery are the output columns of that block.
+/// With APPLY, the source can also be a function call (<see cref="Call"/>).
 /// </summary>
 public sealed class BuilderTable
 {
     private readonly string _name = "";
-    private readonly IReadOnlyList<BuilderColumn> _columns = Array.Empty<BuilderColumn>();
+    private IReadOnlyList<BuilderColumn> _columns = Array.Empty<BuilderColumn>();
 
     public string Database { get; set; } = "";
     public string Schema { get; init; } = "";
-    public string Name { get => Block?.Name ?? _name; init => _name = value; }
+    public string Name { get => Call?.Name ?? Block?.Name ?? _name; init => _name = value; }
 
     /// <summary>The CTE or subquery that this source reads from. Null for a database table.</summary>
     public QueryBlock? Block { get; init; }
+
+    /// <summary>CROSS APPLY or OUTER APPLY, for a call or a subselect. None for a source that is joined.</summary>
+    public ApplyKind Apply { get; set; }
+
+    /// <summary>The function call that this source reads from. Null for all other sources.</summary>
+    public SourceCall? Call { get; private set; }
+
+    /// <param name="known">False if the app could not read the columns. Refer to <see cref="ColumnsKnown"/>.</param>
+    public void SetCall(SourceCall call, IReadOnlyList<BuilderColumn> columns, bool known = true)
+    {
+        Call = call;
+        _columns = columns;
+        ColumnsKnown = known;
+    }
+
+    /// <summary>False if the app could not read the columns of this table or function. It has only those that the query names.</summary>
+    public bool ColumnsKnown { get; set; } = true;
+
+    /// <summary>True if <see cref="Columns"/> is the full list. Only then can the app write the columns in place of "*".</summary>
+    public bool HasAllColumns => Block?.HasAllColumns ?? ColumnsKnown;
+
+    /// <summary>True if this is a call that reads <paramref name="source"/>, directly or through a different call.</summary>
+    public bool ReadsFrom(BuilderTable source) => Call is { } call && call.Reads.Any(r => r == source || r.ReadsFrom(source));
 
     public required string Alias { get; set; }
 
@@ -41,7 +65,10 @@ public sealed class BuilderTable
     /// <summary>If true, the box shows only the selected, joined and key columns (▸).</summary>
     public bool Compact { get; set; }
 
-    public SourceKind Kind => Block == null ? SourceKind.Table : Block.Role == BlockRole.Cte ? SourceKind.Cte : SourceKind.Subquery;
+    public SourceKind Kind =>
+        Call != null ? SourceKind.Function
+        : Block == null ? SourceKind.Table
+        : Block.Role == BlockRole.Cte ? SourceKind.Cte : SourceKind.Subquery;
 
     public string DisplayName => Kind == SourceKind.Table && Schema.Length > 0 ? $"{Schema}.{Name}" : Name;
 
@@ -248,6 +275,12 @@ public sealed class SortItem
 public enum BlockRole { Cte, Part, Subquery }
 
 /// <summary>
+/// The result of an edit of a call. <paramref name="Removed"/> is the number of items that used columns that the call does not
+/// have now. <paramref name="Broken"/> has the calls that still read such a column.
+/// </summary>
+public sealed record CallChange(int Removed, IReadOnlyList<BuilderTable> Broken);
+
+/// <summary>
 /// One SELECT: its sources, joins, output columns, WHERE, GROUP BY, HAVING, DISTINCT and TOP.
 /// This is only data. The canvas draws it, and <see cref="SqlGenerator"/> writes it.
 /// </summary>
@@ -275,8 +308,8 @@ public sealed class QueryBlock
     public List<Condition> GroupFilters { get; } = new();
 
     /// <summary>
-    /// The full SELECT, kept as the import found it, because the builder cannot show it (APPLY,
-    /// a CTE with UNION, …). If this is set, the user edits the block as SQL, and the lists above are empty.
+    /// The full SELECT, kept as the import found it, because the builder cannot show it (a CTE
+    /// with UNION, GROUP BY ROLLUP, …). If this is set, the user edits the block as SQL, and the lists above are empty.
     /// </summary>
     public string? RawSql { get; set; }
 
@@ -286,7 +319,16 @@ public sealed class QueryBlock
     /// <summary>The column names of the kept SELECT, if the import could read them. Blocks that use this block need them.</summary>
     public IReadOnlyList<BuilderColumn>? RawColumns { get; set; }
 
+    /// <summary>The column names after the name of a CTE: src (Id, Id2) AS (…). Null if there are no names.</summary>
+    public IReadOnlyList<string>? ColumnList { get; set; }
+
     public bool IsRaw => RawSql != null;
+
+    /// <summary>
+    /// True if <see cref="ResultColumns"/> is the full list. SELECT * has all the columns only if each of its sources has them.
+    /// </summary>
+    public bool HasAllColumns =>
+        ColumnList != null || (IsRaw ? RawColumns != null : Outputs.Count > 0 || Tables.All(t => t.HasAllColumns));
 
     public bool Distinct { get; set; }
     public bool UseTop { get; set; }
@@ -320,6 +362,61 @@ public sealed class QueryBlock
     public BuilderTable AddSource(QueryBlock block, double x, double y) =>
         Add(new BuilderTable { Block = block, Alias = UniqueAlias(block.Name ?? "q"), X = x, Y = y });
 
+    /// <summary>Adds a function call with APPLY.</summary>
+    public BuilderTable AddApply(ApplyKind kind, SourceCall call, IReadOnlyList<BuilderColumn> columns, double x, double y, bool known = true)
+    {
+        var table = new BuilderTable { Alias = UniqueAlias(call.Name.Split('.')[^1]), Apply = kind, X = x, Y = y };
+        table.SetCall(call, columns, known);
+        return Add(table);
+    }
+
+    /// <summary>
+    /// Changes a call. The ticks, filters and joins on columns that still exist stay. The other ones go. If the columns are not
+    /// known (an empty list), all of them stay.
+    /// </summary>
+    public CallChange UpdateApply(BuilderTable table, ApplyKind kind, SourceCall call, IReadOnlyList<BuilderColumn> columns, bool known = true)
+    {
+        table.Apply = kind;
+        table.SetCall(call, columns, known);
+
+        bool Gone(ColumnRef? c) => columns.Count > 0 && c?.Table == table && table.Column(c.Column) == null;
+        bool Uses(Condition condition) => condition switch
+        {
+            ColumnCondition c => Gone(c.Left) || Gone(c.RightColumn),
+            SubqueryCondition c => Gone(c.Column),
+            _ => false
+        };
+
+        var removed = Outputs.RemoveAll(o => Gone(o.Ref)) + Filters.RemoveAll(Uses) + GroupFilters.RemoveAll(Uses);
+        foreach (var output in Outputs.Where(o => o.Case != null))
+            foreach (var leg in output.Case!.Legs) removed += leg.When.RemoveAll(Uses);
+        foreach (var join in Joins.Where(j => j.Touches(table)).ToList())
+        {
+            var conditions = join.Conditions.RemoveAll(Uses);
+            removed += conditions;
+            if (conditions > 0 && join.Conditions.Count == 0) Joins.Remove(join);
+        }
+
+        NotifyChanged();
+        return new CallChange(removed, Tables.Where(t => t.Call?.Parts.Any(p => Gone(p.Column)) == true).ToList());
+    }
+
+    /// <summary>
+    /// Uses a subselect as a joined source (None) or with an APPLY. When it becomes an APPLY, its joins go, because an APPLY has
+    /// no ON clause. It also goes to the end of the sources. Thus, it can read all the other ones.
+    /// </summary>
+    public void SetApply(BuilderTable subselect, ApplyKind kind)
+    {
+        if (subselect.Apply == ApplyKind.None && kind != ApplyKind.None)
+        {
+            Joins.RemoveAll(j => j.Touches(subselect));
+            Tables.Remove(subselect);
+            Tables.Add(subselect);
+        }
+        subselect.Apply = kind;
+        NotifyChanged();
+    }
+
     private BuilderTable Add(BuilderTable table)
     {
         Tables.Add(table);
@@ -327,8 +424,19 @@ public sealed class QueryBlock
         return table;
     }
 
-    /// <summary>Removes a source and all items that refer to it.</summary>
-    public void RemoveTable(BuilderTable table)
+    /// <summary>
+    /// Removes a source and all items that refer to it. The calls that read from it also go. Returns those calls.
+    /// </summary>
+    public IReadOnlyList<BuilderTable> RemoveTable(BuilderTable table)
+    {
+        var calls = Tables.Where(t => t.ReadsFrom(table)).ToList();
+        Remove(table);
+        foreach (var call in calls) Remove(call);
+        NotifyChanged();
+        return calls;
+    }
+
+    private void Remove(BuilderTable table)
     {
         Tables.Remove(table);
         Joins.RemoveAll(j => j.Touches(table));
@@ -337,7 +445,6 @@ public sealed class QueryBlock
             foreach (var leg in output.Case!.Legs) leg.When.RemoveAll(c => c.References(table));
         Filters.RemoveAll(f => f.References(table));
         GroupFilters.RemoveAll(f => f.References(table));
-        NotifyChanged();
     }
 
     public OutputColumn? OutputFor(BuilderTable table, string column) =>
@@ -355,6 +462,18 @@ public sealed class QueryBlock
     }
 
     public Join? JoinBetween(BuilderTable a, BuilderTable b) => Joins.FirstOrDefault(j => j.Connects(a, b));
+
+    /// <summary>
+    /// False if a join between the two sources has no ON clause to go to: between two APPLYs, or between an APPLY and a source
+    /// that it reads (or, for a subselect, that it can read).
+    /// </summary>
+    public bool CanJoin(BuilderTable a, BuilderTable b)
+    {
+        if (a.Apply == ApplyKind.None && b.Apply == ApplyKind.None) return true;
+        if (a.Apply != ApplyKind.None && b.Apply != ApplyKind.None) return false;
+        var (apply, other) = a.Apply != ApplyKind.None ? (a, b) : (b, a);
+        return apply.Call != null ? !apply.ReadsFrom(other) : Tables.IndexOf(other) > Tables.IndexOf(apply);
+    }
 
     /// <summary>Adds a join. If a join between the same two sources exists, this join replaces it.</summary>
     public void SetJoin(Join join)
@@ -412,6 +531,14 @@ public sealed class QueryBlock
 
     /// <summary>The columns that this block returns, as a block that uses it as a source sees them.</summary>
     public IReadOnlyList<BuilderColumn> ResultColumns()
+    {
+        var columns = SelectedColumns();
+        if (ColumnList == null) return columns;
+        return ColumnList.Select((name, i) => new BuilderColumn { Name = name, Type = i < columns.Count ? columns[i].Type : "" }).ToList();
+    }
+
+    /// <summary>The columns of the SELECT, before the names of <see cref="ColumnList"/>.</summary>
+    private IReadOnlyList<BuilderColumn> SelectedColumns()
     {
         if (IsRaw) return RawColumns ?? Array.Empty<BuilderColumn>();
         if (Outputs.Count == 0)
@@ -504,27 +631,29 @@ public sealed class Query
     /// <summary>A new subquery of <paramref name="parent"/>. The caller adds it as a source or to a filter.</summary>
     public QueryBlock NewSubquery(QueryBlock parent) => Create(BlockRole.Subquery, $"Subselect{++_subqueryCounter}", parent);
 
-    /// <summary>Removes a subselect and the source box or WHERE filter that uses it.</summary>
-    public void RemoveSubquery(QueryBlock sub)
+    /// <summary>
+    /// Removes a subselect and the source box or WHERE filter that uses it. Returns the calls that go with the source.
+    /// </summary>
+    public IReadOnlyList<BuilderTable> RemoveSubquery(QueryBlock sub)
     {
-        if (sub.Parent is not { } parent) return;
+        if (sub.Parent is not { } parent) return Array.Empty<BuilderTable>();
         if (parent.Tables.FirstOrDefault(t => t.Block == sub) is { } source)
-        {
-            parent.RemoveTable(source); // sends a change notification
-            return;
-        }
+            return parent.RemoveTable(source); // sends a change notification
         parent.Filters.RemoveAll(f => f is SubqueryCondition s && s.Subquery == sub);
         NotifyChanged();
+        return Array.Empty<BuilderTable>();
     }
 
-    /// <summary>Removes a CTE and all sources that read from it.</summary>
-    public void RemoveCte(QueryBlock cte)
+    /// <summary>Removes a CTE and all sources that read from it. Returns the calls that go with those sources.</summary>
+    public IReadOnlyList<BuilderTable> RemoveCte(QueryBlock cte)
     {
+        var calls = new List<BuilderTable>();
         foreach (var block in AllBlocks().ToList())
             foreach (var source in block.Tables.Where(t => t.Block == cte).ToList())
-                block.RemoveTable(source);
+                calls.AddRange(block.RemoveTable(source));
         Ctes.Remove(cte);
         NotifyChanged();
+        return calls;
     }
 
     public void RemovePart(QueryBlock part)
@@ -579,13 +708,19 @@ public sealed class Query
 
     /// <summary>
     /// The database where the query runs. This is the database of the first table (other tables get three-part names).
-    /// If there is no table, this is <see cref="DefaultDatabase"/>.
+    /// If there is no table, or if <see cref="StaysInDatabase"/> is true, this is <see cref="DefaultDatabase"/>.
     /// </summary>
-    public string? Database =>
+    public string? Database => StaysInDatabase ? DefaultDatabase :
         AllBlocks().SelectMany(b => b.Tables).FirstOrDefault(t => t.Kind == SourceKind.Table)?.Database ?? DefaultDatabase;
 
     /// <summary>The database of the query tab at the time of the import.</summary>
     public string? DefaultDatabase { get; set; }
+
+    /// <summary>
+    /// True for an imported query. It runs in the database where the user opened it, also if its first table is in a different one.
+    /// Text that the builder does not change (a call, a kept SELECT, an expression) can have names without a database.
+    /// </summary>
+    public bool StaysInDatabase { get; init; }
 
     /// <summary>
     /// Moves the query to a different database (the Database dropdown on the toolbar). All tables of the old database
@@ -609,12 +744,16 @@ public sealed class Query
     /// </summary>
     public bool AllowsColumnSort => Parts.Count == 1 && !Parts[0].IsGrouped && !Parts[0].Distinct;
 
+    /// <summary>A call that the user edited does not have this column now.</summary>
+    private static bool IsGone(ColumnRef c) =>
+        c.Table.Kind == SourceKind.Function && c.Table.ColumnsKnown && c.Table.Column(c.Column) == null;
+
     /// <summary>Removes the sort items whose column is not there or is not permitted.</summary>
     private void Prune()
     {
         var first = Parts[0];
         OrderBy.RemoveAll(s => s.Raw == null && (s.Output != null
             ? !first.Outputs.Contains(s.Output)
-            : s.Column == null || !AllowsColumnSort || !first.Tables.Contains(s.Column.Table)));
+            : s.Column == null || !AllowsColumnSort || !first.Tables.Contains(s.Column.Table) || IsGone(s.Column)));
     }
 }

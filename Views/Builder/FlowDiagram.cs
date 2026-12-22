@@ -206,19 +206,20 @@ public sealed class FlowDiagram
     {
         if (b.IsRaw) return new List<string> { "≡ SQL kept as written" };
         if (b.Tables.Count == 0) return new List<string> { "(no sources yet)" };
-        var (root, steps) = SqlGenerator.JoinOrder(b);
-        var lines = new List<string> { $"▦ {root.Alias}  {SourceName(root)}" };
-        foreach (var (table, kind) in steps)
+        var plan = FromPlan.For(b);
+        var lines = new List<string> { $"▦ {plan.Root.Alias}  {SourceName(plan.Root)}" };
+        foreach (var step in plan.Steps)
         {
-            var keyword = kind switch
+            var keyword = step.Join switch
             {
                 JoinKind.Inner => "⋈ INNER",
                 JoinKind.Left => "⟕ LEFT",
                 JoinKind.Right => "⟖ RIGHT",
                 JoinKind.Full => "⟗ FULL",
+                _ when step.Apply != ApplyKind.None => "⤷ " + SqlGenerator.ApplyText(step.Apply),
                 _ => "× CROSS"
             };
-            lines.Add($"{keyword} {table.Alias}  {SourceName(table)}");
+            lines.Add($"{keyword} {step.Table.Alias}  {SourceName(step.Table)}");
         }
         return lines;
     }
