@@ -1,13 +1,22 @@
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Shapes;
 using LeanSQL.Builder;
+using LeanSQL.Builder.OpenJson;
 using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;
+
+/// <summary>
+/// The user wants a query that reads an array as rows. <see cref="Texts"/> are values of the JSON column (a copy).
+/// <see cref="Picked"/> are the paths of the selected keys, or null for all keys.
+/// </summary>
+public sealed record OpenJsonRequest(ResultSource? Source, IReadOnlyList<string> Columns, int JsonColumn, IReadOnlyList<string?> Texts,
+    IReadOnlyList<ArrayLevel> Levels, IReadOnlyCollection<string>? Picked);
 
 /// <summary>
 /// The JSON viewer next to the results. It shows the full value of one cell as a tree (or as indented text). You can step
@@ -28,11 +37,15 @@ public partial class JsonPanel : UserControl
     public JsonPanel()
     {
         InitializeComponent();
+        _pickedKeys = new PickSet<DataGridColumn>(MarkKey);
         Unloaded += (_, _) => FreeDocuments();
     }
 
     /// <summary>✕: the host hides the panel.</summary>
     public event EventHandler? CloseRequested;
+
+    /// <summary>Write OPENJSON query, for the selected array.</summary>
+    public event EventHandler<OpenJsonRequest>? OpenJsonRequested;
 
     /// <summary>
     /// Shows a cell of <paramref name="grid"/>: the row index in its rows, and the column index in the columns of the
@@ -292,6 +305,11 @@ public partial class JsonPanel : UserControl
         CopyPathButton.IsEnabled = CopySqlButton.IsEnabled = !node.InsideString;
         CopySqlButton.Content = $"Copy {SqlFor(node)}";
         ShowArray(node);
+        WriteQueryButton.Visibility = node.Kind == JsonValueKind.Array ? Visibility.Visible : Visibility.Collapsed;
+        WriteQueryButton.IsEnabled = !node.InsideString;
+        WriteQueryButton.ToolTip = node.InsideString
+            ? "This list is inside a text value. OPENJSON can't reach it in one step."
+            : "Write a query that reads this list as rows, for every row of the result";
     }
 
     /// <summary>JSON_VALUE for a scalar, JSON_QUERY for an object or array (JSON_VALUE returns NULL for those).</summary>
@@ -305,26 +323,89 @@ public partial class JsonPanel : UserControl
     /// <summary>An array whose items are objects, as a table (<see cref="JsonTable"/>).</summary>
     private void ShowArray(JsonNode node)
     {
+        _pickedKeys.Clear();
+        _keyPaths.Clear();
         var table = JsonTable.From(node.Element);
         ArrayGrid.ItemsSource = null;
         ArrayGrid.Columns.Clear();
-        ArrayGrid.Visibility = table == null ? Visibility.Collapsed : Visibility.Visible;
+        ArrayGrid.Visibility = KeysText.Visibility = table == null ? Visibility.Collapsed : Visibility.Visible;
+        ShowPickedKeys();
         if (table == null) return;
 
         for (var i = 0; i < table.Columns.Count; i++)
-            ArrayGrid.Columns.Add(new DataGridTextColumn
+        {
+            var column = new DataGridTextColumn
             {
-                Header = new TextBlock { Text = table.Columns[i] },
+                Header = new Border { Padding = new Thickness(4, 1, 4, 1), CornerRadius = new CornerRadius(3), Child = new TextBlock { Text = table.Columns[i] } },
                 Binding = new Binding($"[{i}]") { Mode = BindingMode.OneTime, TargetNullValue = "" }
-            });
+            };
+            _keyPaths[column] = table.Paths[i];
+            ArrayGrid.Columns.Add(column);
+        }
         ArrayGrid.ItemsSource = table.Rows;
+    }
+
+    // ───────────────────────────── a query for the array ─────────────────────────────
+
+    private readonly PickSet<DataGridColumn> _pickedKeys;
+    private readonly Dictionary<DataGridColumn, string> _keyPaths = new(); // the SQL JSON path of each column of the array table
+
+    /// <summary>Ctrl+click on a header of the array table selects that key, or removes it from the selection.</summary>
+    private void ArrayGrid_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 ||
+            VisualTree.FindParent<DataGridColumnHeader>(e.OriginalSource as DependencyObject)?.Column is not { } column) return;
+        _pickedKeys.Toggle(column);
+        ShowPickedKeys();
+        e.Handled = true; // do not start to move the column
+    }
+
+    private static void MarkKey(DataGridColumn column, bool picked)
+    {
+        if (column.Header is not Border header) return;
+        if (picked) header.SetResourceReference(Border.BackgroundProperty, "Lean.SelectionBrush");
+        else header.ClearValue(Border.BackgroundProperty);
+    }
+
+    private void ShowPickedKeys()
+    {
+        var count = _pickedKeys.Items.Count;
+        KeysText.Text = count == 0 ? "Ctrl+click a column header to select keys" : count == 1 ? "1 key selected" : $"{count} keys selected";
+        WriteQueryButton.Content = count == 0 ? "Write OPENJSON query" : "Write OPENJSON query ▾";
+    }
+
+    private void WriteQuery_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pickedKeys.Items.Count == 0)
+        {
+            RequestQuery(picked: null);
+            return;
+        }
+        var paths = _pickedKeys.Items.Select(c => _keyPaths[c]).ToList();
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+        void Add(string header, IReadOnlyCollection<string>? picked)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => RequestQuery(picked);
+            menu.Items.Add(item);
+        }
+        Add("Entire array", null);
+        Add("Selected keys only", paths);
+        menu.IsOpen = true;
+    }
+
+    private void RequestQuery(IReadOnlyCollection<string>? picked)
+    {
+        if (_grid is not { Result: var result } || Selected is not { Kind: JsonValueKind.Array, InsideString: false } node) return;
+        OpenJsonRequested?.Invoke(this, new OpenJsonRequest(result.Source, result.Columns, _column,
+            JsonSample.Take(result, _column, _row), JsonPaths.Levels(node.Segments), picked));
     }
 
     // ───────────────────────────── copying ─────────────────────────────
 
     private void CopyMenu_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
         void Add(string header, Func<string?> text)
         {
             var item = new MenuItem { Header = header };

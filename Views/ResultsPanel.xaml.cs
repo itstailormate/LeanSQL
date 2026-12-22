@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using LeanSQL.Services;
 using LeanSQL.Services.Plans;
+using LeanSQL.Views.Json;
 using LeanSQL.Views.Performance;
 using Microsoft.Data.SqlClient;
 
@@ -40,6 +41,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         InitializeComponent();
         _runTimer.Tick += (_, _) => OnRunTick();
         JsonViewer.CloseRequested += (_, _) => ShowJsonViewer(false);
+        JsonViewer.OpenJsonRequested += (_, request) => OpenJsonRequested?.Invoke(this, request);
         _statsView = new ClientStatsView(_queryId);
         SetUpPerformance();
         ShowShortcuts();
@@ -91,6 +93,9 @@ public partial class ResultsPanel : UserControl, IDisposable
     /// <see cref="RunAsync"/>, plus its line offset).
     /// </summary>
     public event EventHandler<int>? ErrorLineActivated;
+
+    /// <summary>The user wants a query that reads an array of the JSON viewer as rows.</summary>
+    public event EventHandler<OpenJsonRequest>? OpenJsonRequested;
 
     private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
 

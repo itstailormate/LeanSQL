@@ -80,9 +80,12 @@
                     <Button x:Name="CopyPathButton" Content="Copy path" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopyPath_Click" />
                     <Button x:Name="CopySqlButton" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopySql_Click" />
                     <Button Content="Copy value" Style="{StaticResource SmallButton}" Margin="0,0,6,4" Click="CopyNode_Click" />
+                    <Button x:Name="WriteQueryButton" Content="Write OPENJSON query" Style="{StaticResource AccentToolButton}" Padding="8,2" MinHeight="24"
+                            FontSize="12" Margin="0,0,6,4" Click="WriteQuery_Click" ToolTipService.ShowOnDisabled="True" />
                 </WrapPanel>
                 <DataGrid x:Name="ArrayGrid" Style="{StaticResource ResultGrid}" MaxHeight="220" Margin="0,4,0,0" RowHeaderWidth="0"
-                          HeadersVisibility="Column" Visibility="Collapsed" />
+                          HeadersVisibility="Column" Visibility="Collapsed" PreviewMouseLeftButtonDown="ArrayGrid_MouseDown" />
+                <TextBlock x:Name="KeysText" Style="{StaticResource SmallText}" Margin="0,6,0,0" Visibility="Collapsed" />
             </StackPanel>
         </Border>
 

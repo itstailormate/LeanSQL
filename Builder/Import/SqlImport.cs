@@ -124,7 +124,7 @@ public static partial class SqlImport
         };
     }
 
-    private static TSqlScript Parse(string sql)
+    internal static TSqlScript Parse(string sql)
     {
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);
         var fragment = parser.Parse(new StringReader(sql), out var errors);

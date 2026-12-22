@@ -94,6 +94,7 @@ public static class QueryRunner
             result.Messages.Add(new MessageLine($"({e.RecordCount:N0} row{(e.RecordCount == 1 ? "" : "s")} affected)", false));
 
         using var reg = ct.Register(() => { try { cmd.Cancel(); } catch { /* best effort */ } });
+        var sources = new List<ResultSource>(); // one for each result of this batch that goes to a grid
         ResultSet? current = null; // the finally block completes it. Thus, a read that is cancelled or that fails keeps its rows.
         try
         {
@@ -107,10 +108,12 @@ public static class QueryRunner
                 for (var i = 0; i < columns.Length; i++)
                 {
                     var name = reader.GetName(i);
-                    columns[i] = string.IsNullOrEmpty(name) ? "(No column name)" : name;
+                    columns[i] = string.IsNullOrEmpty(name) ? ResultSet.NoColumnName : name;
                 }
 
-                var rs = new ResultSet { Columns = columns };
+                var source = new ResultSource(batch.Text, sources.Count, conn.Database);
+                sources.Add(source);
+                var rs = new ResultSet { Columns = columns, Source = source };
                 current = rs;
                 result.ResultSets.Add(rs);
                 onResultSet.Report(rs);
@@ -143,6 +146,7 @@ public static class QueryRunner
                 }
             }
             while (analyzer.WaitForServer(() => reader.NextResult()));
+            foreach (var source in sources) source.Total = sources.Count;
         }
         catch (SqlException) when (ct.IsCancellationRequested)
         {

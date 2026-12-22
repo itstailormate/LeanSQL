@@ -19,6 +19,14 @@ public static class VisualTree
         return d as TreeViewItem;
     }
 
+    /// <summary>The nearest parent (or the item itself) that is a <typeparamref name="T"/>.</summary>
+    public static T? FindParent<T>(DependencyObject? node) where T : DependencyObject
+    {
+        while (node != null && node is not T)
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        return node as T;
+    }
+
     /// <summary>The data item of the tree row below <paramref name="source"/>, if it is a <typeparamref name="T"/>.</summary>
     public static T? ItemAt<T>(object? source) where T : class => ContainerAt(source)?.DataContext as T;
 

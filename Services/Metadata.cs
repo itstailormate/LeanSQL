@@ -15,6 +15,14 @@ public static class Metadata
         "SELECT name, database_id, state_desc FROM sys.databases ORDER BY name;",
         r => new DatabaseInfo(r.GetString(0), r.GetInt32(1) <= 4, r.GetString(2)));
 
+    /// <summary>The compatibility level of the database, for example 150. Null if the login cannot see it.</summary>
+    public static async Task<int?> GetCompatibilityLevelAsync(ServerSession session, string database)
+    {
+        var levels = await session.QueryAsync(database,
+            "SELECT CAST(compatibility_level AS int) FROM sys.databases WHERE name = DB_NAME();", r => r.GetInt32(0));
+        return levels.Count > 0 ? levels[0] : null;
+    }
+
     /// <summary>The collations of the server (for COLLATE). The default collation is first.</summary>
     public static Task<List<string>> GetCollationsAsync(ServerSession session) => session.QueryAsync(null, """
         SELECT name FROM sys.fn_helpcollations()

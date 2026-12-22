@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Windows.Media;
+using LeanSQL.Builder.OpenJson;
 using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;
@@ -12,7 +12,7 @@ namespace LeanSQL.Views.Json;
 /// document uses only the resources for the opened parts. The viewer owns the documents of the elements. It
 /// disposes them when it shows a different value.
 /// </summary>
-public sealed partial class JsonNode : INotifyPropertyChanged
+public sealed class JsonNode : INotifyPropertyChanged
 {
     private readonly JsonElement _element;
     private readonly Action<JsonDocument> _keepAlive;
@@ -41,6 +41,9 @@ public sealed partial class JsonNode : INotifyPropertyChanged
 
     /// <summary>The SQL JSON path, for example $.tests[0]."unit price".</summary>
     public string Path { get; }
+
+    /// <summary>The keys from the root to this value. An array index is null.</summary>
+    public IReadOnlyList<string?> Segments => Parent == null ? Array.Empty<string?>() : Parent.Segments.Append(Name).ToList();
 
     /// <summary>
     /// True if the value is in JSON that was stored as a string in a different JSON value. One SQL call cannot get to
@@ -146,18 +149,11 @@ public sealed partial class JsonNode : INotifyPropertyChanged
     private IReadOnlyList<JsonNode> MakeChildren() => Kind switch
     {
         JsonValueKind.Object => _element.EnumerateObject()
-            .Select(p => new JsonNode(p.Value, this, p.Name, null, Path + Member(p.Name), InsideString, _keepAlive)).ToList(),
+            .Select(p => new JsonNode(p.Value, this, p.Name, null, Path + JsonPaths.Member(p.Name), InsideString, _keepAlive)).ToList(),
         JsonValueKind.Array => _element.EnumerateArray()
             .Select((v, i) => new JsonNode(v, this, null, i, $"{Path}[{i}]", InsideString, _keepAlive)).ToList(),
         _ => Array.Empty<JsonNode>()
     };
-
-    /// <summary>.name, or ."odd name" if it is not a plain identifier (the path syntax of SQL Server).</summary>
-    private static string Member(string name) =>
-        PlainName().IsMatch(name) ? "." + name : ".\"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
-
-    [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
-    private static partial Regex PlainName();
 
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

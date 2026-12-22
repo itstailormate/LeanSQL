@@ -4,6 +4,13 @@ using System.IO;
 
 namespace LeanSQL.Services;
 
+/// <summary>Where a result came from: the text of its batch, its number (from 0) in the results of that batch, and the database.</summary>
+public sealed record ResultSource(string Batch, int Index, string Database)
+{
+    /// <summary>The number of results of the full batch. 0 until the batch ends, and if it stops with an error.</summary>
+    public int Total { get; set; }
+}
+
 /// <summary>
 /// One result set. The query thread fills it while the grid shows it.
 ///
@@ -29,7 +36,13 @@ public sealed class ResultSet : IDisposable
     private volatile bool _complete;
     private volatile bool _disposed;
 
+    /// <summary>The name that the grid shows for a column without a name.</summary>
+    public const string NoColumnName = "(No column name)";
+
     public required string[] Columns { get; init; }
+
+    /// <summary>The query that gave this result. Null if it is not known.</summary>
+    public ResultSource? Source { get; init; }
 
     /// <summary>The rows that the grid shows. Use only on the UI thread.</summary>
     public ObservableCollection<string?[]> Rows { get; } = new();

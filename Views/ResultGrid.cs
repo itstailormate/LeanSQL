@@ -58,7 +58,7 @@ public sealed class ResultGrid : DataGrid
         MouseDoubleClick += (_, e) =>
         {
             // A double-click on a cell of a JSON column opens it in the JSON viewer.
-            var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
+            var cell = VisualTree.FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
             if (cell?.DataContext is not { } item || cell.Column == null) return;
             var column = Columns.IndexOf(cell.Column);
             if (!JsonColumns.Contains(column)) return;
@@ -88,7 +88,7 @@ public sealed class ResultGrid : DataGrid
     private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         _menuCell = null;
-        var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
+        var cell = VisualTree.FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
         if (cell?.DataContext is not { } row || cell.Column == null) return;
         _menuCell = (row, Columns.IndexOf(cell.Column));
         if (cell.IsSelected) return;
@@ -241,13 +241,6 @@ public sealed class ResultGrid : DataGrid
         for (var i = 0; i < Result.Rows.Count; i++)
             if (ReferenceEquals(Result.Rows[i], row)) return i;
         return -1;
-    }
-
-    private static T? FindParent<T>(DependencyObject? node) where T : DependencyObject
-    {
-        while (node != null && node is not T)
-            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
-        return node as T;
     }
 
     /// <summary>The sheet limit of Excel (1,048,576 rows) minus a header row.</summary>
