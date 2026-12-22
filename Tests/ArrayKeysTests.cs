@@ -1,4 +1,4 @@
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 using Xunit;
 
 namespace LeanSQL.Tests;

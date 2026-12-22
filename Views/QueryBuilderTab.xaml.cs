@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -80,6 +81,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Session = session;
         _title = $"Visual Query {++_counter}";
         _query = query ?? new Query();
+        _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         _block = _query.Parts[0];
         SqlEditor.Configure(SqlView);
         SqlEditor.Configure(RawEditor);

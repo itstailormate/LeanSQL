@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>A column of the result of the user. <see cref="Keep"/> is true if the new query returns it.</summary>
 public sealed class KeptColumn

@@ -30,6 +30,26 @@ public class PreviewTests
     public void The_analyzer_modes_still_want_a_plan(RunMode mode) => Assert.True(mode.WantsPlan());
 
     [Fact]
+    public void A_block_uses_the_default_top_until_it_has_its_own()
+    {
+        var q = new Query();
+        var own = q.AddCte();
+        own.TopValue = "5";
+        q.DefaultTop = "250";
+        Assert.Equal("250", q.Parts[0].TopValue);
+        Assert.Equal("250", q.AddCte().TopValue);
+        Assert.Equal("5", own.TopValue);
+        Assert.False(q.Parts[0].UseTop);
+    }
+
+    [Theory]
+    [InlineData(250, 250)]
+    [InlineData(0, 1)]
+    [InlineData(int.MaxValue, LeanSQL.Services.AppSettings.MaxDefaultTop)]
+    public void The_default_top_setting_stays_in_its_range(int value, int saved) =>
+        Assert.Equal(saved, new LeanSQL.Services.AppSettings { DefaultTop = value }.DefaultTop);
+
+    [Fact]
     public void The_preview_of_a_step_keeps_the_top_of_the_query()
     {
         var q = new Query();

@@ -1,4 +1,4 @@
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// The keys that start selected in the writer. <see cref="WithNested"/> also takes the keys below a path: a value that is null

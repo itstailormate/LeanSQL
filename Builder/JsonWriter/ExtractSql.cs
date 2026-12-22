@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// Writes the SQL of an <see cref="ExtractQuery"/>: the query of the user as a CTE, and one JSON_VALUE (or JSON_QUERY) for
@@ -40,8 +40,6 @@ public static class ExtractSql
         // Each function returns NULL for the values of the other one. Thus, a mixed field needs the two.
         if (field.Type == TypeGuess.Json) return field.IsMixed ? $"COALESCE({fragment}, {value})" : fragment;
         if (field.Type == TypeGuess.JsonValueText) return value; // JSON_VALUE already returns this type
-        // SQL Server changes an empty text to 0 or 1900-01-01, and gives no error.
-        if (!field.Type.StartsWith("nvarchar", StringComparison.Ordinal)) value = $"NULLIF({value}, '')";
-        return $"{(q.Option.IsOn ? "TRY_CAST" : "CAST")}({value} AS {field.Type})";
+        return JsonSql.Cast(value, field.Type, q.Option.IsOn ? "TRY_CAST" : "CAST");
     }
 }

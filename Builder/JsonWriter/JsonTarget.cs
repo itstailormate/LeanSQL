@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// What a query for a value of the JSON viewer must read: a list or an object. Each kind makes its own query.

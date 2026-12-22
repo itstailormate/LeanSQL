@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>The SQL type of a key, from its values. The user can change it. Pure.</summary>
 public static partial class TypeGuess
@@ -21,6 +21,8 @@ public static partial class TypeGuess
         "nvarchar(50)", "nvarchar(200)", "nvarchar(4000)", "nvarchar(max)", Json
     };
 
+    public static bool IsText(string type) => type.StartsWith("nvarchar", StringComparison.Ordinal);
+
     /// <summary>The types that the user can select: the guess first, then the usual types.</summary>
     public static IReadOnlyList<string> Choices(string guess) => Common.Prepend(guess).Distinct().ToList();
 
@@ -36,7 +38,7 @@ public static partial class TypeGuess
     {
         if (key.IsJson) return Json;
         var type = For(key);
-        return type.StartsWith("nvarchar", StringComparison.Ordinal) ? JsonValueText : type;
+        return IsText(type) ? JsonValueText : type;
     }
 
     public static string For(KeySample key)

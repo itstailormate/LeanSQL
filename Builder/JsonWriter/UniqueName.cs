@@ -1,4 +1,4 @@
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>Column names that are different from each other. Upper and lower case count as the same. Pure.</summary>
 internal static class UniqueName

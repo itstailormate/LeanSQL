@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// A query that reads the fields of one object as columns. It returns each row of the user one time.

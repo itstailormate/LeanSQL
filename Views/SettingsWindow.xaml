@@ -69,6 +69,13 @@
 
                     <TextBlock Text="VISUAL QUERY" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
                                Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                    <TextBlock Text="Default TOP value" Style="{StaticResource SectionLabel}" />
+                    <TextBox x:Name="DefaultTopBox" Width="130" HorizontalAlignment="Left" TextChanged="DefaultTopBox_TextChanged"
+                             AutomationProperties.Name="Default TOP value" />
+                    <TextBlock x:Name="DefaultTopError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                               Foreground="{DynamicResource Lean.ErrorBrush}" />
+                    <TextBlock Margin="0,6,0,14" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
+                               Text="The number in the TOP box when you open a Visual Query. TOP itself stays off until you tick it, and a query opened from SQL keeps its own TOP." />
                     <CheckBox x:Name="LayoutCommentBox" Content="Save the canvas layout in the SQL" MinWidth="0" />
                     <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
                                Text="Adds a “-- LeanSQL layout:” comment line under /*Created with LeanSQL*/, so the tables come back where you left them when the query is opened in Visual Query again. SQL Server ignores it." />

@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 
 namespace LeanSQL.Views.Json;
 

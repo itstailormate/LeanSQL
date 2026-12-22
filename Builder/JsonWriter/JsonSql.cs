@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>The parts of the SQL that <see cref="OpenJsonSql"/> and <see cref="ExtractSql"/> have in common. Pure.</summary>
 internal static class JsonSql
@@ -44,6 +44,13 @@ internal static class JsonSql
         var json = $"{src}.{SqlGenerator.Name(q.Source.Columns[q.JsonColumn])}";
         return q.GuardJson ? $"CASE WHEN ISJSON({json}) = 1 THEN {json} END" : json;
     }
+
+    /// <summary>
+    /// Changes a text from the JSON to a type. SQL Server changes an empty text to 0 or 1900-01-01, and gives no error. Thus, an
+    /// empty text becomes NULL first.
+    /// </summary>
+    public static string Cast(string text, string type, string function = "CAST") =>
+        $"{function}({(TypeGuess.IsText(type) ? text : $"NULLIF({text}, '')")} AS {type})";
 
     /// <summary>The name of a key in SQL. An empty name goes back to the default name.</summary>
     public static string NameOf(KeyColumn key, string prefix, HashSet<string> taken)

@@ -1,4 +1,4 @@
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Xunit;
 
@@ -47,7 +47,8 @@ public class OpenJsonSqlTests
             )
             SELECT src.RequestId, src.Created,
                    o.Number,
-                   p.QuestionCode, p.AnswerLogical
+                   p.QuestionCode,
+                   CAST(NULLIF(p.AnswerLogical, '') AS bit) AS AnswerLogical
             FROM src
             CROSS APPLY OPENJSON(src.Payload, '$.orders')
             WITH (
@@ -56,8 +57,8 @@ public class OpenJsonSqlTests
             ) AS o
             CROSS APPLY OPENJSON(o.prompts)
             WITH (
-                QuestionCode  nvarchar(50) '$.question.code',
-                AnswerLogical bit          '$.answer.logical'
+                QuestionCode  nvarchar(50)   '$.question.code',
+                AnswerLogical nvarchar(4000) '$.answer.logical'
             ) AS p;
 
             """.ReplaceLineEndings("\n"), Write(q));
@@ -95,8 +96,29 @@ public class OpenJsonSqlTests
         Assert.Contains("CROSS APPLY OPENJSON(src.Payload)\n", Write(Query(Array.Empty<string?>(), """[{"a":1}]""")));
 
     [Fact]
-    public void Plain_values_are_read_with_the_whole_item() =>
-        Assert.Contains("Value int '$'", Write(Query(new[] { "ids" }, """{"ids":[1,2]}""")));
+    public void Plain_values_are_read_with_the_whole_item()
+    {
+        var sql = Write(Query(new[] { "ids" }, """{"ids":[1,2]}"""));
+        Assert.Contains("Value nvarchar(4000) '$'", sql);
+        Assert.Contains("CAST(NULLIF(i.Value, '') AS int) AS Value", sql);
+    }
+
+    [Fact]
+    public void Numbers_and_dates_are_read_as_text_so_that_an_empty_text_becomes_null()
+    {
+        var sql = Write(Query(new[] { "tests" }, """{"tests":[{"code":"A","name":"B","price":12.5,"done":"2026-12-22","note":"C","files":[1]}]}""",
+            picked: new[] { "$.code", "$.name", "$.price", "$.done", "$.note", "$.files" }));
+        Assert.Contains("""
+                   t.Code, t.Name,
+                   CAST(NULLIF(t.Price, '') AS decimal(18,2)) AS Price,
+                   CAST(NULLIF(t.Done, '') AS date) AS Done,
+                   t.Note, t.Files
+            FROM src
+            """.ReplaceLineEndings("\n"), sql);
+        Assert.Contains("Price nvarchar(4000) '$.price'", sql);
+        Assert.Contains("Done  nvarchar(4000) '$.done'", sql);
+        Assert.Contains("Files nvarchar(max)  '$.files' AS JSON", sql);
+    }
 
     [Fact]
     public void Array_in_an_array_uses_the_whole_item() =>
@@ -121,7 +143,9 @@ public class OpenJsonSqlTests
     public void Names_are_unique()
     {
         var q = Query(new[] { "tests" }, """{"tests":[{"id":1,"ID":2}]}""", "SELECT Id, Payload FROM R", new[] { "Id", "Payload" });
-        Assert.Contains("SELECT src.Id,\n       t.TestsId, t.TestsID2\n", Write(q));
+        var sql = Write(q);
+        Assert.Contains("SELECT src.Id,\n       CAST(NULLIF(t.TestsId, '') AS int) AS TestsId,\n", sql);
+        Assert.Contains("CAST(NULLIF(t.TestsID2, '') AS int) AS TestsID2\n", sql);
     }
 
     [Fact]
@@ -130,7 +154,8 @@ public class OpenJsonSqlTests
         var q = Query(Prompts, Orders);
         Key(q, 1, "$.question.code").Name = "  ";
         Key(q, 1, "$.answer.logical").Name = new string('x', 200);
-        Assert.Contains($"p.QuestionCode, p.{new string('x', 128)}\n", Write(q));
+        var cut = new string('x', 128);
+        Assert.Contains($"p.QuestionCode,\n       CAST(NULLIF(p.{cut}, '') AS bit) AS {cut}\n", Write(q));
     }
 
     [Fact]

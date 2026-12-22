@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// The JSON of the sampled rows. <see cref="Count"/> is the number of rows, also those without JSON.

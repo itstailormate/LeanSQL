@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// One array on the way to the selected array. <see cref="Members"/> are the keys from the item of the level before it

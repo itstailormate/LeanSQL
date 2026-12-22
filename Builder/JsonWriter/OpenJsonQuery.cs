@@ -1,4 +1,4 @@
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 public sealed record QueryLevel(ArrayLevel Level, IReadOnlyList<KeyColumn> Keys);
 

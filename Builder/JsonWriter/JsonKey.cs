@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// One key of the items of an array, with the keys of the objects in it. The tree keeps the columns of one object

@@ -13,7 +13,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **JSON parsing:** Automatic JSON parsing for JSON elements, with clear beautification and indentation. JSON elements are also extractable.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.16.0**
+Current version: **1.16.1**
 
 ## Contents
 
@@ -264,7 +264,7 @@ Right-click a database › **Analyze database…** (opens on the Overview tab) o
 
 #### Results
 - One tab per result set, plus **Messages**: PRINT output, row counts, and errors with the line number in your script. Double-click an error to jump to that line.
-- A virtualised grid with row numbers, solid row lines and dotted column lines. NULLs show in grey italics.
+- A virtualised grid with row numbers, solid row lines and dotted column lines. NULLs show in grey italics. Dates and times show exactly what their type holds, the same as in SSMS.
 
 #### Copying and export
 - **Ctrl+C** copies the selected cells. **Ctrl+Shift+C** or *Copy with headers* adds column names. With no selection, both copy the whole result.
@@ -278,7 +278,7 @@ Right-click a database › **Analyze database…** (opens on the Overview tab) o
 - **Tree view:** types coloured, find, expand all, and **Parse inner** for JSON stored inside a string. Or switch to **indented text**.
 - Step through rows with **◂ ▸**, or turn on *Follow the grid*.
 - For the selected value: its **JSON path**, **Copy JSON_VALUE / JSON_QUERY(…)**, and an **array of objects as a table**. Nested objects get their own columns (`question.code`, `answer.text`); nested lists stay JSON in one cell.
-- **Write OPENJSON query** (on an array): opens a window that turns the array into rows, for every row of your result. Pick the columns, change names and types, choose CROSS or OUTER APPLY, preview the first 100 rows, then open the SQL in a new query or in Visual Query. Lists inside lists are read level by level. To start with only some keys, Ctrl+click their column headers first. Needs compatibility level 130 or higher.
+- **Write OPENJSON query** (on an array): opens a window that turns the array into rows, for every row of your result. Pick the columns, change names and types, choose CROSS or OUTER APPLY, preview the first 100 rows, then open the SQL in a new query or in Visual Query. Lists inside lists are read level by level. An empty text becomes NULL in a number or date column. To start with only some keys, Ctrl+click their column headers first. Needs compatibility level 130 or higher.
 - **Extract fields** (on an object) and **Extract field** (on one value): the same window, but each field becomes a column with `JSON_VALUE`, and every row of your result stays. Choose whether a value that doesn't fit its type stops the query (CAST) or becomes NULL (TRY_CAST); an empty text is always NULL in such a column. Works at any compatibility level. For a value inside a list, the OPENJSON writer opens with its fields ticked.
 
 ## **Performance Analyzer**
@@ -331,7 +331,7 @@ Plans need the **SHOWPLAN** permission. Without it, the query runs normally and 
   - Renaming a source updates the calls that read it. Removing a source removes them too.
   - An APPLY has no ON: dropping one of its columns on a column it reads offers a filter instead.
   - A subselect can be an APPLY too: right-click its box › **Use as**.
-- **Query options:** DISTINCT, and TOP (n / PERCENT / WITH TIES).
+- **Query options:** DISTINCT, and TOP (n / PERCENT / WITH TIES). Set the number that TOP starts with in **Settings › Visual Query**.
 - The toolbar's **Database** dropdown moves a Visual Query to another database.
 
 #### Customizing panel
@@ -490,7 +490,7 @@ Services/
                            IoStatistics, ClientStatistics, RunBoard
   Security                 logins, roles, effective permissions, change scripts
   FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme
-Builder/                   Visual Query model + SqlGenerator, Formatting; Import/ (SQL → model with ScriptDom), OpenJson/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
+Builder/                   Visual Query model + SqlGenerator, Formatting; Import/ (SQL → model with ScriptDom), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
   MainWindow (+ .Organizer, .Analysis, .Selection)
   Organizer/               OrganizerPanel (+ DragDrop), OrganizerItems, ColourPicker, FolderMenu

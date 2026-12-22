@@ -1,5 +1,5 @@
 using LeanSQL.Builder;
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Xunit;
 

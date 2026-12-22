@@ -76,6 +76,17 @@ public class ApplyImportTests
     }
 
     [Fact]
+    public async Task The_casts_of_the_openjson_writer()
+    {
+        var (result, sql) = await Import(
+            "SELECT CAST(NULLIF(p.Price, '') AS decimal(18,2)) AS Price FROM dbo.Orders o " +
+            "CROSS APPLY OPENJSON(o.Tags) WITH (Price nvarchar(4000) '$.price') AS p");
+        Assert.DoesNotContain(result.Query.AllBlocks(), b => b.IsRaw);
+        Assert.Contains("NULLIF(p.Price, '')", sql);
+        Assert.Contains("AS Price", sql);
+    }
+
+    [Fact]
     public Task A_call_in_a_cte_keeps_its_indentation() => AssertRoundTrip(
         "WITH a AS (SELECT j.Code FROM dbo.Orders o CROSS APPLY OPENJSON(o.Tags)\nWITH (\n    Code int '$.c'\n) AS j) SELECT a.Code FROM a",
         "WITH a AS ( SELECT j.Code FROM dbo.Orders AS o CROSS APPLY OPENJSON(o.Tags) WITH ( Code int '$.c' ) AS j ) SELECT a.Code FROM a AS a;");

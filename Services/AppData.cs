@@ -54,7 +54,10 @@ public sealed class AppSettings
     public const int MaxRowLimit = 1_000_000;
     public const int DefaultRowLimit = 100_000;
 
+    public const int MaxDefaultTop = 1_000_000;
+
     private int _rowLimit = DefaultRowLimit;
+    private int _defaultTop = 100;
 
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
 
@@ -66,6 +69,13 @@ public sealed class AppSettings
     {
         get => _rowLimit;
         set => _rowLimit = Math.Clamp(value, MinRowLimit, MaxRowLimit);
+    }
+
+    /// <summary>Visual Query: the number that the TOP box starts with. A new query does not use TOP until the user ticks it.</summary>
+    public int DefaultTop
+    {
+        get => _defaultTop;
+        set => _defaultTop = Math.Clamp(value, 1, MaxDefaultTop);
     }
 
     /// <summary>

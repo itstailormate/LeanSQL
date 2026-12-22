@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// One key of the items of an array. <see cref="Values"/> are its values that are not null, from <see cref="Items"/> items.

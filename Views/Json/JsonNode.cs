@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Windows.Media;
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;

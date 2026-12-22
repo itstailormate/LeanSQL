@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// Writes the SQL of an <see cref="OpenJsonQuery"/>: the query of the user as a CTE, then one APPLY OPENJSON for each array
@@ -8,8 +8,11 @@ namespace LeanSQL.Builder.OpenJson;
 /// </summary>
 public static class OpenJsonSql
 {
-    /// <summary>A column of an OPENJSON WITH list: its name in SQL, its type and its path. <c>Json</c> adds AS JSON.</summary>
-    private sealed record Item(string Name, string Type, string Path, bool Json);
+    /// <summary>
+    /// A column of an OPENJSON WITH list: its name in SQL, its type and its path. <c>Json</c> adds AS JSON. If there is a
+    /// <c>CastTo</c>, WITH reads the value as text, and the SELECT changes it to that type.
+    /// </summary>
+    private sealed record Item(string Name, string Type, string Path, bool Json = false, string? CastTo = null);
 
     public static string Write(OpenJsonQuery q)
     {
@@ -23,7 +26,7 @@ public static class OpenJsonSql
         var columns = q.Levels.Select(level => level.Keys.Where(k => k.Take).Select(k => ColumnOf(k, level.Level, taken)).ToList()).ToList();
         var lists = columns.Select(level => level.Select(c => c.Name).ToList()).ToList();
 
-        JsonSql.Select(sql, JsonSql.Lines(src, q.KeptNames).Concat(lists.SelectMany((names, i) => JsonSql.Lines(aliases[i], names))));
+        JsonSql.Select(sql, JsonSql.Lines(src, q.KeptNames).Concat(columns.SelectMany((items, i) => Entries(aliases[i], items))));
         sql.Append("\nFROM ").Append(src);
 
         var json = JsonSql.Json(q, src);
@@ -54,8 +57,31 @@ public static class OpenJsonSql
 
     private static Item ColumnOf(KeyColumn key, ArrayLevel level, HashSet<string> taken)
     {
-        var json = key.Type == TypeGuess.Json;
-        return new Item(JsonSql.NameOf(key, JsonQuery.NameFor(new[] { level.Name }), taken), json ? "nvarchar(max)" : key.Type, key.Path, json);
+        var name = JsonSql.NameOf(key, JsonQuery.NameFor(new[] { level.Name }), taken);
+        if (key.Type == TypeGuess.Json) return new Item(name, "nvarchar(max)", key.Path, Json: true);
+        // The WITH list changes an empty text to 0 or 1900-01-01. Thus, it reads a number or a date as text.
+        return TypeGuess.IsText(key.Type)
+            ? new Item(name, key.Type, key.Path)
+            : new Item(name, TypeGuess.JsonValueText, key.Path, CastTo: key.Type);
+    }
+
+    /// <summary>The SELECT entries of one level, in the order of the keys: texts a few on each line, a CAST on its own line.</summary>
+    private static IEnumerable<string> Entries(string alias, IReadOnlyList<Item> items)
+    {
+        var texts = new List<string>();
+        foreach (var item in items)
+        {
+            if (item.CastTo == null)
+            {
+                texts.Add(item.Name);
+                continue;
+            }
+            foreach (var line in JsonSql.Lines(alias, texts)) yield return line;
+            texts.Clear();
+            var name = SqlGenerator.Name(item.Name);
+            yield return $"{JsonSql.Cast($"{alias}.{name}", item.CastTo)} AS {name}";
+        }
+        foreach (var line in JsonSql.Lines(alias, texts)) yield return line;
     }
 
     private static void AppendWith(StringBuilder sql, IReadOnlyList<Item> items)

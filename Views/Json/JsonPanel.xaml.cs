@@ -6,7 +6,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Shapes;
 using LeanSQL.Builder;
-using LeanSQL.Builder.OpenJson;
+using LeanSQL.Builder.JsonWriter;
 using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;
@@ -106,13 +106,15 @@ public partial class JsonPanel : UserControl
 
         try
         {
-            var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            var doc = JsonText.Parse(text, out var forSqlServer);
             _documents.Add(doc);
             _root = JsonNode.Root(doc.RootElement, _documents.Add);
             Tree.ItemsSource = new[] { _root };
             ShowTextIfVisible();
             var (values, depth) = Measure(doc.RootElement);
-            SetStatus("Lean.GoodBrush", $"Valid JSON · {values:N0} values · depth {depth}");
+            var size = $"{values:N0} values · depth {depth}";
+            if (forSqlServer) SetStatus("Lean.GoodBrush", $"Valid JSON · {size}");
+            else SetStatus("Lean.WarningBrush", $"Not valid JSON for SQL Server (comment or trailing comma) · {size}");
             TreeMode.IsEnabled = true;
             if (_textForced) TreeMode.IsChecked = true; // back to the tree after a row that was not JSON
             _textForced = false;

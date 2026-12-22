@@ -18,6 +18,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         Theme.Attach(this);
         RowLimitBox.Text = App.Settings.MaxRowsPerResult.ToString(CultureInfo.InvariantCulture);
+        DefaultTopBox.Text = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         LayoutCommentBox.IsChecked = App.Settings.BuilderLayoutComment;
         SmartAssistBox.IsChecked = App.Settings.SmartAssist;
         SmartAssistNamesBox.IsChecked = App.Settings.SmartAssistNames;
@@ -76,6 +77,15 @@ public partial class SettingsWindow : Window
                             "less when values repeat, as repeated values are stored once.";
     }
 
+    /// <summary>The value of the TOP box. Null if it is not a number in the permitted range.</summary>
+    private int? DefaultTop => ParseRows(DefaultTopBox.Text) is { } n and >= 1 and <= AppSettings.MaxDefaultTop ? n : null;
+
+    private void DefaultTopBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        DefaultTopError.Text = $"Enter a number between 1 and {AppSettings.MaxDefaultTop:N0}.";
+        DefaultTopError.Visibility = DefaultTop == null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SmartAssistBox_Click(object sender, RoutedEventArgs e) => SmartAssistOptions.IsEnabled = SmartAssistBox.IsChecked == true;
 
     private void Preset_Click(object sender, RoutedEventArgs e) =>
@@ -89,7 +99,14 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        if (DefaultTop is not { } top)
+        {
+            DefaultTopBox.Focus();
+            return;
+        }
+
         App.Settings.MaxRowsPerResult = n;
+        App.Settings.DefaultTop = top;
         App.Settings.BuilderLayoutComment = LayoutCommentBox.IsChecked == true;
         App.Settings.SmartAssist = SmartAssistBox.IsChecked == true;
         App.Settings.SmartAssistNames = SmartAssistNamesBox.IsChecked == true;

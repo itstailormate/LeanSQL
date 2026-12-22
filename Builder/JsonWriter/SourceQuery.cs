@@ -2,7 +2,7 @@ using LeanSQL.Builder.Import;
 using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
-namespace LeanSQL.Builder.OpenJson;
+namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// The SELECT that gave a result, in the parts that a CTE around it needs. All texts are the text of the user, without a

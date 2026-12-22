@@ -296,8 +296,12 @@ public sealed record CallChange(int Removed, IReadOnlyList<BuilderTable> Broken)
 /// </summary>
 public sealed class QueryBlock
 {
-    internal QueryBlock(BlockRole role, string? name, QueryBlock? parent)
+    private readonly Query _query;
+    private string? _topValue;
+
+    internal QueryBlock(Query query, BlockRole role, string? name, QueryBlock? parent)
     {
+        _query = query;
         Role = role;
         Name = name;
         Parent = parent;
@@ -342,7 +346,14 @@ public sealed class QueryBlock
 
     public bool Distinct { get; set; }
     public bool UseTop { get; set; }
-    public string TopValue { get; set; } = "100";
+
+    /// <summary>The value of TOP. Until the block has its own value, this is <see cref="Query.DefaultTop"/>.</summary>
+    public string TopValue
+    {
+        get => _topValue ?? _query.DefaultTop;
+        set => _topValue = value;
+    }
+
     public bool TopPercent { get; set; }
     public bool TopWithTies { get; set; }
 
@@ -579,6 +590,9 @@ public sealed class Query
 
     public List<SortItem> OrderBy { get; } = new();
 
+    /// <summary>The TOP value of a block that does not have its own value. The tab sets it from the settings.</summary>
+    public string DefaultTop { get; set; } = "100";
+
     /// <summary>The text after ORDER BY, kept as written: OFFSET … FETCH, FOR XML / JSON, OPTION (…).</summary>
     public string Suffix { get; set; } = "";
 
@@ -593,7 +607,7 @@ public sealed class Query
 
     private QueryBlock Create(BlockRole role, string? name, QueryBlock? parent)
     {
-        var block = new QueryBlock(role, name, parent);
+        var block = new QueryBlock(this, role, name, parent);
         block.Changed += (_, _) => NotifyChanged();
         return block;
     }

@@ -19,6 +19,20 @@ public class JsonViewerTests
         return JsonNode.Root(doc.RootElement, keep.Add);
     }
 
+    [Theory]
+    [InlineData("""{"a":[1,2]}""", true)]
+    [InlineData("""{"a":[1,2,]}""", false)]
+    [InlineData("""{"a":1 /* note */}""", false)]
+    public void Comments_and_trailing_commas_show_but_are_not_json_for_sql_server(string json, bool forSqlServer)
+    {
+        using var doc = JsonText.Parse(json, out var accepted);
+        Assert.Equal(forSqlServer, accepted);
+        Assert.True(doc.RootElement.TryGetProperty("a", out _));
+    }
+
+    [Fact]
+    public void A_text_that_is_not_json_still_fails() => Assert.ThrowsAny<JsonException>(() => JsonText.Parse("{\"a\":", out _));
+
     [Fact]
     public void Paths_are_sql_json_paths()
     {
