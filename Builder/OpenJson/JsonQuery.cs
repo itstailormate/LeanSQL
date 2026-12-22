@@ -15,12 +15,18 @@ public sealed class KeyColumn
     /// <summary>The path from the item of the array, or from the object.</summary>
     public required string Path { get; init; }
 
+    /// <summary>The path from the root, if the query reads the key directly from the JSON column. If not, the same as <see cref="Path"/>.</summary>
+    public required string FullPath { get; init; }
+
     public required string DefaultName { get; init; }
     public required string Name { get; set; }
     public required string Type { get; set; }
 
     /// <summary>The types that the user can select.</summary>
     public required IReadOnlyList<string> Types { get; init; }
+
+    /// <summary>True if some items hold JSON for the key, and others hold a plain value.</summary>
+    public bool IsMixed { get; init; }
 
     public bool Take { get; set; }
 
@@ -95,12 +101,12 @@ public abstract class JsonQuery
     protected static IReadOnlyList<KeptColumn> KeepAll(SourceQuery source, int jsonColumn) =>
         source.Columns.Select((name, i) => new KeptColumn { Name = name, Keep = i != jsonColumn }).ToList();
 
-    protected static KeyColumn Column(KeySample key, string type, IReadOnlyList<string> types, bool take)
+    protected static KeyColumn Column(KeySample key, string fullPath, string type, IReadOnlyList<string> types, bool take)
     {
         var name = NameFor(key.Members);
         return new KeyColumn
         {
-            Path = key.Path, DefaultName = name, Name = name, Type = type, Types = types, Take = take,
+            Path = key.Path, FullPath = fullPath, DefaultName = name, Name = name, Type = type, Types = types, Take = take, IsMixed = key.IsMixed,
             Sample = key.Values.Count == 0 ? "null" : Sample(key.Values[0]), Found = key.Found, Items = key.Items
         };
     }

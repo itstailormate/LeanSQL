@@ -55,6 +55,9 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
         var ctes = parts.Ctes();
         if (ctes.Length > 0) notes.Add("Your query's own WITH is kept: its parts come first, then the query itself.");
         if (parts.DropsOrderBy) notes.Add("ORDER BY is removed, because SQL Server doesn't allow it here without TOP. The rows can come in a different order.");
+        if (parts.KeepsOrderBy) notes.Add("ORDER BY still selects which rows come back, but SQL Server can return them in a different order.");
+        if (statements.Take(at).OfType<SetRowCountStatement>().LastOrDefault() is { NumberRows: not IntegerLiteral { Value: "0" } })
+            notes.Add("SET ROWCOUNT is not part of this query. Thus, it can return more rows than your result.");
         if (parts.Option.Length > 0) notes.Add("OPTION (…) moved to the end of the query.");
 
         if (prologue.Any(s => s is SelectStatement { QueryExpression: QuerySpecification { FromClause: not null } }))
@@ -215,12 +218,16 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
                 DropsOrderBy = true;
                 end = LastOf(TSqlTokenType.Order, orderBy.OrderByElements[0].FirstTokenIndex);
             }
+            KeepsOrderBy = query.OrderByClause != null && !DropsOrderBy;
             Body = batch[tokens[_first].Offset..end].TrimEnd();
         }
 
         public string Body { get; }
         public string Option { get; } = "";
         public bool DropsOrderBy { get; }
+
+        /// <summary>True if ORDER BY stays, because TOP or OFFSET uses it. In a CTE, it does not give the sequence of the result.</summary>
+        public bool KeepsOrderBy { get; }
 
         /// <summary>The text between WITH and the query.</summary>
         public string Ctes()

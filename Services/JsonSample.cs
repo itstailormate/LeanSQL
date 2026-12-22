@@ -1,6 +1,6 @@
 namespace LeanSQL.Services;
 
-/// <summary>The values of a JSON column that the OPENJSON writer reads its keys from. Use it only on the UI thread.</summary>
+/// <summary>The values of a JSON column that the JSON writer reads its keys from. Use it only on the UI thread.</summary>
 public static class JsonSample
 {
     public const int MaxRows = 200;

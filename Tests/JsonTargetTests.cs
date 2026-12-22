@@ -19,9 +19,10 @@ public class JsonTargetTests
             ObjectTarget o => "object: " + JsonPaths.Of(o.Members),
             _ => "nothing"
         };
-        if (target?.Pick is not { } pick) return place;
-        Assert.True(pick.WithNested);
-        return $"{place} | {Assert.Single(pick.Paths)}";
+        if (target == null) return place;
+        Assert.True(target.Pick.WithNested);
+        var path = Assert.Single(target.Pick.Paths);
+        return path == "$" ? place : $"{place} | {path}"; // $ is all keys
     }
 
     [Fact]
@@ -58,6 +59,28 @@ public class JsonTargetTests
 
     [Fact]
     public void Target_list_in_a_list() => Assert.Equal("list: $.a $", Describe(At("a", null, null), JsonValueKind.Object));
+
+    [Fact]
+    public void Each_target_makes_its_kind_of_query()
+    {
+        JsonQuery Create(string?[] segments, JsonValueKind kind) => JsonTarget.For(segments, kind)!.CreateQuery(
+            SourceQuery.For("SELECT Payload FROM dbo.Requests", 0, new[] { "Payload" }), 0, new[] { """{"orders":[{"id":1,"code":"x"}],"total":5}""" });
+
+        var list = Create(At("orders", null, "id"), JsonValueKind.Number);
+        Assert.IsType<OpenJsonQuery>(list);
+        Assert.Equal("$.id", Assert.Single(list.Lists[0].Keys, k => k.Take).Path);
+
+        var fields = Create(At("total"), JsonValueKind.Number);
+        Assert.IsType<ExtractQuery>(fields);
+        Assert.Equal("$.total", Assert.Single(fields.Lists[0].Keys, k => k.Take).Path);
+    }
+
+    [Fact]
+    public void Only_a_list_needs_the_compatibility_level_of_openjson()
+    {
+        Assert.True(JsonTarget.For(At("orders"), JsonValueKind.Array)!.UsesOpenJson);
+        Assert.False(JsonTarget.For(At(), JsonValueKind.Object)!.UsesOpenJson);
+    }
 
     [Fact]
     public void Target_root_value() => Assert.Equal("nothing", Describe(At(), JsonValueKind.Number));

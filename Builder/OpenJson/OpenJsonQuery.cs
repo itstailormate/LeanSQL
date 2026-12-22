@@ -42,12 +42,8 @@ public sealed class OpenJsonQuery : JsonQuery
 
     public override string Write() => OpenJsonSql.Write(this);
 
-    /// <param name="picked">The paths of the selected keys of the selected array. Null: all keys, but not the nested lists.</param>
-    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, IReadOnlyCollection<string>? picked) =>
-        Create(source, jsonColumn, keys, picked == null ? null : new KeyPick(picked));
-
-    /// <param name="pick">The selected keys of the selected array. Null: all keys, but not the nested lists.</param>
-    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, KeyPick? pick) => new()
+    /// <param name="pick">The keys of the selected array that start selected.</param>
+    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, KeyPick pick) => new()
     {
         Source = source,
         JsonColumn = jsonColumn,
@@ -55,12 +51,15 @@ public sealed class OpenJsonQuery : JsonQuery
         SampleRows = keys.Rows,
         Kept = KeepAll(source, jsonColumn),
         Levels = keys.Levels.Select((level, i) => new QueryLevel(level.Level,
-            level.Keys.Select(k => Column(k, take: i == keys.Levels.Count - 1 && (pick?.Takes(k) ?? !k.IsJson))).ToList())).ToList()
+            Columns(level.Keys, i == keys.Levels.Count - 1 ? pick.From(level.Keys, k => k.IsJson) : Array.Empty<KeySample>()))).ToList()
     };
+
+    private static IReadOnlyList<KeyColumn> Columns(IReadOnlyList<KeySample> keys, IReadOnlyList<KeySample> taken) =>
+        keys.Select(k => Column(k, take: taken.Contains(k))).ToList();
 
     private static KeyColumn Column(KeySample key, bool take)
     {
         var type = TypeGuess.For(key);
-        return Column(key, type, TypeGuess.Choices(type), take);
+        return Column(key, key.Path, type, TypeGuess.Choices(type), take);
     }
 }

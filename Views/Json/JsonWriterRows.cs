@@ -4,7 +4,7 @@ using LeanSQL.Builder.OpenJson;
 
 namespace LeanSQL.Views.Json;
 
-/// <summary>A row of the OPENJSON writer. It tells the window about each change, so that the window writes the SQL again.</summary>
+/// <summary>A row of the JSON writer. It tells the window about each change, so that the window writes the SQL again.</summary>
 public abstract class ChoiceRow(Action changed) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -37,6 +37,7 @@ public sealed class KeptRow(KeptColumn column, Action changed) : ChoiceRow(chang
 public sealed class KeyRow(KeyColumn column, Action changed) : ChoiceRow(changed)
 {
     public string Path => column.Path;
+    public string FullPath => column.FullPath;
     public string Sample => column.Sample;
     public bool IsAlwaysThere => column.Found == column.Items;
 
@@ -86,5 +87,5 @@ public sealed class KeyRow(KeyColumn column, Action changed) : ChoiceRow(changed
     }
 }
 
-/// <summary>The keys of one array, with a heading.</summary>
+/// <summary>The keys of one array or object, with a heading.</summary>
 public sealed record LevelRows(string Heading, IReadOnlyList<KeyRow> Keys);

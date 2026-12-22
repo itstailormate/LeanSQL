@@ -9,30 +9,12 @@ namespace LeanSQL.Builder.OpenJson;
 /// </summary>
 public sealed record ObjectKeys(IReadOnlyList<KeySample> Keys, bool HasBadJson, int Rows)
 {
-    /// <param name="members">The keys from the root to the object.</param>
+    /// <param name="members">The keys from the root to the object. A row that holds a different kind of value there has no fields.</param>
     public static ObjectKeys Read(IReadOnlyList<string?> texts, IReadOnlyList<string> members)
     {
-        var objects = new List<JsonElement>();
-        var bad = false;
-        foreach (var text in texts)
-        {
-            if (text == null) continue;
-            if (ArrayKeys.Parse(text) is not { } root) bad = true;
-            else if (Find(root, members) is { } found) objects.Add(found);
-        }
-
-        var tree = new JsonKey("", null);
-        foreach (var item in objects) tree.Add(item);
-        return new ObjectKeys(
-            tree.Columns().Select(key => new KeySample(key.Members, objects.Select(key.Value).OfType<JsonElement>().ToList(), texts.Count)).ToList(),
-            bad, texts.Count);
-    }
-
-    /// <summary>The object at the end of the keys. Null if this row does not have it, or if it holds a different kind of value.</summary>
-    private static JsonElement? Find(JsonElement element, IReadOnlyList<string> members)
-    {
-        foreach (var member in members)
-            if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(member, out element)) return null;
-        return element.ValueKind == JsonValueKind.Object ? element : null;
+        var rows = JsonRows.Read(texts);
+        var objects = rows.Roots.Select(root => JsonRows.At(root, members)).OfType<JsonElement>()
+            .Where(value => value.ValueKind == JsonValueKind.Object).ToList();
+        return new ObjectKeys(JsonKey.SamplesOf(objects, rows.Count).ToList(), rows.HasBadJson, rows.Count);
     }
 }

@@ -12,11 +12,10 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Json;
 
 /// <summary>
-/// The user wants a query that reads an array as rows. <see cref="Texts"/> are values of the JSON column (a copy).
-/// <see cref="Picked"/> are the paths of the selected keys, or null for all keys.
+/// The user wants a query for a value of the JSON viewer. <see cref="Texts"/> are values of the JSON column (a copy).
 /// </summary>
-public sealed record OpenJsonRequest(ResultSource? Source, IReadOnlyList<string> Columns, int JsonColumn, IReadOnlyList<string?> Texts,
-    IReadOnlyList<ArrayLevel> Levels, IReadOnlyCollection<string>? Picked);
+public sealed record JsonWriteRequest(ResultSource? Source, IReadOnlyList<string> Columns, int JsonColumn, IReadOnlyList<string?> Texts,
+    JsonTarget Target);
 
 /// <summary>
 /// The JSON viewer next to the results. It shows the full value of one cell as a tree (or as indented text). You can step
@@ -44,8 +43,8 @@ public partial class JsonPanel : UserControl
     /// <summary>✕: the host hides the panel.</summary>
     public event EventHandler? CloseRequested;
 
-    /// <summary>Write OPENJSON query, for the selected array.</summary>
-    public event EventHandler<OpenJsonRequest>? OpenJsonRequested;
+    /// <summary>Write OPENJSON query, Extract fields or Extract field, for the selected value.</summary>
+    public event EventHandler<JsonWriteRequest>? JsonQueryRequested;
 
     /// <summary>
     /// Shows a cell of <paramref name="grid"/>: the row index in its rows, and the column index in the columns of the
@@ -303,14 +302,34 @@ public partial class JsonPanel : UserControl
         };
         PathBox.Text = node.InsideString ? $"{node.Path}   (inside a text value: open it with JSON_VALUE first)" : node.Path;
         CopyPathButton.IsEnabled = CopySqlButton.IsEnabled = !node.InsideString;
-        CopySqlButton.Content = $"Copy {SqlFor(node)}";
-        ShowArray(node);
-        WriteQueryButton.Visibility = node.Kind == JsonValueKind.Array ? Visibility.Visible : Visibility.Collapsed;
-        WriteQueryButton.IsEnabled = !node.InsideString;
-        WriteQueryButton.ToolTip = node.InsideString
-            ? "This list is inside a text value. OPENJSON can't reach it in one step."
-            : "Write a query that reads this list as rows, for every row of the result";
+        CopySqlText.Text = $"Copy {SqlFor(node)}";
+        ShowArray(node); // also shows the write button, because its text follows the selected keys
     }
+
+    private void ShowWriteButton(JsonNode node)
+    {
+        var target = TargetOf(node);
+        WriteQueryButton.Visibility = target != null || node.InsideString ? Visibility.Visible : Visibility.Collapsed;
+        WriteQueryButton.IsEnabled = target != null;
+        WriteQueryButton.Content = node.Kind switch
+        {
+            JsonValueKind.Array when _pickedKeys.Items.Count > 0 => "Write OPENJSON query ▾",
+            JsonValueKind.Array => "Write OPENJSON query",
+            JsonValueKind.Object => "Extract fields",
+            _ => "Extract field"
+        };
+        WriteQueryButton.ToolTip = (target, node.Kind) switch
+        {
+            (null, _) => "This is inside a text value. One query can't reach it in one step.",
+            (_, JsonValueKind.Array) => "Write a query that reads this list as rows, for every row of the result",
+            (ListTarget, _) => "This is inside a list, so the query reads it from every item",
+            (_, JsonValueKind.Object) => "Write a query that returns these fields as columns, for every row of the result",
+            _ => "Write a query that returns this field as a column, for every row of the result"
+        };
+    }
+
+    /// <summary>What a query for this value must read. Null if one query cannot read it.</summary>
+    private static JsonTarget? TargetOf(JsonNode node) => node.InsideString ? null : JsonTarget.For(node.Segments, node.Kind);
 
     /// <summary>JSON_VALUE for a scalar, JSON_QUERY for an object or array (JSON_VALUE returns NULL for those).</summary>
     private string SqlFor(JsonNode node)
@@ -345,7 +364,7 @@ public partial class JsonPanel : UserControl
         ArrayGrid.ItemsSource = table.Rows;
     }
 
-    // ───────────────────────────── a query for the array ─────────────────────────────
+    // ───────────────────────────── a query for the value ─────────────────────────────
 
     private readonly PickSet<DataGridColumn> _pickedKeys;
     private readonly Dictionary<DataGridColumn, string> _keyPaths = new(); // the SQL JSON path of each column of the array table
@@ -371,34 +390,35 @@ public partial class JsonPanel : UserControl
     {
         var count = _pickedKeys.Items.Count;
         KeysText.Text = count == 0 ? "Ctrl+click a column header to select keys" : count == 1 ? "1 key selected" : $"{count} keys selected";
-        WriteQueryButton.Content = count == 0 ? "Write OPENJSON query" : "Write OPENJSON query ▾";
+        if (Selected is { } node) ShowWriteButton(node);
     }
 
     private void WriteQuery_Click(object sender, RoutedEventArgs e)
     {
         if (_pickedKeys.Items.Count == 0)
         {
-            RequestQuery(picked: null);
+            RequestQuery(pick: null);
             return;
         }
         var paths = _pickedKeys.Items.Select(c => _keyPaths[c]).ToList();
         var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
-        void Add(string header, IReadOnlyCollection<string>? picked)
+        void Add(string header, KeyPick? pick)
         {
             var item = new MenuItem { Header = header };
-            item.Click += (_, _) => RequestQuery(picked);
+            item.Click += (_, _) => RequestQuery(pick);
             menu.Items.Add(item);
         }
         Add("Entire array", null);
-        Add("Selected keys only", paths);
+        Add("Selected keys only", new KeyPick(paths));
         menu.IsOpen = true;
     }
 
-    private void RequestQuery(IReadOnlyCollection<string>? picked)
+    /// <param name="pick">The selected keys of the array table. Null: the keys that the selected value gives.</param>
+    private void RequestQuery(KeyPick? pick)
     {
-        if (_grid is not { Result: var result } || Selected is not { Kind: JsonValueKind.Array, InsideString: false } node) return;
-        OpenJsonRequested?.Invoke(this, new OpenJsonRequest(result.Source, result.Columns, _column,
-            JsonSample.Take(result, _column, _row), JsonPaths.Levels(node.Segments), picked));
+        if (_grid is not { Result: var result } || Selected is not { } node || TargetOf(node) is not { } target) return;
+        if (pick != null) target = target with { Pick = pick };
+        JsonQueryRequested?.Invoke(this, new JsonWriteRequest(result.Source, result.Columns, _column, JsonSample.Take(result, _column, _row), target));
     }
 
     // ───────────────────────────── copying ─────────────────────────────

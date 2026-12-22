@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using LeanSQL.Builder.OpenJson;
 using LeanSQL.Services;
 using LeanSQL.Services.Plans;
@@ -9,7 +10,7 @@ namespace LeanSQL.Views.Json;
 /// The JSON writer: the keys of an array or an object as columns, the SQL that reads them, and a preview. The rules are in
 /// <see cref="JsonQuery"/>. This window only shows the choices and changes them.
 /// </summary>
-public partial class OpenJsonWindow : Window
+public partial class JsonWriterWindow : Window
 {
     private readonly JsonQuery _query;
     private readonly Subscriptions _events = new();
@@ -18,13 +19,17 @@ public partial class OpenJsonWindow : Window
     private bool _paused; // many choices change together: write the SQL one time, after them
     private string _sql = "";
 
-    public OpenJsonWindow(ServerSession session, string database, string column, JsonQuery query)
+    public JsonWriterWindow(ServerSession session, string database, string column, JsonQuery query)
     {
         InitializeComponent();
         Theme.Attach(this);
         Session = session;
         _query = query;
         Title = query.Title(column);
+        OptionHeading.Text = query.Option.Heading;
+        OptionOff.Content = query.Option.Off;
+        // TRY_CAST has an underscore. As a plain text, a button reads it as an access key and does not show it.
+        OptionOn.Content = new TextBlock { Text = query.Option.On };
 
         SqlEditor.Configure(SqlView);
         _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(SqlView));
@@ -67,10 +72,10 @@ public partial class OpenJsonWindow : Window
         UpdateActions();
     }
 
-    private void Empty_Checked(object sender, RoutedEventArgs e)
+    private void Option_Checked(object sender, RoutedEventArgs e)
     {
         if (!_ready) return; // during InitializeComponent
-        _query.Option.IsOn = KeepEmpty.IsChecked == true;
+        _query.Option.IsOn = OptionOn.IsChecked == true;
         WriteSql();
     }
 

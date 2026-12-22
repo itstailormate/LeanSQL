@@ -45,7 +45,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         _grids = new ResultGridTabs(ResultTabs);
         _runTimer.Tick += (_, _) => OnRunTick();
         JsonViewer.CloseRequested += (_, _) => ShowJsonViewer(false);
-        JsonViewer.OpenJsonRequested += (_, request) => OpenJsonRequested?.Invoke(this, request);
+        JsonViewer.JsonQueryRequested += (_, request) => JsonQueryRequested?.Invoke(this, request);
         _statsView = new ClientStatsView(_queryId);
         SetUpPerformance();
         ShowShortcuts();
@@ -94,8 +94,8 @@ public partial class ResultsPanel : UserControl, IDisposable
     /// </summary>
     public event EventHandler<int>? ErrorLineActivated;
 
-    /// <summary>The user wants a query that reads an array of the JSON viewer as rows.</summary>
-    public event EventHandler<OpenJsonRequest>? OpenJsonRequested;
+    /// <summary>The user wants a query for a value of the JSON viewer: the items of an array, or the fields of an object.</summary>
+    public event EventHandler<JsonWriteRequest>? JsonQueryRequested;
 
     private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
 

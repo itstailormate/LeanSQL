@@ -34,10 +34,14 @@ public static class ExtractSql
 
     private static string Value(ExtractQuery q, KeyColumn field, string json)
     {
-        var path = JsonSql.PathText(JsonPaths.Of(q.Members) + field.Path[1..]); // the path of the field starts with its own $
-        if (field.Type == TypeGuess.Fragment) return $"JSON_QUERY({json}, {path})";
+        var path = JsonSql.PathText(field.FullPath);
+        var fragment = $"JSON_QUERY({json}, {path})";
         var value = $"JSON_VALUE({json}, {path})";
+        // Each function returns NULL for the values of the other one. Thus, a mixed field needs the two.
+        if (field.Type == TypeGuess.Json) return field.IsMixed ? $"COALESCE({fragment}, {value})" : fragment;
         if (field.Type == TypeGuess.JsonValueText) return value; // JSON_VALUE already returns this type
+        // SQL Server changes an empty text to 0 or 1900-01-01, and gives no error.
+        if (!field.Type.StartsWith("nvarchar", StringComparison.Ordinal)) value = $"NULLIF({value}, '')";
         return $"{(q.Option.IsOn ? "TRY_CAST" : "CAST")}({value} AS {field.Type})";
     }
 }

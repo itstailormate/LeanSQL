@@ -104,14 +104,28 @@ public class SourceQueryTests
     [Theory]
     [InlineData("SELECT TOP (5) Id FROM R ORDER BY Id")]
     [InlineData("SELECT Id FROM R ORDER BY Id OFFSET 5 ROWS FETCH NEXT 5 ROWS ONLY")]
-    [InlineData("SELECT Id, ROW_NUMBER() OVER (ORDER BY Id) AS N FROM R")]
-    public void Order_by_stays_with_top_or_offset_and_in_a_window(string sql)
+    public void Order_by_stays_with_top_or_offset(string sql)
     {
-        var columns = sql.Contains("AS N") ? new[] { "Id", "N" } : new[] { "Id" };
-        var q = For(sql, 0, columns);
+        var q = For(sql, 0, "Id");
+        Assert.Equal(sql, q.Body);
+        Assert.Contains("different order", Assert.Single(q.Notes));
+    }
+
+    [Fact]
+    public void Order_by_in_a_window_is_not_the_order_of_the_query()
+    {
+        const string sql = "SELECT Id, ROW_NUMBER() OVER (ORDER BY Id) AS N FROM R";
+        var q = For(sql, 0, "Id", "N");
         Assert.Equal(sql, q.Body);
         Assert.Empty(q.Notes);
     }
+
+    [Theory]
+    [InlineData("SET ROWCOUNT 10; SELECT Id FROM R", true)]
+    [InlineData("SET ROWCOUNT 10; SET ROWCOUNT 0; SELECT Id FROM R", false)]
+    [InlineData("SELECT Id FROM R; SET ROWCOUNT 10", false)]
+    public void Set_rowcount_before_the_query_gives_a_note(string batch, bool note) =>
+        Assert.Equal(note, For(batch, 0, "Id").Notes.Any(n => n.StartsWith("SET ROWCOUNT")));
 
     [Fact]
     public void Order_by_of_a_union_goes() =>

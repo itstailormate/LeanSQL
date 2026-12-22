@@ -19,7 +19,8 @@ public class OpenJsonSqlTests
     {
         columns ??= new[] { "RequestId", "Created", "Payload" };
         return OpenJsonQuery.Create(SourceQuery.For(sql, 0, columns), columns.Length - 1,
-            ArrayKeys.Read(other == null ? new[] { json } : new[] { json, other }, JsonPaths.Levels(segments)), picked);
+            ArrayKeys.Read(other == null ? new[] { json } : new[] { json, other }, JsonPaths.Levels(segments)),
+            picked == null ? KeyPick.Below() : new KeyPick(picked));
     }
 
     /// <summary>Writes the SQL, and makes sure that SQL Server can parse it.</summary>

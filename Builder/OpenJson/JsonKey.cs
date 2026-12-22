@@ -11,11 +11,23 @@ internal sealed class JsonKey(string name, JsonKey? parent)
     private readonly List<JsonKey> _children = new();
     private bool _hasValue; // an item has a value here that is not null and not an object with keys
 
+    /// <summary>The columns of these items together. An item that is not an object has no keys.</summary>
+    public static IReadOnlyList<JsonKey> ColumnsOf(IEnumerable<JsonElement> items)
+    {
+        var root = new JsonKey("", null);
+        foreach (var item in items.Where(i => i.ValueKind == JsonValueKind.Object)) root.Add(item);
+        return root.Columns().ToList();
+    }
+
+    /// <summary>The columns of these items with their values. <paramref name="count"/> is the number that the share uses.</summary>
+    public static IEnumerable<KeySample> SamplesOf(IReadOnlyList<JsonElement> items, int count) =>
+        ColumnsOf(items).Select(key => new KeySample(key.Members, items.Select(key.Value).OfType<JsonElement>().ToList(), count));
+
     /// <summary>The keys from the item to this key.</summary>
     public IReadOnlyList<string> Members => parent == null ? Array.Empty<string>() : parent.Members.Append(name).ToList();
 
     /// <summary>Adds the keys of an item (or of an object in it).</summary>
-    public void Add(JsonElement value)
+    private void Add(JsonElement value)
     {
         if (!HasKeys(value))
         {
@@ -33,7 +45,7 @@ internal sealed class JsonKey(string name, JsonKey? parent)
     private bool Is(string other) => name == other;
 
     /// <summary>The keys that are columns. A key with only nulls and objects is not a column, because its children show the values.</summary>
-    public IEnumerable<JsonKey> Columns()
+    private IEnumerable<JsonKey> Columns()
     {
         if (parent != null && (_hasValue || _children.Count == 0)) yield return this;
         foreach (var child in _children)

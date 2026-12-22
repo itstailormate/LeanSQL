@@ -7,10 +7,8 @@ namespace LeanSQL.Builder.OpenJson;
 /// <summary>The SQL type of a key, from its values. The user can change it. Pure.</summary>
 public static partial class TypeGuess
 {
+    /// <summary>A key that stays JSON: a nested list or an empty object.</summary>
     public const string Json = "nvarchar(max) AS JSON";
-
-    /// <summary>A field that JSON_QUERY reads: a nested list or an empty object.</summary>
-    public const string Fragment = "nvarchar(max), as JSON";
 
     /// <summary>The type that JSON_VALUE returns.</summary>
     public const string JsonValueText = "nvarchar(4000)";
@@ -28,7 +26,7 @@ public static partial class TypeGuess
 
     /// <summary>The types for a field that JSON_VALUE or JSON_QUERY reads. JSON_VALUE cannot return a longer text.</summary>
     public static IReadOnlyList<string> FieldChoices(string guess) =>
-        guess == Fragment ? new[] { Fragment } : Choices(guess).Where(t => t != Json && t != "nvarchar(max)").ToList();
+        guess == Json ? new[] { Json } : Choices(guess).Where(t => t != Json && t != "nvarchar(max)").ToList();
 
     /// <summary>
     /// The type of a field that JSON_VALUE or JSON_QUERY reads. A text keeps its full length, because a CAST to a shorter
@@ -36,7 +34,7 @@ public static partial class TypeGuess
     /// </summary>
     public static string ForField(KeySample key)
     {
-        if (key.IsJson) return Fragment;
+        if (key.IsJson) return Json;
         var type = For(key);
         return type.StartsWith("nvarchar", StringComparison.Ordinal) ? JsonValueText : type;
     }

@@ -17,7 +17,7 @@ public class ExtractSqlTests
     {
         columns ??= new[] { "Id", "Payload" };
         return ExtractQuery.Create(SourceQuery.For(sql, 0, columns), columns.Length - 1,
-            ObjectKeys.Read(other == null ? new[] { json } : new[] { json, other }, members), members, pick: null);
+            ObjectKeys.Read(other == null ? new[] { json } : new[] { json, other }, members), members, KeyPick.Below());
     }
 
     /// <summary>Writes the SQL, and makes sure that SQL Server can parse it.</summary>
@@ -42,7 +42,7 @@ public class ExtractSqlTests
             SELECT r.Id, r.Payload FROM dbo.Requests r
             )
             SELECT src.Id,
-                   CAST(JSON_VALUE(src.Payload, '$.lab.payment.price') AS decimal(18,2)) AS Price,
+                   CAST(NULLIF(JSON_VALUE(src.Payload, '$.lab.payment.price'), '') AS decimal(18,2)) AS Price,
                    JSON_VALUE(src.Payload, '$.lab.payment.method') AS Method,
                    JSON_QUERY(src.Payload, '$.lab.payment.paymentMethods') AS PaymentMethods
             FROM src;
@@ -56,7 +56,7 @@ public class ExtractSqlTests
         var q = Query(Members, Payment);
         q.Option.IsOn = true;
         var sql = Write(q);
-        Assert.Contains("TRY_CAST(JSON_VALUE(src.Payload, '$.lab.payment.price') AS decimal(18,2)) AS Price", sql);
+        Assert.Contains("TRY_CAST(NULLIF(JSON_VALUE(src.Payload, '$.lab.payment.price'), '') AS decimal(18,2)) AS Price", sql);
         Assert.Contains("\n       JSON_VALUE(src.Payload, '$.lab.payment.method') AS Method", sql);
     }
 
@@ -66,6 +66,13 @@ public class ExtractSqlTests
         var q = Query(Members, Payment);
         Field(q, "$.method").Type = "nvarchar(50)";
         Assert.Contains("CAST(JSON_VALUE(src.Payload, '$.lab.payment.method') AS nvarchar(50)) AS Method", Write(q));
+    }
+
+    [Fact]
+    public void A_mixed_field_returns_the_list_or_the_value()
+    {
+        var sql = Write(Query(new[] { "payment" }, """{"payment":{"note":"abc"}}""", other: """{"payment":{"note":[1]}}"""));
+        Assert.Contains("COALESCE(JSON_QUERY(src.Payload, '$.payment.note'), JSON_VALUE(src.Payload, '$.payment.note')) AS Note", sql);
     }
 
     [Fact]
@@ -82,9 +89,9 @@ public class ExtractSqlTests
     public void Names_are_unique()
     {
         var sql = Write(Query(new[] { "payment" }, """{"payment":{"id":1,"ID":2}}"""));
-        Assert.Contains("'$.payment.id') AS int) AS PaymentId,", sql);
-        Assert.Contains("'$.payment.ID') AS int) AS PaymentID2\n", sql);
-        Assert.Contains("'$.id') AS int) AS JsonId\n", Write(Query(Array.Empty<string>(), """{"id":1}""")));
+        Assert.Contains("'$.payment.id'), '') AS int) AS PaymentId,", sql);
+        Assert.Contains("'$.payment.ID'), '') AS int) AS PaymentID2\n", sql);
+        Assert.Contains("'$.id'), '') AS int) AS JsonId\n", Write(Query(Array.Empty<string>(), """{"id":1}""")));
     }
 
     [Fact]
@@ -100,7 +107,7 @@ public class ExtractSqlTests
     {
         var q = Query(Members, Payment);
         foreach (var kept in q.Kept) kept.Keep = false;
-        Assert.Contains(")\nSELECT CAST(JSON_VALUE(", Write(q));
+        Assert.Contains(")\nSELECT CAST(NULLIF(JSON_VALUE(", Write(q));
     }
 
     [Fact]
@@ -123,18 +130,30 @@ public class ExtractSqlTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public async Task Opens_in_visual_query(string? other)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Opens_in_visual_query(bool badJson, bool becomeNull)
     {
+        var q = Query(Members, Payment, other: badJson ? "" : null);
+        q.Option.IsOn = becomeNull;
+        Field(q, "$.price").Name = "My price";
+
+        var json = badJson ? "j.Json" : "src.Payload";
+        var guard = badJson ? " CROSS APPLY (VALUES (CASE WHEN ISJSON(src.Payload) = 1 THEN src.Payload END)) AS j (Json)" : "";
+        var cast = becomeNull ? "TRY_CAST" : "CAST";
         var check = new ImportCheck(new Dictionary<string, IReadOnlyList<BuilderColumn>>
         {
             ["dbo.Requests"] = new BuilderColumn[] { new() { Name = "Id", Type = "int" }, new() { Name = "Payload", Type = "nvarchar(max)" } }
         });
-        var (result, sql) = await check.Import(Write(Query(Members, Payment, other: other)));
+        var result = await check.RoundTrip(Write(q),
+            "WITH src AS ( SELECT r.Id, r.Payload FROM dbo.Requests AS r ) " +
+            $"SELECT src.Id, {cast}(NULLIF(JSON_VALUE({json}, '$.lab.payment.price'), '') AS decimal(18,2)) AS [My price], " +
+            $"JSON_VALUE({json}, '$.lab.payment.method') AS Method FROM src AS src{guard};");
+
         Assert.Empty(result.Notes);
         Assert.False(result.Query.Parts[0].IsRaw);
-        Assert.Equal(3, result.Query.Parts[0].Outputs.Count); // Id, Price, Method
-        Assert.Contains("'$.lab.payment.price'", sql);
+        Assert.Equal(3, result.Query.Parts[0].Outputs.Count);
     }
 }

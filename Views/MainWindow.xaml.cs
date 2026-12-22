@@ -140,7 +140,7 @@ public partial class MainWindow : Window
         }
 
         CloseAnalysisWindows(session);
-        CloseOpenJsonWindows(session);
+        CloseJsonWriters(session);
         _sessions.Remove(session);
         foreach (var root in _roots.Where(r => r.Session == session).ToList()) _roots.Remove(root);
         UpdateChrome();
@@ -255,7 +255,7 @@ public partial class MainWindow : Window
         {
             runnable.Results.RunFinished += (_, _) => NotifyFinished(runnable, item);
             runnable.Results.QueryRequested += (_, sql) => OpenTab(runnable.Session, runnable.Database, sql); // for example, a missing index from the plan
-            ListenForOpenJson(runnable.Results, runnable.Session);
+            ListenForJsonQuery(runnable.Results, runnable.Session);
             runnable.Results.BoardName = () => runnable.Title; // the name of its runs on the Client statistics board
         }
 
@@ -533,7 +533,7 @@ public partial class MainWindow : Window
             if (!CloseTab(item)) { e.Cancel = true; return; }
         }
         CloseAnalysisWindows();
-        CloseOpenJsonWindows();
+        CloseJsonWriters();
     }
 
     // ───────────────────────────── explorer ─────────────────────────────

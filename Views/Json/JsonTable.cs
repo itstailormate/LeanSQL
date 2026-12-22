@@ -19,9 +19,7 @@ public sealed record JsonTable(IReadOnlyList<string> Columns, IReadOnlyList<stri
         var items = array.EnumerateArray().ToList();
         if (items.Count == 0 || items.Any(i => i.ValueKind != JsonValueKind.Object)) return null;
 
-        var root = new JsonKey("", null);
-        foreach (var item in items.Take(SampleItems)) root.Add(item);
-        var columns = root.Columns().ToList();
+        var columns = JsonKey.ColumnsOf(items.Take(SampleItems));
         return new JsonTable(columns.Select(c => string.Join(".", c.Members)).ToList(), columns.Select(c => JsonPaths.Of(c.Members)).ToList(),
             items.Select(item => columns.Select(c => c.Read(item)).ToArray()).ToList());
     }

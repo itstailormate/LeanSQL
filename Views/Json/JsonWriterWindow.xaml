@@ -1,4 +1,4 @@
-<Window x:Class="LeanSQL.Views.Json.OpenJsonWindow"
+<Window x:Class="LeanSQL.Views.Json.JsonWriterWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
@@ -29,7 +29,7 @@
                         <ColumnDefinition Width="1.4*" />
                     </Grid.ColumnDefinitions>
                     <CheckBox IsChecked="{Binding Take}" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Path}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Path}" ToolTip="{Binding Path}" FontFamily="{StaticResource CodeFont}" FontSize="12.5"
+                    <TextBlock Grid.Column="1" Text="{Binding Path}" ToolTip="{Binding FullPath}" FontFamily="{StaticResource CodeFont}" FontSize="12.5"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                     <TextBox Grid.Column="2" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" LostFocus="Name_LostFocus"
                              FontFamily="{StaticResource CodeFont}" FontSize="12.5" Margin="0,0,8,0" AutomationProperties.Name="Column name" />
@@ -55,7 +55,7 @@
             </Border>
         </DataTemplate>
 
-        <!-- The keys of one array -->
+        <!-- The keys of one array or object -->
         <DataTemplate DataType="{x:Type json:LevelRows}">
             <StackPanel Margin="0,18,0,0">
                 <DockPanel Margin="0,0,0,4">
@@ -96,7 +96,7 @@
                         <Button x:Name="PreviewButton" Content="Preview top 100" Style="{StaticResource ToolButton}" MinWidth="120" Click="Preview_Click" />
                         <Button x:Name="CopyButton" Content="Copy SQL" Style="{StaticResource ToolButton}" Click="Copy_Click" />
                         <Button x:Name="VisualQueryButton" Content="Open in Visual Query" Style="{StaticResource ToolButton}" Click="VisualQuery_Click"
-                                ToolTip="Show the query as boxes: your query, then each list with its columns" />
+                                ToolTip="Show the query on the canvas of Visual Query" />
                         <Button x:Name="OpenButton" Content="Open in new query" Style="{StaticResource AccentToolButton}" Margin="0" Click="Open_Click" />
                     </StackPanel>
                     <TextBlock x:Name="ActionNote" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,0,16,0"
@@ -113,14 +113,12 @@
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14,18,14">
                     <StackPanel>
-                        <TextBlock Text="Rows without items" Style="{StaticResource PanelHeading}" Margin="0,0,0,6" />
+                        <TextBlock x:Name="OptionHeading" Style="{StaticResource PanelHeading}" Margin="0,0,0,6" />
                         <Border HorizontalAlignment="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
                                 BorderThickness="1" CornerRadius="6" Padding="2">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="DropEmpty" GroupName="empty" Content="Drop them · CROSS APPLY" Style="{StaticResource Segment}"
-                                             IsChecked="True" Checked="Empty_Checked" />
-                                <RadioButton x:Name="KeepEmpty" GroupName="empty" Content="Keep them · OUTER APPLY" Style="{StaticResource Segment}"
-                                             Checked="Empty_Checked" />
+                                <RadioButton x:Name="OptionOff" GroupName="option" Style="{StaticResource Segment}" IsChecked="True" Checked="Option_Checked" />
+                                <RadioButton x:Name="OptionOn" GroupName="option" Style="{StaticResource Segment}" Checked="Option_Checked" />
                             </StackPanel>
                         </Border>
 
