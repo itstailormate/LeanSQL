@@ -16,18 +16,21 @@ public sealed class AnalyzerSession : IDisposable
 {
     private readonly SqlConnection _conn;
     private readonly RunMode _mode;
+    private readonly QueryRunResult _result; // of this run: its Messages, and at the end its Analysis
     private readonly DateTime _started = DateTime.Now;
     private const int MaxPlans = 100;
     private readonly List<string> _plans = new();
     private bool _plansCapped;
+    private bool _planRowDue; // the next row count can be the row of a plan
     private TimeSpan _serverWait;
     private string[] _off = Array.Empty<string>();
     private bool _finished;
 
-    private AnalyzerSession(SqlConnection conn, RunMode mode)
+    private AnalyzerSession(SqlConnection conn, RunMode mode, QueryRunResult result)
     {
         _conn = conn;
         _mode = mode;
+        _result = result;
     }
 
     /// <summary>False if the script must not run: an estimated plan or a preview that the method could not switch on.</summary>
@@ -36,7 +39,7 @@ public sealed class AnalyzerSession : IDisposable
     /// <summary>Switches on the options of the mode. The Messages of the run explain problems (for example, no SHOWPLAN).</summary>
     public static AnalyzerSession Start(SqlConnection conn, RunMode mode, QueryRunResult result)
     {
-        var session = new AnalyzerSession(conn, mode);
+        var session = new AnalyzerSession(conn, mode, result);
         var (on, off) = mode.SetOptions();
         if (on.Length > 0)
         {
@@ -44,7 +47,7 @@ public sealed class AnalyzerSession : IDisposable
             if ((!mode.WantsPlan() || session.CanShowPlan()) && session.TrySet(on, out error)) session._off = off;
             else
             {
-                session.NotSwitchedOn(result, error);
+                session.NotSwitchedOn(error);
                 // An estimated plan never runs the script. A preview never runs without its limit.
                 session.MayRun = mode.ShowsStatistics();
             }
@@ -66,9 +69,10 @@ public sealed class AnalyzerSession : IDisposable
     /// A loop can make one plan for each iteration. The method keeps the first <see cref="MaxPlans"/> plans, and
     /// Messages tells this one time.
     /// </summary>
-    public bool TryTakePlan(SqlDataReader reader, QueryRunResult result)
+    public bool TryTakePlan(SqlDataReader reader)
     {
-        if (!ShowPlan.IsPlanResult(reader)) return false;
+        _planRowDue = ShowPlan.IsPlanResult(reader); // before the read, because the count can come during the read
+        if (!_planRowDue) return false;
         while (reader.Read())
         {
             if (reader.IsDBNull(0)) continue;
@@ -76,10 +80,20 @@ public sealed class AnalyzerSession : IDisposable
             else if (!_plansCapped)
             {
                 _plansCapped = true;
-                result.Messages.Add(new MessageLine($"Only the first {MaxPlans} execution plans are kept (the script ran more statements than that, e.g. in a loop).", false));
+                _result.Messages.Add(new MessageLine($"Only the first {MaxPlans} execution plans are kept (the script ran more statements than that, e.g. in a loop).", false));
             }
         }
         return true;
+    }
+
+    /// <summary>
+    /// Adds a row count of SQL Server to Messages. The first count after a plan result set, if it is one row, is the count of
+    /// the plan. It gets a label.
+    /// </summary>
+    public void AddRowCount(int rows)
+    {
+        _result.Messages.Add(new MessageLine(AnalyzerMessages.RowCount(rows, isPlanRow: _planRowDue && rows == 1), false));
+        _planRowDue = false;
     }
 
     /// <summary>
@@ -87,23 +101,23 @@ public sealed class AnalyzerSession : IDisposable
     /// puts the plans, the reads and time, and the statistics together as <see cref="QueryRunResult.Analysis"/>.
     /// If the run does not get to this point, <see cref="Dispose"/> switches off the options.
     /// </summary>
-    public void Finish(TimeSpan total, QueryRunResult result)
+    public void Finish(TimeSpan total)
     {
         ClientStatistics? stats = null;
         try
         {
             if (_conn.StatisticsEnabled)
-                stats = ClientStatistics.From(_conn.RetrieveStatistics(), _started, _mode, total, _serverWait, result);
+                stats = ClientStatistics.From(_conn.RetrieveStatistics(), _started, _mode, total, _serverWait, _result);
             _conn.StatisticsEnabled = false;
         }
         catch (InvalidOperationException) { /* the connection is closed: no statistics */ }
         SwitchOff();
 
         if (!_mode.WantsPlan()) return;
-        if (_mode == RunMode.EstimatedPlan) ExplainTempTables(result);
-        result.Analysis = new RunAnalysis(
+        if (_mode == RunMode.EstimatedPlan) ExplainTempTables();
+        _result.Analysis = new RunAnalysis(
             _plans.SelectMany(ShowPlan.Parse).ToList(),
-            _mode == RunMode.Detailed ? IoStatistics.Parse(result.Messages.Select(m => m.Text)) : null,
+            _mode == RunMode.Detailed ? AnalyzerMessages.TakeStatistics(_result.Messages) : null,
             stats);
     }
 
@@ -112,10 +126,10 @@ public sealed class AnalyzerSession : IDisposable
     /// compiles a later statement.
     /// SQL Server gives "Invalid object name '#…'". Tell the reason one time.
     /// </summary>
-    private static void ExplainTempTables(QueryRunResult result)
+    private void ExplainTempTables()
     {
-        if (!result.Messages.Any(m => m.IsError && m.Text.Contains("Invalid object name '#", StringComparison.OrdinalIgnoreCase))) return;
-        result.Messages.Add(new MessageLine(
+        if (!_result.Messages.Any(m => m.IsError && m.Text.Contains("Invalid object name '#", StringComparison.OrdinalIgnoreCase))) return;
+        _result.Messages.Add(new MessageLine(
             "An estimated plan doesn't run the script, so #temp tables it creates don't exist yet when later statements are planned. " +
             "Use Execute with Performance Analyzer to see their plans.", false));
     }
@@ -170,22 +184,22 @@ public sealed class AnalyzerSession : IDisposable
         return true;
     }
 
-    private void NotSwitchedOn(QueryRunResult result, string? error)
+    private void NotSwitchedOn(string? error)
     {
         if (_mode == RunMode.Preview)
         {
-            if (error != null) result.Messages.Add(new MessageLine(error, true));
-            result.Messages.Add(new MessageLine("No preview: the row limit (SET ROWCOUNT) could not be set. The query was not run.", true));
-            result.HadErrors = true;
+            if (error != null) _result.Messages.Add(new MessageLine(error, true));
+            _result.Messages.Add(new MessageLine("No preview: the row limit (SET ROWCOUNT) could not be set. The query was not run.", true));
+            _result.HadErrors = true;
             return;
         }
 
         var estimated = _mode == RunMode.EstimatedPlan;
-        if (error != null) result.Messages.Add(new MessageLine(error, estimated));
-        result.Messages.Add(new MessageLine(estimated
+        if (error != null) _result.Messages.Add(new MessageLine(error, estimated));
+        _result.Messages.Add(new MessageLine(estimated
             ? "No estimated plan: it needs the SHOWPLAN permission in this database. The query was not run."
             : "No execution plan: it needs the SHOWPLAN permission in this database. The query ran without one.", estimated));
-        if (estimated) result.HadErrors = true; // no statement ran: show it as failed
+        if (estimated) _result.HadErrors = true; // no statement ran: show it as failed
     }
 
     private void StartStatistics()

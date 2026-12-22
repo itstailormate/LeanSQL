@@ -72,7 +72,7 @@ public static class QueryRunner
                     RunBatch(conn, batch, lineOffset, maxRows, result, onResultSet, analyzer, ct);
                 }
             }
-            analyzer.Finish(scriptTime.Elapsed, result);
+            analyzer.Finish(scriptTime.Elapsed);
         }
         finally
         {
@@ -90,8 +90,7 @@ public static class QueryRunner
         QueryRunResult result, IProgress<ResultSet> onResultSet, AnalyzerSession analyzer, CancellationToken ct)
     {
         using var cmd = new SqlCommand(batch.Text, conn) { CommandTimeout = 0 };
-        cmd.StatementCompleted += (_, e) =>
-            result.Messages.Add(new MessageLine($"({e.RecordCount:N0} row{(e.RecordCount == 1 ? "" : "s")} affected)", false));
+        cmd.StatementCompleted += (_, e) => analyzer.AddRowCount(e.RecordCount);
 
         using var reg = ct.Register(() => { try { cmd.Cancel(); } catch { /* best effort */ } });
         var sources = new List<ResultSource>(); // one for each result of this batch that goes to a grid
@@ -102,7 +101,7 @@ public static class QueryRunner
             do
             {
                 if (reader.FieldCount == 0) continue;
-                if (analyzer.TryTakePlan(reader, result)) continue; // a plan result set: it goes to the plan tab, not to a grid
+                if (analyzer.TryTakePlan(reader)) continue; // a plan result set: it goes to the plan tab, not to a grid
 
                 var columns = new string[reader.FieldCount];
                 for (var i = 0; i < columns.Length; i++)

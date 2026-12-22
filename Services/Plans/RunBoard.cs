@@ -29,7 +29,7 @@ public sealed class BoardRun
     public bool IsDetailed => Io != null;
 
     /// <summary>The total logical reads for all tables (only Detailed runs).</summary>
-    public long? LogicalReads => Io?.Tables.Sum(t => t.LogicalReads + t.LobLogicalReads);
+    public long? LogicalReads => Io?.AllLogicalReads;
 }
 
 /// <summary>The runs of a query on the board, as the Client statistics tab shows them (oldest → newest).</summary>

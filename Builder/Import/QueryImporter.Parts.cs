@@ -50,7 +50,10 @@ internal sealed partial class QueryImporter
         var block = scope.Block;
         foreach (var (kind, table, on) in joins)
         {
-            var conditions = Conditions(scope, on, $"ON of {table.Alias}", subqueries: false, having: false);
+            var conditions = Conditions(scope, on, subqueries: false, having: false);
+            // Only ON conditions go in the summary. A SQL condition in WHERE or HAVING has its own row in the panel.
+            foreach (var kept in conditions.OfType<SqlCondition>())
+                _notes.Add($"{_query.Label(scope.Block)} ON of {table.Alias}: kept as written: {kept.Sql}");
             var earlier = block.Tables.Take(block.Tables.IndexOf(table)).ToList();
             var first = conditions.OfType<ColumnCondition>()
                 .Where(c => c.ComparesColumns)
@@ -302,7 +305,7 @@ internal sealed partial class QueryImporter
             case SearchedCaseExpression searched:
                 foreach (var when in searched.WhenClauses)
                 {
-                    var conditions = Conditions(scope, when.WhenExpression, context: null, subqueries: false, having: false);
+                    var conditions = Conditions(scope, when.WhenExpression, subqueries: false, having: false);
                     if (conditions.Any(c => c is not ColumnCondition)) return null;
                     result.Legs.Add(new CaseLeg { When = conditions.Cast<ColumnCondition>().ToList(), Then = ResultText(when.ThenExpression) });
                 }
@@ -341,7 +344,7 @@ internal sealed partial class QueryImporter
     /// the list has the same meaning (AND binds more strongly than OR, with or without brackets). If the list cannot
     /// show a group in brackets, the group stays as written.
     /// </summary>
-    private List<Condition> Conditions(Scope scope, BooleanExpression e, string? context, bool subqueries, bool having)
+    private List<Condition> Conditions(Scope scope, BooleanExpression e, bool subqueries, bool having)
     {
         var list = new List<Condition>();
         void Walk(BooleanExpression x, string connector)
@@ -358,12 +361,7 @@ internal sealed partial class QueryImporter
                 return;
             }
 
-            var condition = Predicate(scope, x, subqueries, having);
-            if (condition == null)
-            {
-                condition = new SqlCondition { Sql = Text(x) };
-                if (context != null) _notes.Add($"{_query.Label(scope.Block)} {context}: kept as written: {Text(x)}");
-            }
+            var condition = Predicate(scope, x, subqueries, having) ?? new SqlCondition { Sql = Text(x) };
             condition.Connector = connector;
             list.Add(condition);
         }

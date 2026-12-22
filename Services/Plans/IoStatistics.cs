@@ -4,12 +4,22 @@ using System.Text.RegularExpressions;
 namespace LeanSQL.Services.Plans;
 
 /// <summary>The reads for each table, added for all statements of the run (from SET STATISTICS IO).</summary>
-public sealed record TableReads(string Table, long Scans, long LogicalReads, long PhysicalReads, long ReadAheadReads, long LobLogicalReads);
+public sealed record TableReads(string Table, long Scans, long LogicalReads, long PhysicalReads, long ReadAheadReads, long LobLogicalReads)
+{
+    /// <summary>The logical reads, with those of LOB pages (large text and binary values).</summary>
+    public long AllLogicalReads => LogicalReads + LobLogicalReads;
+}
 
 /// <summary>The data that SET STATISTICS IO and TIME gave for a run, read from its messages.</summary>
 public sealed partial record IoStatistics(IReadOnlyList<TableReads> Tables, long CpuMs, long ElapsedMs, long CompileCpuMs, long CompileElapsedMs)
 {
+    /// <summary>The logical reads of all tables, with those of LOB pages.</summary>
+    public long AllLogicalReads => Tables.Sum(t => t.AllLogicalReads);
+
     public bool IsEmpty => Tables.Count == 0 && CpuMs == 0 && ElapsedMs == 0 && CompileCpuMs == 0 && CompileElapsedMs == 0;
+
+    /// <summary>True if this message is output of STATISTICS IO or TIME that <see cref="Parse"/> can read.</summary>
+    public static bool IsStatistics(string message) => MessageStart().IsMatch(message);
 
     /// <summary>
     /// Adds the "Table 'X'. Scan count …, logical reads …" and "CPU time = … ms, elapsed time = … ms" messages.
@@ -42,12 +52,15 @@ public sealed partial record IoStatistics(IReadOnlyList<TableReads> Tables, long
             }
         }
 
-        var list = order.Select(t => tables[t]).OrderByDescending(t => t.LogicalReads + t.LobLogicalReads).ToList();
+        var list = order.Select(t => tables[t]).OrderByDescending(t => t.AllLogicalReads).ToList();
         return new IoStatistics(list, cpu, elapsed, compileCpu, compileElapsed);
     }
 
     private static long N(Match m, string group) =>
         m.Groups[group].Success && long.TryParse(m.Groups[group].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    [GeneratedRegex(@"^\s*(Table '[^']+'\. Scan count \d|SQL Server (parse and compile time|Execution Times)\s*:)", RegexOptions.IgnoreCase)]
+    private static partial Regex MessageStart();
 
     [GeneratedRegex(@"Table '(?<table>[^']+)'\. Scan count (?<scans>\d+), logical reads (?<logical>\d+), physical reads (?<physical>\d+)(?:.*?read-ahead reads (?<ahead>\d+))?(?:.*?lob logical reads (?<lob>\d+))?", RegexOptions.IgnoreCase)]
     private static partial Regex TableLine();

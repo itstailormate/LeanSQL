@@ -182,9 +182,9 @@ internal sealed partial class QueryImporter
 
         var groupKeys = ImportOutputs(scope, spec.SelectElements);
         if (spec.WhereClause?.SearchCondition is { } where)
-            block.Filters.AddRange(Conditions(scope, where, "WHERE", subqueries: true, having: false));
+            block.Filters.AddRange(Conditions(scope, where, subqueries: true, having: false));
         if (spec.HavingClause?.SearchCondition is { } having)
-            block.GroupFilters.AddRange(Conditions(scope, having, "HAVING", subqueries: false, having: true));
+            block.GroupFilters.AddRange(Conditions(scope, having, subqueries: false, having: true));
         CheckGrouping(scope, spec, groupKeys);
     }
 

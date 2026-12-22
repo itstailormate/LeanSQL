@@ -13,7 +13,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **JSON parsing:** Automatic JSON parsing for JSON elements, with clear beautification and indentation. JSON elements are also extractable.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.15.0**
+Current version: **1.15.1**
 
 ## Contents
 
@@ -286,7 +286,7 @@ Right-click a database › **Analyze database…** (opens on the Overview tab) o
 Under **Execute ▾**, in the main toolbar and in Visual Query:
 - **Execute with Performance Analyzer** (Ctrl+F5): the actual plan and client statistics.
 - **Execute with Detailed Performance Analyzer** (Ctrl+Shift+F5): also reads per table, and CPU / time from STATISTICS IO / TIME.
-- **Show estimated plan** (Ctrl+L): the query isn't run.
+- **Show estimated plan** (Ctrl+L): the query isn't run. The plan opens in its own tab, and the results of your last run stay.
 
 Plain **Execute** (F5) always runs normally.
 
@@ -301,6 +301,7 @@ Plain **Execute** (F5) always runs normally.
 Detailed runs only:
 - Reads per table, sortable, with each table's share.
 - Server CPU, elapsed and compile time, and each statement's own time.
+- Messages shows the totals in one line instead of the raw STATISTICS IO / TIME output.
 
 #### Client statistics board
 - One board for the **whole app**, collecting Performance Analyzer runs from every tab.
@@ -379,7 +380,7 @@ Right-click a chip to rename or remove it.
 - CTEs, UNION parts, subselects, joins, CROSS / OUTER APPLY, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
 - Whatever Visual Query can't show is **kept as written**: a single condition, sort or column (as a calculated column), a whole SELECT (`.nodes()` on XML, a CTE with UNION, GROUP BY ROLLUP …; edited as SQL and marked ≡ in the strip), or OFFSET / FOR / OPTION after the ORDER BY.
 - Table hints such as `WITH (NOLOCK)` are kept.
-- A summary lists what was kept as written.
+- A summary lists what was kept as written. WHERE and HAVING conditions aren't listed, because you can edit them as SQL conditions in the panel.
 - SQL written by Visual Query starts with `/*Created with LeanSQL*/` and a `-- LeanSQL layout:` line, so opening it again puts every box back where it was (turn this off in Settings). Without a layout line, tables are arranged by their joins.
 
 ## **Security**
@@ -475,6 +476,7 @@ Models/ConnectionProfile   connection settings + connection-string builder
 Explorer/                  tree node model (no UI types), builder, ExplorerPath
 Services/
   ServerSession            a connected server, pooled connections per database
+  RunConnection            the connection of one results panel, kept open between runs
   QueryRunner, ResultSet   batch execution, streaming results, overflow to disk
   BatchSplitter            GO splitting (ignores GO inside strings/comments)
   Metadata, SqlCatalog     catalog queries and the shared table/column cache
@@ -496,7 +498,7 @@ Views/
   Editing/                 SmartAssist, autocomplete, function help, Beautify, find bar
   Performance/             PlanView, ReadsTimeView, ClientStatsView
   Json/                    JSON viewer, OPENJSON writer window
-  QueryTab, ResultsPanel, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
+  QueryTab, ResultsPanel (+ .Performance), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
 Resources/                 TSQL.xshd syntax rules, app icon
 Tests/                     xUnit tests (cd Tests; dotnet test)
 ```

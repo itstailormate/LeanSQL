@@ -17,7 +17,7 @@ public sealed class ReadsTimeView : DockPanel
     private readonly StackPanel _time = new() { Margin = new Thickness(14, 10, 14, 12) };
     private IoStatistics? _io;
     private IReadOnlyList<PlanStatement> _plans = Array.Empty<PlanStatement>();
-    private Func<TableReads, IComparable> _sortBy = t => t.LogicalReads + t.LobLogicalReads;
+    private Func<TableReads, IComparable> _sortBy = t => t.AllLogicalReads;
     private bool _descending = true;
 
     public ReadsTimeView()
@@ -65,7 +65,7 @@ public sealed class ReadsTimeView : DockPanel
     {
         ("Table", t => t.Table, t => t.Table),
         ("Scans", t => t.Scans, t => PlanFormat.Number(t.Scans)),
-        ("Logical reads", t => t.LogicalReads + t.LobLogicalReads, t => PlanFormat.Number(t.LogicalReads)),
+        ("Logical reads", t => t.AllLogicalReads, t => PlanFormat.Number(t.LogicalReads)),
         ("Physical", t => t.PhysicalReads, t => PlanFormat.Number(t.PhysicalReads)),
         ("Read-ahead", t => t.ReadAheadReads, t => PlanFormat.Number(t.ReadAheadReads)),
         ("LOB logical", t => t.LobLogicalReads, t => PlanFormat.Number(t.LobLogicalReads)),
@@ -87,8 +87,8 @@ public sealed class ReadsTimeView : DockPanel
         _tables.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) }); // share of reads
 
         var rows = _descending ? io.Tables.OrderByDescending(_sortBy).ToList() : io.Tables.OrderBy(_sortBy).ToList();
-        var total = Math.Max(1, io.Tables.Sum(t => t.LogicalReads + t.LobLogicalReads));
-        var top = io.Tables.Max(t => t.LogicalReads + t.LobLogicalReads);
+        var total = Math.Max(1, io.AllLogicalReads);
+        var top = io.Tables.Max(t => t.AllLogicalReads);
 
         _tables.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (var c = 0; c < Columns.Length; c++)
@@ -116,7 +116,7 @@ public sealed class ReadsTimeView : DockPanel
                 var cell = Text(Columns[c].Text(t), right: c > 0, mono: c == 0);
                 Place(cell, r + 1, c);
             }
-            var reads = t.LogicalReads + t.LobLogicalReads;
+            var reads = t.AllLogicalReads;
             var track = new Border { Height = 7, CornerRadius = new CornerRadius(4), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             track.SetResourceReference(Border.BackgroundProperty, "Lean.LineBrush");
             var fill = new Border { Height = 7, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Max(2, 146.0 * reads / total) };

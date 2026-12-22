@@ -53,6 +53,9 @@ public static class RunModes
     /// <summary>True if the app shows the client statistics of the run. The app collects them for all runs, for the history.</summary>
     public static bool ShowsStatistics(this RunMode mode) => mode is RunMode.Analyzer or RunMode.Detailed;
 
+    /// <summary>False for an estimated plan: the script does not run. Thus, the results of the last run stay on the screen.</summary>
+    public static bool ReplacesResults(this RunMode mode) => mode != RunMode.EstimatedPlan;
+
     /// <summary>The SET statements that a mode switches on before the script and switches off after it.</summary>
     public static (string[] On, string[] Off) SetOptions(this RunMode mode) => mode switch
     {

@@ -134,6 +134,24 @@ public class SqlImportTests
     public Task Joins_keep_the_written_order(string from) =>
         AssertRoundTrip($"SELECT o.Id FROM {from}", $"SELECT o.Id FROM {from};");
 
+    [Theory]
+    [InlineData("SELECT o.Id FROM dbo.Orders o WHERE 1=1")]
+    [InlineData("SELECT o.Id FROM dbo.Orders o WHERE o.Id > 5 AND 1=1")]
+    [InlineData("SELECT o.CustomerId, COUNT(*) AS n FROM dbo.Orders o GROUP BY o.CustomerId HAVING 1=1")]
+    public async Task Sql_conditions_in_where_and_having_are_not_in_the_summary(string sql)
+    {
+        var (result, generated) = await Import(sql);
+        Assert.Empty(result.Notes);
+        Assert.Contains("1=1", generated);
+    }
+
+    [Fact]
+    public async Task A_sql_condition_in_a_join_is_in_the_summary()
+    {
+        var (result, _) = await Import("SELECT o.Id FROM dbo.Orders o INNER JOIN dbo.Customers c ON c.Id = o.CustomerId AND 1=1");
+        Assert.Contains("ON of c", Assert.Single(result.Notes));
+    }
+
     [Fact]
     public async Task Apply_opens_as_a_source()
     {
