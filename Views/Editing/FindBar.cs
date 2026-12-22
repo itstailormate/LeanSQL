@@ -15,10 +15,10 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// Ctrl+F find and Ctrl+H replace for a SQL editor: a small bar in the editor's top-right corner.
-/// Every match is highlighted orange, the current one stronger. Enter / ↓ / F3 go to the next match,
-/// Shift+Enter / ↑ / Shift+F3 to the previous one, Esc closes. With replace open, the search box
-/// reads "To replace" and a "Replace with" box, Replace and Replace all appear.
+/// Ctrl+F find and Ctrl+H replace for a SQL editor: a small bar in the top-right corner of the editor.
+/// Each match has an orange highlight. The current match has a stronger highlight. Enter / ↓ / F3 go to the next match.
+/// Shift+Enter / ↑ / Shift+F3 go to the previous match. Esc closes the bar. If replace is open, the search box
+/// shows "To replace", and a "Replace with" box, Replace and Replace all show.
 /// </summary>
 public sealed class FindBar : Adorner
 {
@@ -80,7 +80,7 @@ public sealed class FindBar : Adorner
         editor.TextArea.TextView.BackgroundRenderers.Add(_renderer);
     }
 
-    /// <summary>Find / Replace / Find next / Find previous shortcuts in the editor (re-bindable in Settings).</summary>
+    /// <summary>The Find / Replace / Find next / Find previous shortcuts in the editor (you can change them in Settings).</summary>
     public static void Attach(TextEditor editor)
     {
         editor.TextArea.PreviewKeyDown += (_, e) =>
@@ -95,7 +95,7 @@ public sealed class FindBar : Adorner
         };
     }
 
-    /// <summary>Opens the bar, with the selected text (one line of it) as the search.</summary>
+    /// <summary>Opens the bar, with the selected text (one line of it) as the search text.</summary>
     public static void Open(TextEditor editor, bool replace)
     {
         if (AdornerLayer.GetAdornerLayer(editor.TextArea) is not { } layer) return;
@@ -123,7 +123,7 @@ public sealed class FindBar : Adorner
         _editor.TextArea.Focus();
     }
 
-    /// <summary>"Next match (Enter, F3)": the bar's own key, then the command's shortcuts.</summary>
+    /// <summary>"Next match (Enter, F3)": the key of the bar, then the shortcuts of the command.</summary>
     private static string WithKeys(string text, string ownKey, AppCommand command) =>
         $"{text} ({string.Join(", ", KeyBindings.For(command).Select(k => k.ToString()).Prepend(ownKey))})";
 
@@ -161,7 +161,7 @@ public sealed class FindBar : Adorner
                 matches.Add(new TextSegment { StartOffset = at, Length = term.Length });
         }
 
-        // Stay on (or move to the first match after) the caret.
+        // Stay on the match at the caret (or move to the first match after the caret).
         var caret = keepPosition ? _editor.SelectionStart : _editor.CaretOffset;
         _renderer.Current = matches.Count == 0 ? -1 : Math.Max(0, matches.FindIndex(m => m.StartOffset >= caret));
         ShowCurrent(select: false);
@@ -195,7 +195,7 @@ public sealed class FindBar : Adorner
         if (_editor.IsReadOnly || _renderer.Current < 0) return;
         var match = _renderer.Matches[_renderer.Current];
         _editor.Document.Replace(match.StartOffset, match.Length, _replace.Text);
-        _editor.CaretOffset = match.StartOffset + _replace.Text.Length; // Search (on TextChanged) picks the next match from here
+        _editor.CaretOffset = match.StartOffset + _replace.Text.Length; // Search (on TextChanged) selects the next match from this position
         Search(keepPosition: false);
         ShowCurrent(select: true);
     }
@@ -254,7 +254,7 @@ public sealed class FindBar : Adorner
         return label;
     }
 
-    /// <summary>Keeps the replace row lined up under the search box.</summary>
+    /// <summary>Keeps the replace row aligned below the search box.</summary>
     private static FrameworkElement Spacer() =>
         new Border { Width = 30, Margin = new Thickness(0, 0, 6, 0) };
 
@@ -271,7 +271,7 @@ public sealed class FindBar : Adorner
         return freezable;
     }
 
-    /// <summary>Draws the matches behind the text: orange, the current one stronger.</summary>
+    /// <summary>Draws the matches behind the text in orange. The current match is stronger.</summary>
     private sealed class Renderer : IBackgroundRenderer
     {
         public List<TextSegment> Matches { get; } = new();

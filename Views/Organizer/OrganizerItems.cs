@@ -9,7 +9,7 @@ using LeanSQL.Services.Organizer;
 
 namespace LeanSQL.Views.Organizer;
 
-/// <summary>A row in the Table Organizer tree: a folder or a table. Plain model; the look is in OrganizerPanel.xaml.</summary>
+/// <summary>A row in the Table Organizer tree: a folder or a table. This is only a model. OrganizerPanel.xaml sets the look.</summary>
 public abstract class OrganizerItem : INotifyPropertyChanged
 {
     private bool _isVisible = true;
@@ -23,21 +23,21 @@ public abstract class OrganizerItem : INotifyPropertyChanged
     private DropZone _dropZone;
     private bool _isPicked;
 
-    /// <summary>Where a drag over this row would land: a line above or below it, or (folders) a highlight for "into".</summary>
+    /// <summary>The result of a drag over this row: a line above or below it, or (for folders) a highlight for "into".</summary>
     public DropZone DropZone
     {
         get => _dropZone;
         set { if (_dropZone != value) { _dropZone = value; OnChanged(); } }
     }
 
-    /// <summary>Picked with Ctrl+click (tables): the row is shaded, and the right-click menu acts on all picked tables.</summary>
+    /// <summary>Selected with Ctrl+click (tables): the row has a shade, and the right-click menu operates on all selected tables.</summary>
     public bool IsPicked
     {
         get => _isPicked;
         set { if (_isPicked != value) { _isPicked = value; OnChanged(); } }
     }
 
-    /// <summary>Only folders open; a table row ignores this (it's here so one tree style can bind it).</summary>
+    /// <summary>Only folders open. A table row ignores this (it is here so that one tree style can bind it).</summary>
     public virtual bool IsExpanded { get => false; set { } }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -61,7 +61,7 @@ public sealed class FolderItem : OrganizerItem
     public string Name => Folder.Name;
     public ObservableCollection<OrganizerItem> Children { get; } = new();
 
-    /// <summary>The icon's colour for the current theme ("#RRGGBB"), or null for the normal icon colour.</summary>
+    /// <summary>The colour of the icon for the current theme ("#RRGGBB"), or null for the normal icon colour.</summary>
     public string? IconColor
     {
         get => _iconColor;
@@ -71,8 +71,9 @@ public sealed class FolderItem : OrganizerItem
     private bool _openForFilter;
 
     /// <summary>
-    /// Open when the user opened it (kept by folder id, so the tree stays open the same way when it's rebuilt after an
-    /// edit) or while a filter match is inside it. Closing it by hand closes it for both.
+    /// Open if the user opened it, or while a filter match is in it. (The app keeps the state by folder ID. Thus, the
+    /// tree stays open the same way when the app builds it again after an
+    /// edit.) If the user closes it, it closes for the two cases.
     /// </summary>
     public override bool IsExpanded
     {
@@ -90,7 +91,7 @@ public sealed class FolderItem : OrganizerItem
         }
     }
 
-    /// <summary>Opens the folder for as long as a filter match is inside it, without saving that as the user's choice.</summary>
+    /// <summary>Opens the folder while a filter match is in it. It does not save this as a selection of the user.</summary>
     public void OpenForFilter(bool open)
     {
         var before = IsExpanded;
@@ -112,7 +113,7 @@ public sealed class TableItem : OrganizerItem
         Location = $"{Table.Server} · {Table.Database}";
     }
 
-    /// <summary>The stored table and the folder it's in (for Remove and moves).</summary>
+    /// <summary>The stored table and its folder (for Remove and moves).</summary>
     public TableInFolder InFolder { get; }
 
     public OrganizerTable Table => InFolder.Table;
@@ -159,7 +160,7 @@ public static class OrganizerItems
         return item;
     }
 
-    /// <summary>Opens or closes the folders and every folder inside them ("Expand all" / "Collapse all").</summary>
+    /// <summary>Opens or closes the folders and all folders in them ("Expand all" / "Collapse all").</summary>
     public static void SetExpanded(IEnumerable<OrganizerItem> items, bool expanded)
     {
         foreach (var folder in items.OfType<FolderItem>())
@@ -170,8 +171,8 @@ public static class OrganizerItems
     }
 
     /// <summary>
-    /// Shows folders whose name matches (with everything in them), tables whose "schema.table" matches, and the
-    /// folders on the way to any match. An empty filter shows everything. Returns whether anything is visible.
+    /// Shows the folders whose name matches (with all items in them), the tables whose "schema.table" matches, and the
+    /// folders on the path to each match. An empty filter shows all items. Returns true if an item is visible.
     /// </summary>
     public static bool ApplyFilter(IEnumerable<OrganizerItem> items, string filter)
     {
@@ -191,7 +192,7 @@ public static class OrganizerItems
             var anyChild = false;
             foreach (var child in folder.Children) anyChild |= Apply(child, filter, self);
             folder.IsVisible = self || anyChild;
-            folder.OpenForFilter(filter.Length > 0 && anyChild && !self); // the way to a match is open while filtering
+            folder.OpenForFilter(filter.Length > 0 && anyChild && !self); // the path to a match is open while a filter is on
             return folder.IsVisible;
         }
 
@@ -200,7 +201,10 @@ public static class OrganizerItems
     }
 }
 
-/// <summary>"#RRGGBB" → a frozen brush for the folder icon (null → the DependencyProperty.UnsetValue, so a style's default applies).</summary>
+/// <summary>
+/// "#RRGGBB" → a frozen brush for the folder icon (null → DependencyProperty.UnsetValue, so that the default of a style
+/// applies).
+/// </summary>
 public sealed class HexBrushConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

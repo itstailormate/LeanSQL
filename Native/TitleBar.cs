@@ -4,7 +4,7 @@ using System.Windows.Interop;
 
 namespace LeanSQL.Native;
 
-/// <summary>Asks Windows 10 (20H1+) / 11 to draw a window's title bar dark or light.</summary>
+/// <summary>Tells Windows 10 (20H1+) or 11 to draw the title bar of a window in dark or light colours.</summary>
 public static class TitleBar
 {
     private const int DwmwaUseImmersiveDarkMode = 20;

@@ -8,8 +8,8 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// Draws a <see cref="MapScene"/>: all lines in one OnRender layer, one light box element per table, and a small label per
-/// guessed link (its menu offers Check this link). The selected table and its lines are highlighted; a filter dims the rest.
+/// Draws a <see cref="MapScene"/>: all lines in one OnRender layer, one light box element for each table, and a small label for each
+/// guessed link (its menu has Check this link). The selected table and its lines have a highlight. A filter dims the other items.
 /// </summary>
 internal sealed class MapCanvas : Canvas
 {
@@ -29,7 +29,7 @@ internal sealed class MapCanvas : Canvas
     /// <summary>The menu for a table box (right-click).</summary>
     public Func<int, ContextMenu>? BoxMenu { get; set; }
 
-    /// <summary>The menu for a guessed link's label.</summary>
+    /// <summary>The menu for the label of a guessed link.</summary>
     public Func<GuessedLink, ContextMenu>? GuessMenu { get; set; }
 
     public void Show(DatabasePicture picture, MapScene scene, int? selected, string filter)
@@ -62,7 +62,7 @@ internal sealed class MapCanvas : Canvas
         _lines.InvalidateVisual();
     }
 
-    /// <summary>Selection or filter changed: restyle without rebuilding.</summary>
+    /// <summary>The selection or the filter changed. Change the style without a new build.</summary>
     public void Restyle(int? selected, string filter)
     {
         _selected = selected;
@@ -153,7 +153,7 @@ internal sealed class MapCanvas : Canvas
         }
     }
 
-    /// <summary>Every line in one pass: cubic curves, crow's feet at the child end, dashes for not trusted / disabled / guessed.</summary>
+    /// <summary>All lines in one pass: cubic curves, crow's feet at the child end, dashes for not trusted / disabled / guessed.</summary>
     private sealed class LinesLayer : FrameworkElement
     {
         public MapScene Scene { get; set; } = MapScene.Empty;
@@ -169,7 +169,7 @@ internal sealed class MapCanvas : Canvas
             var dashes = new DashStyle([4, 3], 0);
             dashes.Freeze();
 
-            // Highlighted lines last, so they sit on top.
+            // Draw the highlighted lines last, so that they are on top.
             foreach (var line in Scene.Lines.OrderBy(l => Selected != null && (l.ChildId == Selected || l.ParentId == Selected)))
             {
                 var hot = Selected != null && (line.ChildId == Selected || line.ParentId == Selected);
@@ -187,7 +187,7 @@ internal sealed class MapCanvas : Canvas
                 var solid = new Pen(brush, hot ? 2 : 1.2);
                 solid.Freeze();
                 foreach (var (a, b) in MapScene.CrowsFoot(line)) dc.DrawLine(solid, a, b);
-                // "One" end: a short bar across the line at the parent.
+                // The "one" end: a short bar across the line at the parent.
                 var d = line.EndDirection;
                 dc.DrawLine(solid, new Point(line.End.X + d * 6, line.End.Y - 5), new Point(line.End.X + d * 6, line.End.Y + 5));
             }

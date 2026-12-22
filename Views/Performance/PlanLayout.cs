@@ -4,9 +4,9 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views.Performance;
 
 /// <summary>
-/// Where each operator's box goes, SSMS style: the root (the statement) at the left, each operator's inputs
-/// in the next column to its right, stacked top to bottom; a parent sits level with its first input.
-/// Pure (sizes in, positions out), so the drawing code only draws.
+/// The position of the box of each operator, in SSMS style. The root (the statement) is on the left. The inputs of each operator
+/// are in the next column to its right, from top to bottom. A parent is at the same level as its first input.
+/// This has no side effects (sizes in, positions out). Thus, the drawing code only draws.
 /// </summary>
 public static class PlanLayout
 {
@@ -14,7 +14,7 @@ public static class PlanLayout
         double boxWidth, double columnGap, double rowGap, double margin)
     {
         var places = new Dictionary<PlanOperator, Point>();
-        var nextTop = margin; // the first free y below everything placed so far
+        var nextTop = margin; // the first free y position below all items placed until now
 
         void Place(PlanOperator op, int depth)
         {

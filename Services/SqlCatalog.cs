@@ -4,37 +4,37 @@ using System.Text.RegularExpressions;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Tables, views, synonyms and their columns per server and database, loaded once and shared by every
-/// tab (autocomplete and SmartAssist). A load that fails is retried the next time it's asked for.
-/// Forgotten (and loaded again when next asked for) when the explorer is refreshed or a script that
-/// creates, alters, drops or renames tables or views has run.
+/// Tables, views, synonyms and their columns for each server and database. The app loads them one time, and all
+/// tabs share them (autocomplete and SmartAssist). If a load fails, the app tries again at the next request.
+/// The app removes them (and loads them again at the next request) when the user refreshes the explorer, or after a script
+/// creates, alters, drops or renames tables or views.
 /// </summary>
 public static partial class SqlCatalog
 {
-    /// <summary>Some of the catalog was forgotten: SmartAssist checks again against fresh names.</summary>
+    /// <summary>The app removed a part of the catalog. SmartAssist does a new check with the new names.</summary>
     public static event EventHandler? Changed;
 
     private static readonly ConcurrentDictionary<string, Task<List<Metadata.ObjectInfo>?>> Objects = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, Task<List<Metadata.ColumnInfo>>> Columns = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The database's tables, views and synonyms; empty when they can't be read.</summary>
+    /// <summary>The tables, views and synonyms of the database. Empty if the app cannot read them.</summary>
     public static async Task<List<Metadata.ObjectInfo>> ObjectsAsync(ServerSession session, string database) =>
         await KnownObjectsAsync(session, database) ?? new List<Metadata.ObjectInfo>();
 
-    /// <summary>The same, but null when they couldn't be read: "not in the list" then means nothing.</summary>
+    /// <summary>The same, but null if the app could not read them. Then "not in the list" has no meaning.</summary>
     public static Task<List<Metadata.ObjectInfo>?> KnownObjectsAsync(ServerSession session, string database) =>
         Objects.GetOrAdd(Key(session, database), _ => LoadObjectsAsync(session, database));
 
-    /// <summary>A table's or view's columns; empty when unknown (a CTE or #temp name, or no permission).</summary>
+    /// <summary>The columns of a table or view. Empty if they are unknown (a CTE or #temp name, or no permission).</summary>
     public static Task<List<Metadata.ColumnInfo>> ColumnsAsync(ServerSession session, string database, string schema, string table) =>
         Columns.GetOrAdd(Key(session, database, schema, table), _ => LoadColumnsAsync(session, database, schema, table));
 
-    // Per server and login: two logins can see different tables.
+    // For each server and login, because two logins can see different tables.
     private static string Prefix(ServerSession session) => session.Server + "\u001f" + session.UserLabel + "\u001f";
 
     private static string Key(ServerSession session, params string[] parts) => Prefix(session) + string.Join("\u001f", parts);
 
-    /// <summary>Forgets everything loaded for this server and login.</summary>
+    /// <summary>Removes all loaded data for this server and login.</summary>
     public static void Forget(ServerSession session)
     {
         var prefix = Prefix(session);
@@ -46,7 +46,7 @@ public static partial class SqlCatalog
         if (any) Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>After a run: forgets this server's names when the script may have changed tables or views.</summary>
+    /// <summary>After a run: removes the names of this server if the script can have changed tables or views.</summary>
     public static void ForgetIfChanged(ServerSession session, string script)
     {
         if (ChangesObjects(script)) Forget(session);
@@ -54,7 +54,7 @@ public static partial class SqlCatalog
 
     /// <summary>
     /// CREATE / ALTER / DROP of a table, view or synonym, sp_rename, or SELECT … INTO a real table.
-    /// A false positive only costs a reload, so this errs on the side of matching.
+    /// A false positive causes only a new load. Thus, this check matches more items, not fewer.
     /// </summary>
     public static bool ChangesObjects(string script) => DdlPattern().IsMatch(script);
 
@@ -65,7 +65,7 @@ public static partial class SqlCatalog
     {
         try
         {
-            // Independent lookups: run them side by side (each on its own pooled connection).
+            // These lookups are independent. Run them at the same time (each on its own pooled connection).
             var tables = Metadata.GetObjectsAsync(session, database, Metadata.ObjectKind.Table);
             var views = Metadata.GetObjectsAsync(session, database, Metadata.ObjectKind.View);
             var synonyms = Metadata.GetSynonymsAsync(session, database);
@@ -74,7 +74,7 @@ public static partial class SqlCatalog
         }
         catch (Exception)
         {
-            Objects.TryRemove(Key(session, database), out _); // try again next time
+            Objects.TryRemove(Key(session, database), out _); // try again the next time
             return null;
         }
     }
@@ -87,7 +87,7 @@ public static partial class SqlCatalog
         }
         catch (Exception)
         {
-            Columns.TryRemove(Key(session, database, schema, table), out _); // try again next time
+            Columns.TryRemove(Key(session, database, schema, table), out _); // try again the next time
             return new List<Metadata.ColumnInfo>();
         }
     }

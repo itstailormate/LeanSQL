@@ -10,18 +10,18 @@ using LeanSQL.Services.Organizer;
 namespace LeanSQL.Views.Organizer;
 
 /// <summary>
-/// A folder's colour: ten preset swatches (two rows of five), a hex box with Apply, and Default.
-/// Swatches are 24 px circles, 14 px apart across and 12 px between rows; the chosen one gets a ring outside it.
+/// The colour of a folder: ten preset swatches (two rows of five), a hex box with Apply, and Default.
+/// Swatches are 24 px circles, with 14 px between them across and 12 px between rows. The selected swatch gets a ring outside it.
 /// </summary>
 public sealed class ColourPicker : StackPanel
 {
-    private const double Swatch = 24, Ring = 2, Gap = 2; // ring 2 px wide, 2 px outside the circle
+    private const double Swatch = 24, Ring = 2, Gap = 2; // the ring is 2 px wide, and 2 px outside the circle
     private const double Across = 14, Down = 12;
 
     private readonly TextBox _hex;
     private readonly TextBlock _error;
 
-    /// <summary>A colour was chosen: "#RRGGBB", or null for Default.</summary>
+    /// <summary>The user selected a colour: "#RRGGBB", or null for Default.</summary>
     public event EventHandler<string?>? ColorChosen;
 
     public ColourPicker(string? current, ThemeKind theme)
@@ -96,14 +96,14 @@ public sealed class ColourPicker : StackPanel
             Child = circle,
             Cursor = Cursors.Hand,
             ToolTip = dark,
-            // Wrapper margins turn the 32 px rings into 24 px circles that are 14 px / 12 px apart.
+            // The wrapper margins change the 32 px rings into 24 px circles with 14 px / 12 px between them.
             Margin = new Thickness((Across - 2 * (Ring + Gap)) / 2, (Down - 2 * (Ring + Gap)) / 2,
                                    (Across - 2 * (Ring + Gap)) / 2, (Down - 2 * (Ring + Gap)) / 2)
         };
         ring.SetResourceReference(Border.BorderBrushProperty, selected ? "Lean.TextBrush" : "Lean.MutedBrush");
         if (!selected)
         {
-            // Hover: a quieter ring in the same place as the selected one.
+            // Hover: a quieter ring at the same position as the selected ring.
             ring.MouseEnter += (_, _) => { ring.BorderThickness = new Thickness(Ring); ring.Padding = new Thickness(Gap); };
             ring.MouseLeave += (_, _) => { ring.BorderThickness = new Thickness(0); ring.Padding = new Thickness(Ring + Gap); };
         }

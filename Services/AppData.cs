@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace LeanSQL.Services;
 
-/// <summary>JSON files in %APPDATA%\LeanSQL. Writes are atomic (temp file + rename).</summary>
+/// <summary>JSON files in %APPDATA%\LeanSQL. Each write is atomic (temp file, then rename).</summary>
 public static class AppData
 {
     public static readonly string Folder =
@@ -16,7 +16,10 @@ public static class AppData
         Converters = { new JsonStringEnumConverter() }
     };
 
-    /// <summary>Reads a file; a missing or unreadable file gives a fresh default instead of an error.</summary>
+    /// <summary>
+    /// Reads a file. If the file is missing or the app cannot read it, the method returns a new default value, not an
+    /// error.
+    /// </summary>
     public static T Load<T>(string fileName) where T : new()
     {
         try
@@ -27,7 +30,7 @@ public static class AppData
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            // A damaged settings file must never stop the app from starting.
+            // A damaged settings file must never stop the start of the app.
         }
         return new T();
     }
@@ -55,49 +58,67 @@ public sealed class AppSettings
 
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
 
-    /// <summary>Rows per result set kept in memory for the grid; the rest go to a temp file (always exported).</summary>
+    /// <summary>
+    /// The number of rows in each result set that the grid keeps in memory. The other rows go to a temp file (exports
+    /// always include them).
+    /// </summary>
     public int MaxRowsPerResult
     {
         get => _rowLimit;
         set => _rowLimit = Math.Clamp(value, MinRowLimit, MaxRowLimit);
     }
 
-    /// <summary>The query builder writes a "-- LeanSQL layout:" line into its SQL, so the boxes come back where they were.</summary>
+    /// <summary>
+    /// The query builder writes a "-- LeanSQL layout:" line into its SQL. Thus, the boxes go back to their old
+    /// positions.
+    /// </summary>
     public bool BuilderLayoutComment { get; set; } = true;
 
-    /// <summary>When a Windows notification says a query finished.</summary>
+    /// <summary>When a Windows notification tells that a query is complete.</summary>
     public NotifyMode NotifyWhenDone { get; set; } = NotifyMode.InBackground;
 
-    /// <summary>SmartAssist: underline mistakes as you type (unknown names, syntax errors).</summary>
+    /// <summary>SmartAssist: underline mistakes while you type (unknown names, syntax errors).</summary>
     public bool SmartAssist { get; set; } = true;
     public bool SmartAssistNames { get; set; } = true;
     public bool SmartAssistSyntax { get; set; } = true;
 
-    /// <summary>The autocomplete list while typing (Ctrl+Space still opens it when this is off).</summary>
+    /// <summary>The autocomplete list while you type. If this is off, Ctrl+Space still opens the list.</summary>
     public bool Autocomplete { get; set; } = true;
 
-    /// <summary>Parameter hints inside function calls, and help when hovering a function name.</summary>
+    /// <summary>Parameter hints in function calls, and help when the mouse is on a function name.</summary>
     public bool FunctionHelp { get; set; } = true;
 
-    /// <summary>Performance Analyzer board: compare a run with the query's previous one even when its SQL was edited in between.</summary>
+    /// <summary>
+    /// Performance Analyzer board: compare a run with the previous run of the query, also if the user edited its SQL
+    /// between the runs.
+    /// </summary>
     public bool CompareAcrossSqlChanges { get; set; } = true;
 
-    /// <summary>The filter box also filters the Table Organizer; off hides it while the organizer is showing.</summary>
+    /// <summary>
+    /// The filter box also filters the Table Organizer. If this is off, the filter box is hidden while the organizer
+    /// shows.
+    /// </summary>
     public bool OrganizerFilter { get; set; } = true;
 
-    /// <summary>Shortcuts set in Settings, by command name (only those that differ from the built-in ones).</summary>
+    /// <summary>
+    /// The shortcuts set in Settings, by command name (only the shortcuts that are different from the built-in
+    /// shortcuts).
+    /// </summary>
     public Dictionary<string, List<string>>? KeyBindings { get; set; }
 
-    /// <summary>Database analysis: schemas left out, by "server|database" (see Analysis.LeaveOut.Key). Missing = the defaults.</summary>
+    /// <summary>
+    /// Database analysis: the schemas that are left out, by "server|database" (refer to Analysis.LeaveOut.Key). If
+    /// missing, the defaults apply.
+    /// </summary>
     public Dictionary<string, List<string>>? AnalysisLeaveOut { get; set; }
 
-    /// <summary>Database Analyzer: guessed links on the schema map (also the map's own switch; off by default).</summary>
+    /// <summary>Database Analyzer: guessed links on the schema map. This is also the switch on the map. It is off by default.</summary>
     public bool AnalysisGuessLinks { get; set; }
 
-    /// <summary>Database Analyzer: which map modes guessed links show in (and count as links in).</summary>
+    /// <summary>Database Analyzer: the map modes that show guessed links (and count them as links).</summary>
     public GuessLinksIn AnalysisGuessLinksIn { get; set; } = GuessLinksIn.Both;
 
-    /// <summary>Database Analyzer: guess links only between tables with the same app prefix (text before the first _).</summary>
+    /// <summary>Database Analyzer: guess links only between tables with the same app prefix (the text before the first _).</summary>
     public bool AnalysisGuessSamePrefix { get; set; }
 
     public static AppSettings Load() => AppData.Load<AppSettings>(FileName);
@@ -107,17 +128,17 @@ public sealed class AppSettings
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Settings were saved: features that read them at work (SmartAssist, …) look again.</summary>
+    /// <summary>The settings were saved. Features that read the settings while they operate (SmartAssist, …) read them again.</summary>
     public static event EventHandler? Saved;
 }
 
 /// <summary>When to show "query finished" notifications.</summary>
-/// <summary>Which schema map modes guessed links show in.</summary>
+/// <summary>The schema map modes that show guessed links.</summary>
 public enum GuessLinksIn { AroundATable, WholeDatabase, Both }
 
 public enum NotifyMode
 {
-    /// <summary>Only when LeanSQL isn't in front, or the query's tab isn't the one showing.</summary>
+    /// <summary>Only if LeanSQL is not in front, or if the tab of the query is not the visible tab.</summary>
     InBackground,
     Always,
     Never

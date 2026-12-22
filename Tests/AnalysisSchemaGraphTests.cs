@@ -3,10 +3,10 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The schema map's groups, names, layers and Around a table.</summary>
+/// <summary>The groups, names, layers and Around a table of the schema map.</summary>
 public class AnalysisSchemaGraphTests
 {
-    /// <summary>Tables named by the letters/words given, ids 1..n in that order; links as "Child>Parent".</summary>
+    /// <summary>Tables with the given letters or words as names, with IDs 1..n in that sequence. Links are "Child>Parent".</summary>
     private static DatabasePicture P(string tables, params string[] links) => P(tables.Split(' '), links, null);
 
     private static DatabasePicture P(string[] names, string[] links, Dictionary<string, long>? rows)
@@ -74,7 +74,7 @@ public class AnalysisSchemaGraphTests
     {
         var p = P("A B X Y Z P Q", "A>B", "X>Y", "Y>Z", "P>Q");
         var names = SchemaGraph.Whole(p).Groups.Select(g => g.Name).ToList();
-        Assert.Equal(new[] { "dbo.Y", "dbo.B", "dbo.Q" }, names); // Y and Z tie on 1 incoming, 0 rows: name decides
+        Assert.Equal(new[] { "dbo.Y", "dbo.B", "dbo.Q" }, names); // Y and Z have the same values (1 incoming, 0 rows): the name decides
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class AnalysisSchemaGraphTests
     [Fact]
     public void Layers_Barycentre_ReducesCrossings()
     {
-        // Name order would put C above D on the right, crossing A>D with B>C.
+        // A sort by name puts C above D on the right, and A>D crosses B>C. The layout must prevent this.
         var p = P("A B C D", "A>C", "A>D", "B>C");
         var l = SchemaGraph.Whole(p);
         var pos = Positions(l);

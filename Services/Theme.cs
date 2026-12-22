@@ -11,28 +11,28 @@ namespace LeanSQL.Services;
 public enum ThemeKind { Dark, Light }
 
 /// <summary>
-/// Owns the look of the app. A theme is two resource dictionaries (Windows' Fluent theme and
-/// LeanSQL's palette in Themes/&lt;Kind&gt;.xaml) plus things that can't follow DynamicResource:
-/// the title bar and the editor's syntax colours. Everything else updates on its own.
+/// Controls the look of the app. A theme is two resource dictionaries (the Windows Fluent theme and
+/// the LeanSQL palette in Themes/&lt;Kind&gt;.xaml). It also includes items that cannot use DynamicResource:
+/// the title bar and the syntax colours of the editor. All other items update automatically.
 /// </summary>
 public static class Theme
 {
-    // Index of each dictionary in App.xaml's MergedDictionaries.
+    // The index of each dictionary in the MergedDictionaries of App.xaml.
     private const int FluentSlot = 0;
     private const int PaletteSlot = 1;
 
     private static readonly string[] SyntaxColorNames = { "Comment", "String", "Keyword", "Function", "Type", "Number", "Variable" };
 
-    // Parsed dictionaries and highlighting per theme: parsing Fluent's XAML is the slow part of a switch.
+    // The parsed dictionaries and highlighting for each theme. The parse of the Fluent XAML is the slow part of a theme change.
     private static readonly Dictionary<ThemeKind, (ResourceDictionary Fluent, ResourceDictionary Palette)> Dictionaries = new();
     private static readonly Dictionary<ThemeKind, IHighlightingDefinition?> Highlightings = new();
 
     public static ThemeKind Current { get; private set; } = ThemeKind.Dark;
 
-    /// <summary>T-SQL highlighting in the current theme's colours.</summary>
+    /// <summary>T-SQL highlighting in the colours of the current theme.</summary>
     public static IHighlightingDefinition? SqlHighlighting { get; private set; }
 
-    /// <summary>Raised after a theme switch, for the few things that hold colours directly.</summary>
+    /// <summary>Occurs after a theme change, for the few items that keep colours directly.</summary>
     public static event EventHandler? Changed;
 
     public static void Apply(ThemeKind kind)
@@ -44,7 +44,7 @@ public static class Theme
 
         Current = kind;
         if (!Highlightings.TryGetValue(kind, out var highlighting))
-            Highlightings[kind] = highlighting = BuildSqlHighlighting(); // reads the palette just merged
+            Highlightings[kind] = highlighting = BuildSqlHighlighting(); // reads the palette that was merged now
         SqlHighlighting = highlighting;
         foreach (Window window in Application.Current.Windows)
             TitleBar.SetDark(window, kind == ThemeKind.Dark);
@@ -55,13 +55,13 @@ public static class Theme
     /// <summary>Gives a window the title bar of the current theme.</summary>
     public static void Attach(Window window)
     {
-        TitleBar.SetDark(window, Current == ThemeKind.Dark); // no-op until the window has a handle
+        TitleBar.SetDark(window, Current == ThemeKind.Dark); // does nothing until the window has a handle
         window.SourceInitialized += (_, _) => TitleBar.SetDark(window, Current == ThemeKind.Dark);
     }
 
     public static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
 
-    /// <summary>Parses a theme ahead of time (call when idle) so switching to it later is quick.</summary>
+    /// <summary>Parses a theme before it is necessary (call this when the app is idle). Thus, a change to this theme is fast.</summary>
     public static void Preload(ThemeKind kind) => DictionariesFor(kind);
 
     private static (ResourceDictionary Fluent, ResourceDictionary Palette) DictionariesFor(ThemeKind kind)

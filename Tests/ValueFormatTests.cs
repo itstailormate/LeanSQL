@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Which reader a result column gets from its .NET type.</summary>
+/// <summary>The reader that a result column gets from its .NET type.</summary>
 public class ValueFormatTests
 {
     [Fact]
@@ -12,8 +12,8 @@ public class ValueFormatTests
     [Fact]
     public void NoType_GetsTheGeneralReader()
     {
-        // geography / hierarchyid: SqlClient can't name a .NET type without Microsoft.SqlServer.Types and reports null.
-        // That used to be looked up as a dictionary key and failed the whole run (ArgumentNullException 'key').
+        // geography / hierarchyid: without Microsoft.SqlServer.Types, SqlClient cannot name a .NET type and gives null.
+        // Before, the app used this value as a dictionary key, and the full run failed (ArgumentNullException 'key').
         Assert.Null(ValueFormat.TypedReader(null));
     }
 

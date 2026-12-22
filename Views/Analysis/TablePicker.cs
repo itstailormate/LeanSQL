@@ -7,11 +7,12 @@ using LeanSQL.Views.Editing;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// Picks the schema map's centre table by typing: a themed text box (like the filter box) showing the current table, and a
-/// popup list in the autocomplete's style with the tables whose name contains what's typed (<see cref="Matches"/>).
-/// Up / Down move, Enter or a click takes a table, Esc or leaving the box puts the current table back; the box's own clear
-/// (×) button empties it to search again.
-/// <see cref="Show"/> sets the shown table without raising <see cref="Picked"/>.
+/// Selects the centre table of the schema map from typed text. It is a themed text box (the same as the filter box)
+/// that shows the current table, and a
+/// popup list in the autocomplete style with the tables whose name contains the typed text (<see cref="Matches"/>).
+/// Up / Down move the selection. Enter or a click selects a table. Esc, or a move out of the box, puts the current table back. The clear
+/// (×) button of the box empties it for a new search.
+/// <see cref="Show"/> sets the visible table and does not raise <see cref="Picked"/>.
 /// </summary>
 internal sealed class TablePicker : Grid
 {
@@ -55,20 +56,20 @@ internal sealed class TablePicker : Grid
             Focusable = false,
         };
 
-        _box.GotKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(_box.SelectAll); // click in, type over
+        _box.GotKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(_box.SelectAll); // click in, then type over the text
         _box.TextChanged += (_, _) => { UpdateHint(); if (!_quiet) Typed(); };
         _box.PreviewKeyDown += OnKey;
         _box.LostKeyboardFocus += (_, e) =>
         {
-            // The box's own clear (×) button sits inside it: focus moving there isn't leaving the picker, so the cleared
-            // box stays empty (with every table listed) instead of getting the current table back.
+            // The clear (×) button is in the box. A focus move to the button is not a move out of the picker. Thus, the cleared
+            // box stays empty (and lists all tables). It does not get the current table back.
             if (e.NewFocus is DependencyObject to && _box.IsAncestorOf(to)) return;
             if (!_list.IsMouseOver) Restore();
         };
         UpdateHint();
     }
 
-    /// <summary>A table was chosen (Enter or a click).</summary>
+    /// <summary>The user selected a table (Enter or a click).</summary>
     public event EventHandler<int>? Picked;
 
     public void SetTables(IEnumerable<Choice> choices)
@@ -77,7 +78,7 @@ internal sealed class TablePicker : Grid
         Show(_shown);
     }
 
-    /// <summary>Shows <paramref name="id"/> as the current table (empty when null) without raising <see cref="Picked"/>.</summary>
+    /// <summary>Shows <paramref name="id"/> as the current table (empty if null) and does not raise <see cref="Picked"/>.</summary>
     public void Show(int? id)
     {
         _shown = id;
@@ -86,8 +87,9 @@ internal sealed class TablePicker : Grid
     }
 
     /// <summary>
-    /// The tables whose name contains <paramref name="text"/> (any case): names where it starts the table part (after the
-    /// schema) first, then the rest, each alphabetically; at most <paramref name="max"/>. Pure.
+    /// The tables whose name contains <paramref name="text"/> (in upper or lower case). First come the names where the
+    /// text starts the table part (after the
+    /// schema), then the other names, each group in alphabetical sequence. A maximum of <paramref name="max"/>. Pure.
     /// </summary>
     public static IReadOnlyList<Choice> Matches(IEnumerable<Choice> choices, string text, int max = MaxShown)
     {
@@ -117,7 +119,7 @@ internal sealed class TablePicker : Grid
         {
             case Key.Down when _popup.IsOpen: Move(1); break;
             case Key.Up when _popup.IsOpen: Move(-1); break;
-            case Key.Down: Typed(); break; // open the list on what's in the box
+            case Key.Down: Typed(); break; // open the list for the text in the box
             case Key.Enter:
                 if (_list.SelectedItem is Choice c) Take(c); else Restore();
                 break;
@@ -151,7 +153,7 @@ internal sealed class TablePicker : Grid
 
     private void UpdateHint() => _hint.Visibility = _box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The autocomplete list's rows: hover and selection in the theme's colours.</summary>
+    /// <summary>The rows of the autocomplete list: hover and selection in the colours of the theme.</summary>
     private static Style ItemStyle()
     {
         var bg = new FrameworkElementFactory(typeof(Border), "Bg");

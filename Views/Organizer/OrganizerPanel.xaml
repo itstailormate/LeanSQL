@@ -3,11 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LeanSQL.Views"
              xmlns:org="clr-namespace:LeanSQL.Views.Organizer">
-    <!-- The Table Organizer: the user's own folders of tables. Rows look like the Servers tree's rows. -->
+    <!-- The Table Organizer: the folders of tables of the user. The rows look like the rows of the Servers tree. -->
     <UserControl.Resources>
         <org:HexBrushConverter x:Key="HexBrush" />
 
-        <!-- Drop guides: a 2 px line above or below a row while a drag would place the item there. -->
+        <!-- Drop guides: a 2 px line above or below a row while a drag puts the item there. -->
         <Style x:Key="DropLine" TargetType="Rectangle">
             <Setter Property="Height" Value="2" />
             <Setter Property="Fill" Value="{DynamicResource Lean.AccentBrush}" />
@@ -33,7 +33,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- A table row's text: warning colour when not found, muted when its server isn't connected. -->
+        <!-- The text of a table row: warning colour if not found, muted if its server is not connected. -->
         <Style x:Key="TableStateText" TargetType="TextBlock">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="NotFound">
@@ -63,7 +63,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Folder icon: the folder's own colour, or the normal icon colour. -->
+        <!-- Folder icon: the colour of the folder, or the normal icon colour. -->
         <Style x:Key="FolderIcon" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{Binding IconColor, Converter={StaticResource HexBrush}}" />
             <Style.Triggers>
@@ -73,7 +73,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- A folder row: highlighted while a drag would drop into it. -->
+        <!-- A folder row: it has a highlight while a drag drops into it. -->
         <Style x:Key="FolderRow" TargetType="Border">
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="4,1" />
@@ -90,7 +90,7 @@
         </Style>
     </UserControl.Resources>
     <DockPanel>
-        <!-- Shown only while a folder inside another folder is dragged: drop here to make it a top-level folder. -->
+        <!-- Shows only while the user drags a folder that is in a different folder. Drop here to make it a top-level folder. -->
         <Border x:Name="TopLevelDrop" DockPanel.Dock="Bottom" Margin="10,4,10,0" Padding="8,7" CornerRadius="6"
                 BorderThickness="1" AllowDrop="True" Visibility="Collapsed"
                 BorderBrush="{DynamicResource Lean.LineStrongBrush}" Background="Transparent"
@@ -127,7 +127,7 @@
                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                         <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
-                        <!-- Tables picked with Ctrl+click: the whole row is shaded, like the hover. -->
+                        <!-- Tables selected with Ctrl+click: the full row has a shade, the same as for the hover. -->
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsPicked}" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource Lean.LineBrush}" />
@@ -140,7 +140,7 @@
                         <Grid Tag="Row" Background="Transparent">
                             <Border Style="{StaticResource FolderRow}">
                                 <StackPanel Orientation="Horizontal">
-                                    <!-- Folder glyph (Segoe Fluent Icons on Windows 11, MDL2 Assets on 10). -->
+                                    <!-- Folder glyph (Segoe Fluent Icons on Windows 11, MDL2 Assets on Windows 10). -->
                                     <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="16"
                                                TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource FolderIcon}" />
                                     <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Lean.TextBrush}" />

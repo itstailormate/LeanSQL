@@ -6,9 +6,9 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// The schema map's side panel: the map switches (guess links, show tables with no links), the selected table with its
+/// The side panel of the schema map. It contains the map switches (guess links, show tables without links), the selected table with its
 /// references (indexed / cascade / self / not trusted), its guessed links with Check this link, and the most referenced
-/// tables. It owns the checks (one at a time, cancellable); the map tells it what to show and hears what was picked.
+/// tables. It owns the checks (one at a time, can be cancelled). The map tells it what to show and gets the selected item.
 /// </summary>
 internal sealed class MapSidePanel : Border
 {
@@ -40,18 +40,18 @@ internal sealed class MapSidePanel : Border
         _noLinksSwitch.SetResourceReference(Control.ForegroundProperty, "Lean.TextBrush");
         _guessSwitch.ToolTip = $"Grey dashed lines where column names suggest a link with no foreign key ({LinkGuesser.DrawFrom}% or more). " +
                                "They count as links: they bring tables in around a table and group the map. Settings › Database Analyzer sets which modes show them.";
-        // The switch is the Database Analyzer setting "Show guessed links in Schema map": one value, saved, shared by every
-        // open analyzer window and the Settings window.
+        // The switch is the Database Analyzer setting "Show guessed links in Schema map". It is one value. It is saved, and all
+        // open analyzer windows and the Settings window share it.
         _guessSwitch.IsChecked = App.Settings.AnalysisGuessLinks;
         _guessSwitch.Click += (_, _) =>
         {
             App.Settings.AnalysisGuessLinks = GuessLinks;
-            App.Settings.Save(); // the Saved event below redraws this window and the others
+            App.Settings.Save(); // the Saved event below draws this window and the other windows again
         };
         _seen = Current();
         host.Events.OnSettingsSaved((_, _) =>
         {
-            // Redraw when a guessed-links setting changed (from this switch, another window's, or Settings).
+            // Draw again when a guessed-links setting changed (from this switch, from a switch in a different window, or from Settings).
             if (Current() == _seen) return;
             _seen = Current();
             _guessSwitch.IsChecked = App.Settings.AnalysisGuessLinks;
@@ -64,15 +64,18 @@ internal sealed class MapSidePanel : Border
     public bool GuessLinks => _guessSwitch.IsChecked == true;
     public bool ShowNoLinks => _noLinksSwitch.IsChecked == true;
 
-    /// <summary>One of the switches changed: the map redraws.</summary>
+    /// <summary>One of the switches changed. The map draws again.</summary>
     public event EventHandler? OptionsChanged;
     public event EventHandler<int>? SelectRequested;
     public event EventHandler<int>? CentreRequested;
 
-    /// <summary>A new picture (read or Leave out): earlier check results no longer apply.</summary>
+    /// <summary>A new picture (after a read or Leave out). The results of earlier checks are no longer valid.</summary>
     public void NewPicture() => _checkResults.Clear();
 
-    /// <summary>Shows <paramref name="selected"/> of <paramref name="picture"/>; <paramref name="guesses"/> when guessing is on.</summary>
+    /// <summary>
+    /// Shows <paramref name="selected"/> of <paramref name="picture"/>, and <paramref name="guesses"/> if guessing is
+    /// on.
+    /// </summary>
     public void Show(DatabasePicture picture, int? selected, IReadOnlyList<GuessedLink> guesses, int noLinks)
     {
         _picture = picture;
@@ -165,7 +168,7 @@ internal sealed class MapSidePanel : Border
         _panel.Children.Add(new Border { Height = 10 });
     }
 
-    /// <summary>The other table of a foreign key, the child's columns, and its flags (no index shown as a warning).</summary>
+    /// <summary>The other table of a foreign key, the columns of the child, and its flags (no index shows as a warning).</summary>
     private void FkRow(DatabasePicture p, AnalysedForeignKey fk, int otherId)
     {
         var other = p.Table(otherId)?.FullName ?? "?";

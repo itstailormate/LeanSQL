@@ -25,7 +25,7 @@ public static class PlanFormat
 
     public static string Number(double n) => n.ToString("#,0", Invariant);
 
-    /// <summary>A 0–1 share as "58%".</summary>
+    /// <summary>A 0–1 part as "58%".</summary>
     public static string Pct(double share) => (share * 100).ToString("0", Invariant) + "%";
 
     public static string Ms(long ms) => ms >= 1000 ? (ms / 1000.0).ToString("0.0", Invariant) + " s" : ms.ToString("#,0", Invariant) + " ms";

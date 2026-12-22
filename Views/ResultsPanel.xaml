@@ -4,7 +4,7 @@
              xmlns:json="clr-namespace:LeanSQL.Views.Json"
              Background="{DynamicResource Lean.AppBg}">
     <Grid>
-        <!-- Results | splitter | JSON viewer (hidden until a JSON cell is opened) -->
+        <!-- Results | splitter | JSON viewer (hidden until the user opens a JSON cell) -->
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="200" />
             <ColumnDefinition x:Name="JsonSplitterColumn" Width="0" />
@@ -42,7 +42,7 @@
             </TabItem>
         </TabControl>
 
-        <!-- While a run has nothing to show yet: a quiet note instead of an empty Messages tab -->
+        <!-- While a run has nothing to show: a quiet note in place of an empty Messages tab -->
         <Border x:Name="WaitingNote" Visibility="Collapsed" Background="{DynamicResource Lean.AppBg}">
             <TextBlock Text="Running… the results show here as soon as the first rows arrive."
                        HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13"

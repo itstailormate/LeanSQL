@@ -7,13 +7,13 @@ using System.Windows.Media;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Attached behaviour for a calmer mouse wheel: each notch moves a fixed number of pixels and
-/// the list glides there instead of jumping. Usage: <c>views:SmoothScroll.Step="40"</c>.
-/// Item-based virtualising lists also need <c>VirtualizingPanel.ScrollUnit="Pixel"</c>.
+/// Attached behaviour for a calmer mouse wheel. Each wheel step moves a fixed number of pixels, and
+/// the list moves there smoothly. It does not jump. Usage: <c>views:SmoothScroll.Step="40"</c>.
+/// Lists with item-based virtualization also need <c>VirtualizingPanel.ScrollUnit="Pixel"</c>.
 /// </summary>
 public static class SmoothScroll
 {
-    /// <summary>Fraction of the remaining distance covered each frame (higher = snappier).</summary>
+    /// <summary>The part of the remaining distance for each frame (higher = faster).</summary>
     private const double Easing = 0.2;
 
     public static readonly DependencyProperty StepProperty = DependencyProperty.RegisterAttached(
@@ -42,9 +42,9 @@ public static class SmoothScroll
     }
 
     /// <summary>
-    /// Preview events reach outer elements first, so a smooth-scrolling list nested inside another
-    /// (a table box on the builder canvas) would never get the wheel. The outer one steps aside while
-    /// the list under the mouse can still move in that direction; at its end the outer one scrolls.
+    /// Preview events go to outer elements first. Without this check, a smooth-scroll list in a different list
+    /// (a table box on the builder canvas) does not get the wheel. The outer list does nothing while
+    /// the list below the mouse can still move in that direction. At the end of the inner list, the outer list scrolls.
     /// </summary>
     private static bool NestedListTakesWheel(DependencyObject host, MouseWheelEventArgs e)
     {
@@ -68,7 +68,7 @@ public static class SmoothScroll
         return null;
     }
 
-    /// <summary>Eases one ScrollViewer toward a target offset, one step per rendered frame.</summary>
+    /// <summary>Moves one ScrollViewer smoothly to a target offset, one step for each rendered frame.</summary>
     private sealed class Glide
     {
         private readonly ScrollViewer _viewer;
@@ -92,7 +92,7 @@ public static class SmoothScroll
         {
             var current = _viewer.VerticalOffset;
 
-            // The list can shrink mid-glide (a node collapses), or stop responding; never spin forever.
+            // The list can become shorter during the movement (a node collapses), or it can stop. Never loop permanently.
             _target = Math.Min(_target, _viewer.ScrollableHeight);
             _stalledFrames = Math.Abs(current - _lastOffset) < 0.01 ? _stalledFrames + 1 : 0;
             _lastOffset = current;

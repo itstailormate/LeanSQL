@@ -4,15 +4,15 @@ using System.Text.RegularExpressions;
 namespace LeanSQL.Builder;
 
 /// <summary>
-/// Where the boxes sit on each block's canvas, kept in the SQL itself as one comment line, so a
-/// query opened in the builder again (from a saved file, by a colleague) looks the way it was left:
+/// The positions of the boxes on the canvas of each block. The SQL keeps them in one comment line.
+/// Thus, if you open the query in the builder again (from a saved file, or from a colleague), it looks the same:
 /// <code>-- LeanSQL layout: {"part:1":{"o":[40,40,0],"c":[370,40,1]},"cte:Totals":{...}}</code>
-/// Blocks are keyed by role and name, boxes by alias; [x, y, compact]. Boxes without a saved place
-/// (new tables, or no layout line at all) are arranged by their joins.
+/// The key of a block is its role and name. The key of a box is its alias. The value is [x, y, compact].
+/// If a box has no saved position (a new table, or no layout line), the joins set its position.
 /// </summary>
 public static partial class CanvasLayout
 {
-    /// <summary>The first line of SQL written by the builder.</summary>
+    /// <summary>The first line of the SQL that the builder writes.</summary>
     public const string Signature = "/*Created with LeanSQL*/";
 
     private const string Marker = "-- LeanSQL layout: ";
@@ -35,7 +35,7 @@ public static partial class CanvasLayout
         return Marker + JsonSerializer.Serialize(layout, Json);
     }
 
-    /// <summary>The layout line in <paramref name="sql"/>, or null if there is none (or it is damaged).</summary>
+    /// <summary>The layout line in <paramref name="sql"/>. Returns null if there is no layout line or if the line is damaged.</summary>
     public static Dictionary<string, Dictionary<string, int[]>>? Read(string sql)
     {
         if (LayoutLine().Match(sql) is not { Success: true } match) return null;
@@ -51,7 +51,7 @@ public static partial class CanvasLayout
         }
     }
 
-    /// <summary>Puts boxes where the layout says, and arranges the rest by their joins.</summary>
+    /// <summary>Puts the boxes at the positions in the layout. The joins set the positions of the other boxes.</summary>
     public static void Apply(Query q, IEnumerable<QueryBlock> blocks, Dictionary<string, Dictionary<string, int[]>>? layout)
     {
         foreach (var block in blocks)
@@ -76,8 +76,8 @@ public static partial class CanvasLayout
     }
 
     /// <summary>
-    /// Columns by join distance: the first table on the left, the tables joined to it in the next
-    /// column, and so on, so join lines mostly run left to right. Unjoined tables start new columns.
+    /// Puts the tables in columns by join distance. The first table is on the left. The tables that join to it are in the next
+    /// column, and so on. Thus, most join lines go from left to right. Each table without a join starts a new column.
     /// </summary>
     private static void Arrange(QueryBlock block, List<BuilderTable> tables, double left)
     {
@@ -112,7 +112,7 @@ public static partial class CanvasLayout
         }
     }
 
-    /// <summary>A box's height before it is drawn: header plus up to 10 visible rows.</summary>
+    /// <summary>The height of a box before the app draws it: the header and a maximum of 10 visible rows.</summary>
     private static double EstimatedHeight(BuilderTable table) => 34 + Math.Clamp(table.Columns.Count, 1, 10) * 26 + 4;
 
     private static string BlockKey(Query q, QueryBlock block) => block.Role switch

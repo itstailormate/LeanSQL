@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Leave out: schemas hidden in the database analysis window, remembered per server and database.</summary>
+/// <summary>Leave out: the schemas that the database analysis window hides. The app keeps them for each server and database.</summary>
 public class AnalysisLeaveOutTests
 {
     private static AnalysedTable T(int id, string schema) =>

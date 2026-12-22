@@ -7,7 +7,10 @@ namespace LeanSQL.Views;
 
 public partial class SettingsWindow : Window
 {
-    /// <summary>Rough memory per row: 12 text columns of ~15 characters each (see the README's sizing notes).</summary>
+    /// <summary>
+    /// The approximate memory for each row: 12 text columns of approximately 15 characters each (refer to the sizing
+    /// notes in the README).
+    /// </summary>
     private const double TypicalBytesPerRow = 800;
 
     public SettingsWindow()
@@ -99,7 +102,7 @@ public partial class SettingsWindow : Window
         if (GuessLinksInBox.SelectedValue is GuessLinksIn guessIn) App.Settings.AnalysisGuessLinksIn = guessIn;
         App.Settings.AnalysisGuessSamePrefix = GuessSamePrefixBox.IsChecked == true;
         if (NotifyBox.SelectedValue is NotifyMode notify) App.Settings.NotifyWhenDone = notify;
-        KeyBindings.Apply(_shortcuts.ToDictionary(p => p.Key, p => (IReadOnlyList<Shortcut>)p.Value)); // saves the settings too
+        KeyBindings.Apply(_shortcuts.ToDictionary(p => p.Key, p => (IReadOnlyList<Shortcut>)p.Value)); // also saves the settings
         App.Settings.Save();
         DialogResult = true;
     }
@@ -109,7 +112,7 @@ public partial class SettingsWindow : Window
     private readonly Dictionary<AppCommand, List<Shortcut>> _shortcuts;
     private readonly List<(AppCommand Command, int Slot, ShortcutBox Box)> _boxes = new();
 
-    /// <summary>One row per command, under its group: name, two shortcut boxes, reset.</summary>
+    /// <summary>One row for each command, below its group: the name, two shortcut boxes, and reset.</summary>
     private void BuildShortcutRows()
     {
         foreach (var group in KeyBindings.All.GroupBy(c => c.Group))
@@ -164,8 +167,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// A shortcut pressed in a box: refused when it's an editing key, moved here (after asking) when another
-    /// command has it, so no two commands ever share one.
+    /// A shortcut that the user pushed in a box. The box refuses an editing key. If a different command has the shortcut,
+    /// the box asks and then moves it here. Thus, two commands never share a shortcut.
     /// </summary>
     private void Capture(AppCommand command, int slot, Shortcut? pressed)
     {

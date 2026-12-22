@@ -1,12 +1,12 @@
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// The T-SQL words the editor knows: highlighted by Resources/TSQL.xshd (the same lists), uppercased by
-/// Beautify and offered by autocomplete. Generated from one list so the three always agree.
+/// The T-SQL words that the editor knows. Resources/TSQL.xshd highlights them (the same lists). Beautify changes them to upper case,
+/// and autocomplete shows them. They come from one list. Thus, the three always agree.
 /// </summary>
 public static class SqlWords
 {
-    /// <summary>Reserved keywords, plus non-reserved ones that read as keywords (ROWS, NEXT, NOLOCK …).</summary>
+    /// <summary>Reserved keywords, and non-reserved words that look like keywords (ROWS, NEXT, NOLOCK …).</summary>
     public static readonly HashSet<string> Keywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "ADD", "ALL", "ALTER", "AND", "ANSI_NULLS", "ANY", "APPLY", "AS", "ASC", "AUTHORIZATION", "BACKUP", "BEGIN", "BETWEEN",
@@ -32,7 +32,10 @@ public static class SqlWords
         "WRITETEXT", "XACT_ABORT", "ZONE"
     };
 
-    /// <summary>Words that are keywords only by convention: uppercased by Beautify, but never when used as a name (after AS or before a dot).</summary>
+    /// <summary>
+    /// Words that are keywords only by convention. Beautify changes them to upper case, but not if they are a name
+    /// (after AS or before a dot).
+    /// </summary>
     public static readonly HashSet<string> Unreserved = new(StringComparer.OrdinalIgnoreCase)
     {
         "ANSI_NULLS", "APPLY", "CATCH", "CONCAT_NULL_YIELDS_NULL", "FIRST", "FOLLOWING", "GO", "HASH", "INCLUDE", "LAST",
@@ -41,7 +44,7 @@ public static class SqlWords
         "SYSTEM_TIME", "THROW", "TIES", "TRY", "UNBOUNDED", "XACT_ABORT", "ZONE"
     };
 
-    /// <summary>Built-in functions (COLLATE is listed here so it reads as one).</summary>
+    /// <summary>Built-in functions (COLLATE is in this list, so that it looks like a function).</summary>
     public static readonly HashSet<string> Functions = new(StringComparer.OrdinalIgnoreCase)
     {
         "ABS", "ACOS", "APPROX_COUNT_DISTINCT", "APPROX_PERCENTILE_CONT", "APPROX_PERCENTILE_DISC", "APP_NAME", "ASCII",

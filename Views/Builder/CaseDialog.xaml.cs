@@ -1,15 +1,14 @@
 using System.Windows;
 using LeanSQL.Builder;
 using LeanSQL.Services;
-using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 
 namespace LeanSQL.Views.Builder;
 
 public enum CaseDialogResult { Cancel, Apply, Remove }
 
 /// <summary>
-/// Edits one CASE column: its WHEN legs (each with one or more conditions joined by AND / OR and a
-/// THEN value), ELSE and the column name. Works on a copy; the caller applies it.
+/// Edits one CASE column: its WHEN parts (each with one or more conditions joined by AND / OR, and a
+/// THEN value), ELSE and the column name. It operates on a copy. The caller applies it.
 /// </summary>
 public partial class CaseDialog : Window
 {
@@ -32,10 +31,13 @@ public partial class CaseDialog : Window
         UpdatePreview();
     }
 
-    /// <summary>The column name typed in the dialog; null when left empty.</summary>
+    /// <summary>The column name typed in the dialog. Null if the user did not type a name.</summary>
     public string? Alias => AliasBox.Text.Trim() is { Length: > 0 } a ? a : null;
 
-    /// <summary>Shows the dialog; on Apply, <paramref name="draft"/> holds the edited CASE and <paramref name="alias"/> its name.</summary>
+    /// <summary>
+    /// Shows the dialog. On Apply, <paramref name="draft"/> contains the edited CASE and <paramref name="alias"/>
+    /// contains its name.
+    /// </summary>
     public static CaseDialogResult Show(Window? owner, Query query, QueryBlock block, CaseExpression draft, ref string? alias, bool canRemove)
     {
         var dlg = new CaseDialog(query, block, draft, alias, canRemove);
@@ -46,9 +48,9 @@ public partial class CaseDialog : Window
         return dlg._result;
     }
 
-    /// <summary>A new condition on the block's first column; null when the block has no sources yet.</summary>
-    public static Condition? NewCondition(QueryBlock block) =>
-        block.AllColumns().FirstOrDefault() is { } first ? new Condition { Left = first, Op = CompareOp.Equal } : null;
+    /// <summary>A new condition on the first column of the block. Null if the block has no sources.</summary>
+    public static ColumnCondition? NewCondition(QueryBlock block) =>
+        block.AllColumns().FirstOrDefault() is { } first ? new ColumnCondition { Left = first } : null;
 
     private void RenderLegs()
     {
@@ -90,7 +92,7 @@ public partial class CaseDialog : Window
     private void RemoveCondition_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not CaseConditionRow row) return;
-        row.Leg.When.Remove(row.Model);
+        row.Leg.When.RemoveAll(c => c == row.Model);
         RenderLegs();
         UpdatePreview();
     }

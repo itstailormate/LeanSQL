@@ -49,7 +49,7 @@
                             <Button x:Name="OpenInBuilderButton" Content="⇢ Open in Visual Query" Style="{StaticResource ToolButton}" Margin="0" Click="OpenInBuilder_Click" />
                         </StackPanel>
                     </Border>
-                    <!-- Run: the active tab's query -->
+                    <!-- Run: the query of the active tab -->
                     <Border Style="{StaticResource ToolGroup}">
                         <StackPanel Orientation="Horizontal">
                             <views:RunFrame x:Name="ExecuteFrame" Margin="-3,-3,3,-3">
@@ -109,7 +109,7 @@
                     </Grid>
 
                     <Grid>
-                    <!-- ScrollUnit=Pixel + SmoothScroll: each wheel notch glides 40 px instead of jumping 3 items. -->
+                    <!-- ScrollUnit=Pixel + SmoothScroll: each wheel step moves 40 px smoothly. It does not jump 3 items. -->
                     <TreeView x:Name="Explorer"
                               Background="Transparent"
                               BorderThickness="0"
@@ -131,7 +131,7 @@
                                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                 <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                                 <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
-                                <!-- Tables picked with Ctrl+click: the whole row is shaded, like the hover. -->
+                                <!-- Tables selected with Ctrl+click: the full row has a shade, the same as for the hover. -->
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource Lean.LineBrush}" />

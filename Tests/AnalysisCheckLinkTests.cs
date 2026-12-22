@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Check this link: the one analysis query that reads table data, only when clicked.</summary>
+/// <summary>Check this link: the only analysis query that reads table data. It runs only when the user clicks it.</summary>
 public class AnalysisCheckLinkTests
 {
     private static (DatabasePicture, GuessedLink) Fixture(string childSchema = "lab", string childTable = "Sample",
@@ -60,7 +60,7 @@ public class AnalysisCheckLinkTests
         var (p, link) = Fixture(type: "varchar");
         Assert.Contains("COLLATE DATABASE_DEFAULT", CheckLink.Sql(p, link));
         var (q, intLink) = Fixture();
-        Assert.DoesNotContain("COLLATE", CheckLink.Sql(q, intLink)); // COLLATE on a number is an error
+        Assert.DoesNotContain("COLLATE", CheckLink.Sql(q, intLink)); // COLLATE on a number causes an error
     }
 
     [Fact]

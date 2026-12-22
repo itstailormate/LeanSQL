@@ -10,7 +10,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 
 namespace LeanSQL.Views.Editing;
 
-/// <summary>Shared look of the editor's popups (autocomplete, parameter hints, hover help).</summary>
+/// <summary>The shared look of the popups of the editor (autocomplete, parameter hints, hover help).</summary>
 public static class EditorPopups
 {
     public static Border Frame(UIElement child, Thickness padding)
@@ -21,7 +21,7 @@ public static class EditorPopups
             Padding = padding,
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 8, 8), // room for the shadow
+            Margin = new Thickness(0, 0, 8, 8), // space for the shadow
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Opacity = 0.35 }
         };
         frame.SetResourceReference(Border.BackgroundProperty, "Lean.PanelBg");
@@ -29,7 +29,7 @@ public static class EditorPopups
         return frame;
     }
 
-    /// <summary>NAME(a, <b>b</b>, c) with the current parameter in bold, then what the function does.</summary>
+    /// <summary>NAME(a, <b>b</b>, c) with the current parameter in bold, then the function description.</summary>
     public static FrameworkElement SignatureView(FunctionInfo function, int current, bool describe)
     {
         var signature = new TextBlock { TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New"), FontSize = 12 };
@@ -63,16 +63,16 @@ public static class EditorPopups
 }
 
 /// <summary>
-/// Function help in an editor: while the caret is inside a call, the function's parameters show above
-/// the line with the current one in bold (Esc hides them until the caret leaves the call); hovering a
-/// function name shows its syntax and what it does.
+/// Function help in an editor. While the caret is in a call, the parameters of the function show above
+/// the line, with the current parameter in bold (Esc hides them until the caret goes out of the call). If the mouse is on a
+/// function name, the editor shows its syntax and its function.
 /// </summary>
 public sealed class SignatureHelp
 {
     private readonly TextEditor _editor;
     private readonly Popup _hint;
     private readonly ToolTip _hover = new() { Placement = PlacementMode.Mouse };
-    private int _dismissedCall = -1; // the "(" of a call whose hint was closed with Esc
+    private int _dismissedCall = -1; // the "(" of a call whose hint the user closed with Esc
 
     public static void Attach(TextEditor editor) => _ = new SignatureHelp(editor);
 
@@ -111,7 +111,8 @@ public sealed class SignatureHelp
 
         var view = _editor.TextArea.TextView;
         view.EnsureVisualLines();
-        // Anchor on the caret's line (the call may have started lines earlier), left-aligned with the name when it's on that line.
+        // Attach to the line of the caret (the call can start on an earlier line). Align it on the left with the name
+        // if the name is on that line.
         var caretLine = _editor.Document.GetLineByOffset(_editor.CaretOffset);
         var anchor = c.NameStart >= caretLine.Offset ? c.NameStart : caretLine.Offset;
         var location = new TextViewPosition(_editor.Document.GetLocation(anchor));
@@ -123,8 +124,9 @@ public sealed class SignatureHelp
             return;
         }
 
-        // Placed by hand, from the hint's measured size: above the line, or below it when there's no room above.
-        // (Placement = Top kept the first size while the hint changed, so it slid down over the line being typed.)
+        // The code sets the position from the measured size of the hint: above the line, or below it if there is no space above.
+        // (With Placement = Top, the popup kept the first size while the hint changed. Thus, it moved down over the
+        // line that the user typed.)
         var frame = EditorPopups.Frame(EditorPopups.SignatureView(function, c.Argument, describe: false), new Thickness(8, 4, 8, 4));
         frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var shadow = frame.Margin.Bottom;
@@ -136,7 +138,10 @@ public sealed class SignatureHelp
         else Reposition(_hint);
     }
 
-    /// <summary>An open popup only moves when an offset changes, so nudge one to make it place itself again.</summary>
+    /// <summary>
+    /// An open popup moves only when an offset changes. Thus, change one offset a little to make the popup set its
+    /// position again.
+    /// </summary>
     private static void Reposition(Popup popup)
     {
         var offset = popup.HorizontalOffset;
@@ -155,7 +160,7 @@ public sealed class SignatureHelp
         var (start, end) = WordAround(doc, offset);
         if (end <= start) return;
 
-        // A function name is followed by "(": LEFT JOIN is not LEFT().
+        // A "(" follows a function name: LEFT JOIN is not LEFT().
         var next = end;
         while (next < doc.TextLength && char.IsWhiteSpace(doc.GetCharAt(next))) next++;
         if (next >= doc.TextLength || doc.GetCharAt(next) != '(') return;
@@ -178,12 +183,12 @@ public sealed class SignatureHelp
         return (start, end);
     }
 
-    /// <summary>The call the caret is in: the function's name, its "(" and which argument (0-based) the caret is on.</summary>
+    /// <summary>The call at the caret: the name of the function, its "(" and the argument (0-based) at the caret.</summary>
     public readonly record struct Call(string Name, int NameStart, int Open, int Argument);
 
     /// <summary>
-    /// Reads the text before the caret (up to 4000 characters) and finds the innermost bracket still
-    /// open, skipping strings, comments and [quoted names]. Null when it isn't a function call.
+    /// Reads the text before the caret (a maximum of 4000 characters) and finds the innermost bracket that is still
+    /// open. It skips strings, comments and [quoted names]. Returns null if it is not a function call.
     /// </summary>
     public static Call? CallAt(TextDocument doc, int caret) => CallAt(doc.Text, caret);
 
@@ -200,7 +205,7 @@ public sealed class SignatureHelp
                 var close = ch == '[' ? ']' : ch;
                 i++;
                 while (i < caret && text[i] != close) i++;
-                if (i >= caret) return null; // the caret is inside it
+                if (i >= caret) return null; // the caret is in it
             }
             else if (ch == '-' && next == '-')
             {

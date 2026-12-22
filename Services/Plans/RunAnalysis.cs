@@ -1,7 +1,7 @@
 namespace LeanSQL.Services.Plans;
 
 /// <summary>
-/// What a Performance Analyzer run found, read on the run's thread (plans can be megabytes): its plans,
-/// its STATISTICS IO / TIME (Detailed runs), and its client statistics (Analyzer and Detailed runs).
+/// The findings of a Performance Analyzer run. The app reads them on the thread of the run (plans can be megabytes). They are the plans,
+/// the STATISTICS IO / TIME (Detailed runs), and the client statistics (Analyzer and Detailed runs).
 /// </summary>
 public sealed record RunAnalysis(IReadOnlyList<PlanStatement> Plans, IoStatistics? Io, ClientStatistics? Statistics);

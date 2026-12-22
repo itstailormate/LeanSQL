@@ -4,7 +4,7 @@
              xmlns:views="clr-namespace:LeanSQL.Views"
              Background="{DynamicResource Lean.AppBg}">
     <UserControl.Resources>
-        <!-- Small fact tables: the result-grid look, without row numbers, growing with their content. -->
+        <!-- Small fact tables: the look of the result grid, without row numbers. Their size increases with their content. -->
         <Style x:Key="InfoGrid" TargetType="DataGrid" BasedOn="{StaticResource ResultGrid}">
             <Setter Property="HeadersVisibility" Value="Column" />
             <Setter Property="RowHeaderWidth" Value="0" />
@@ -29,7 +29,7 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- SmoothScroll on the page itself: the wheel scrolls the page even over the tables. -->
+    <!-- SmoothScroll on the page itself: the wheel scrolls the page, also when the mouse is over the tables. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" views:SmoothScroll.Step="60">
         <StackPanel Margin="26,20,26,30" MaxWidth="1600" HorizontalAlignment="Stretch">
 
@@ -46,7 +46,7 @@
 
             <TextBlock x:Name="StatusLine" Style="{StaticResource Note}" Margin="0,12,0,0" />
 
-            <!-- Fact cards (filled in code) -->
+            <!-- Fact cards (the code fills them) -->
             <WrapPanel x:Name="Cards" Margin="0,10,0,0" />
 
             <!-- Columns -->

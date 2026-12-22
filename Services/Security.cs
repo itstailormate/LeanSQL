@@ -1,51 +1,53 @@
-using System.Data;
 using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
 
-/// <summary>Server level (logins, server roles) or database level (users, database roles).</summary>
+/// <summary>The server level (logins, server roles) or the database level (users, database roles).</summary>
 public enum SecurityScope { Server, Database }
 
 /// <summary>A login, user or role.</summary>
 public sealed record PrincipalInfo(string Name, string Type, bool IsRole, bool IsFixedRole, bool IsDisabled, DateTime? Created, string? Default);
 
-/// <summary>One permission a principal has: on what, which, GRANT / DENY / GRANT WITH GRANT, and through whom ("direct" or a role).</summary>
+/// <summary>
+/// One permission of a principal: the object, the permission, GRANT / DENY / GRANT WITH GRANT, and the source ("direct"
+/// or a role).
+/// </summary>
 public sealed record PermissionRow(string Object, string Permission, string State, string Via);
 
 /// <summary>Reads logins, users, roles, memberships and permissions from the catalog views.</summary>
 public static class SecurityCatalog
 {
-    public static Task<List<PrincipalInfo>> GetLoginsAsync(ServerSession s) => QueryAsync(s, null, """
+    public static Task<List<PrincipalInfo>> GetLoginsAsync(ServerSession s) => s.QueryAsync(null, """
         SELECT name, type_desc, 0, 0, is_disabled, create_date, default_database_name
         FROM sys.server_principals
         WHERE type IN ('S','U','G','E','X','C','K') AND name NOT LIKE '##%'
         ORDER BY name;
         """, ReadPrincipal);
 
-    public static Task<List<PrincipalInfo>> GetServerRolesAsync(ServerSession s) => QueryAsync(s, null, """
+    public static Task<List<PrincipalInfo>> GetServerRolesAsync(ServerSession s) => s.QueryAsync(null, """
         SELECT name, type_desc, 1, is_fixed_role, 0, create_date, NULL
         FROM sys.server_principals
         WHERE type = 'R'
         ORDER BY is_fixed_role DESC, name;
         """, ReadPrincipal);
 
-    public static Task<List<PrincipalInfo>> GetUsersAsync(ServerSession s, string database) => QueryAsync(s, database, """
+    public static Task<List<PrincipalInfo>> GetUsersAsync(ServerSession s, string database) => s.QueryAsync(database, """
         SELECT name, type_desc, 0, 0, 0, create_date, default_schema_name
         FROM sys.database_principals
         WHERE type NOT IN ('R','A') AND name NOT IN ('INFORMATION_SCHEMA','sys')
         ORDER BY name;
         """, ReadPrincipal);
 
-    public static Task<List<PrincipalInfo>> GetDatabaseRolesAsync(ServerSession s, string database) => QueryAsync(s, database, """
+    public static Task<List<PrincipalInfo>> GetDatabaseRolesAsync(ServerSession s, string database) => s.QueryAsync(database, """
         SELECT name, type_desc, 1, is_fixed_role, 0, create_date, NULL
         FROM sys.database_principals
         WHERE type = 'R'
         ORDER BY is_fixed_role DESC, name;
         """, ReadPrincipal);
 
-    /// <summary>Every (role, member) pair of the server or of a database.</summary>
+    /// <summary>All (role, member) pairs of the server or of a database.</summary>
     public static Task<List<(string Role, string Member)>> GetMembershipsAsync(ServerSession s, SecurityScope scope, string? database) =>
-        QueryAsync(s, scope == SecurityScope.Server ? null : database, scope == SecurityScope.Server
+        s.QueryAsync(scope == SecurityScope.Server ? null : database, scope == SecurityScope.Server
             ? """
               SELECT r.name, m.name FROM sys.server_role_members rm
               JOIN sys.server_principals r ON r.principal_id = rm.role_principal_id
@@ -59,12 +61,13 @@ public static class SecurityCatalog
             r => (r.GetString(0), r.GetString(1)));
 
     /// <summary>
-    /// What a database principal can do: its own permissions, those of every role it's in (through nested
-    /// roles) and of public, plus what the fixed roles it's in imply (those aren't stored as permissions).
+    /// The permissions of a database principal: its own permissions, the permissions of each role that it is in (also through nested
+    /// roles) and of public. It also includes the permissions that come from its fixed roles. SQL Server does not store
+    /// these as permissions.
     /// </summary>
     public static async Task<List<PermissionRow>> GetDatabasePermissionsAsync(ServerSession s, string database, string principal)
     {
-        var rows = await QueryAsync(s, database, """
+        var written = s.QueryAsync(database, """
             WITH chain AS (
                 SELECT p.principal_id, CAST(N'direct' AS sysname) AS via
                 FROM sys.database_principals p WHERE p.name = @name
@@ -90,24 +93,27 @@ public static class SecurityCatalog
             WHERE dp.class <> 1 OR OBJECTPROPERTY(dp.major_id, 'IsMSShipped') = 0
             ORDER BY 1, 2
             OPTION (MAXRECURSION 32);
+            """, ReadPermission, principal);
+        var fixedRoles = s.QueryAsync(database, """
             SELECT DISTINCT r.name
             FROM sys.database_role_members rm
             JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id AND r.is_fixed_role = 1
             JOIN sys.database_principals m ON m.principal_id = rm.member_principal_id
             WHERE m.name = @name;
-            """, ReadPermission, ("@name", principal), readFixedRoles: true);
-        return rows;
+            """, r => r.GetString(0), principal);
+        await Task.WhenAll(written, fixedRoles);
+        return written.Result.Concat(fixedRoles.Result.SelectMany(role => FixedRolePermissions(role))).ToList();
     }
 
-    public static Task<List<PermissionRow>> GetServerPermissionsAsync(ServerSession s, string principal) => QueryAsync(s, null, """
+    public static Task<List<PermissionRow>> GetServerPermissionsAsync(ServerSession s, string principal) => s.QueryAsync(null, """
         SELECT CASE sp.class WHEN 100 THEN N'(server)' ELSE sp.class_desc END, sp.permission_name, sp.state_desc, N'direct'
         FROM sys.server_permissions sp
         JOIN sys.server_principals p ON p.principal_id = sp.grantee_principal_id
         WHERE p.name = @name
         ORDER BY 1, 2;
-        """, ReadPermission, ("@name", principal));
+        """, ReadPermission, principal);
 
-    /// <summary>What membership of a fixed database role means (SQL Server doesn't store it as permissions).</summary>
+    /// <summary>The meaning of membership in a fixed database role. SQL Server does not store it as permissions.</summary>
     public static IReadOnlyList<PermissionRow> FixedRolePermissions(string role) => role switch
     {
         "db_owner" => new[] { new PermissionRow("(database)", "everything (CONTROL)", "GRANT", role) },
@@ -153,25 +159,9 @@ public static class SecurityCatalog
         "ASYMMETRIC_KEY_MAPPED_LOGIN" or "ASYMMETRIC_KEY_MAPPED_USER" => "asymmetric key",
         _ => typeDesc.ToLowerInvariant().Replace('_', ' ')
     };
-
-    private static async Task<List<T>> QueryAsync<T>(ServerSession s, string? database, string sql, Func<SqlDataReader, T> read,
-        (string Name, string Value)? parameter = null, bool readFixedRoles = false)
-    {
-        var list = new List<T>();
-        await using var conn = s.CreateConnection(database);
-        await conn.OpenAsync();
-        await using var cmd = new SqlCommand(sql, conn);
-        if (parameter is { } p) cmd.Parameters.Add(p.Name, SqlDbType.NVarChar, 128).Value = p.Value;
-        await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync()) list.Add(read(r));
-        if (readFixedRoles && list is List<PermissionRow> permissions && await r.NextResultAsync())
-            while (await r.ReadAsync())
-                permissions.AddRange(FixedRolePermissions(r.GetString(0)));
-        return list;
-    }
 }
 
-/// <summary>The T-SQL for security changes. Every change is shown to the user as this script before it runs.</summary>
+/// <summary>The T-SQL for security changes. The app shows each change to the user as this script before the script runs.</summary>
 public static class SecurityScript
 {
     public static string AddMember(SecurityScope scope, string role, string member) =>
@@ -183,7 +173,7 @@ public static class SecurityScript
     public static string EnableLogin(string login, bool enabled) =>
         $"ALTER LOGIN {Metadata.Quote(login)} {(enabled ? "ENABLE" : "DISABLE")};";
 
-    /// <summary>The statements in one transaction (all or nothing), in the right database.</summary>
+    /// <summary>The statements in one transaction (all or nothing), in the correct database.</summary>
     public static string Transaction(IEnumerable<string> statements, string? database) =>
         (database != null ? $"USE {Metadata.Quote(database)};\n" : "") +
         "SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n" +

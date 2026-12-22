@@ -7,9 +7,9 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views.Performance;
 
 /// <summary>
-/// The Reads &amp; time tab (Detailed runs): reads per table from STATISTICS IO, sortable by any column, with a
-/// share-of-reads bar; and on the right server CPU / elapsed / compile time from STATISTICS TIME, plus each
-/// statement's own CPU and elapsed time from its actual plan.
+/// The Reads &amp; time tab (Detailed runs). It shows the reads for each table from STATISTICS IO. You can sort by any column, and a
+/// share-of-reads bar shows. On the right, it shows server CPU / elapsed / compile time from STATISTICS TIME, and the
+/// CPU and elapsed time of each statement from its actual plan.
 /// </summary>
 public sealed class ReadsTimeView : DockPanel
 {
@@ -213,7 +213,6 @@ public sealed class ReadsTimeView : DockPanel
         sb.AppendLine(string.Join("\t", Columns.Select(c => c.Title)));
         foreach (var t in io.Tables)
             sb.AppendLine($"{t.Table}\t{t.Scans}\t{t.LogicalReads}\t{t.PhysicalReads}\t{t.ReadAheadReads}\t{t.LobLogicalReads}");
-        try { Clipboard.SetText(sb.ToString()); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
+        ClipboardText.Copy(sb.ToString());
     }
 }

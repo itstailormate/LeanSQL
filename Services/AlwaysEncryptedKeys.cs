@@ -4,9 +4,9 @@ using Microsoft.Data.SqlClient.AlwaysEncrypted.AzureKeyVaultProvider;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Where Always Encrypted column master keys can live. The Windows certificate store works out
-/// of the box; Azure Key Vault needs its provider registered once per process, with a credential
-/// that signs in through the browser the first time a key is needed.
+/// The locations for Always Encrypted column master keys. The Windows certificate store works
+/// without more setup. Azure Key Vault needs its provider registered one time for each process. The provider uses a credential
+/// that signs in through the browser the first time that the app needs a key.
 /// </summary>
 public static class AlwaysEncryptedKeys
 {

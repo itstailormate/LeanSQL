@@ -4,9 +4,9 @@ using System.Text;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// An append-only scratch file in %TEMP%\LeanSQL that Windows deletes when it is closed
-/// (FileOptions.DeleteOnClose), even if the app crashes. Safe to append on one thread while
-/// reading on another.
+/// A scratch file in %TEMP%\LeanSQL. You can only add data to the end. Windows deletes the file when it closes
+/// (FileOptions.DeleteOnClose), also if the app crashes. One thread can add data while
+/// a different thread reads it.
 /// </summary>
 internal sealed class TempStore : IDisposable
 {
@@ -14,7 +14,7 @@ internal sealed class TempStore : IDisposable
     private readonly FileStream _file;
     private readonly BinaryWriter _writer;
     private readonly BinaryReader _reader;
-    private bool _atEnd = true; // skip seeking (which flushes the write buffer) on back-to-back appends
+    private bool _atEnd = true; // do not seek on appends that follow each other, because a seek flushes the write buffer
 
     public TempStore()
     {
@@ -26,7 +26,7 @@ internal sealed class TempStore : IDisposable
         _reader = new BinaryReader(_file, Encoding.UTF8, leaveOpen: true);
     }
 
-    /// <summary>Writes one record; returns where it starts. A failed write leaves no partial record behind.</summary>
+    /// <summary>Writes one record. Returns the start position of the record. If a write fails, no partial record stays.</summary>
     public long Append(Action<BinaryWriter> write)
     {
         lock (_gate)
@@ -40,7 +40,7 @@ internal sealed class TempStore : IDisposable
             }
             catch
             {
-                try { _file.SetLength(start); } catch (IOException) { /* file unusable either way */ }
+                try { _file.SetLength(start); } catch (IOException) { /* the file is not usable, also if this call is successful */ }
                 throw;
             }
             return start;
@@ -57,7 +57,7 @@ internal sealed class TempStore : IDisposable
         }
     }
 
-    /// <summary>Every record in write order. Appends made while iterating are included.</summary>
+    /// <summary>All records in the sequence of the writes. The result also includes appends made during the iteration.</summary>
     public IEnumerable<T> ReadAll<T>(Func<BinaryReader, T> read)
     {
         long position = 0;

@@ -22,7 +22,7 @@
                        HorizontalScrollBarVisibility="Auto"
                        VerticalScrollBarVisibility="Auto" />
 
-        <!-- Hidden until the first run; then folds to its heading (click it, or Ctrl+R); drag its top edge to resize -->
+        <!-- Hidden until the first run. Then it folds to its heading (click it, or push Ctrl+R). Drag its top edge to change the size. -->
         <views:ResultsArea x:Name="ResultsArea" Grid.Row="1" />
     </Grid>
 </UserControl>

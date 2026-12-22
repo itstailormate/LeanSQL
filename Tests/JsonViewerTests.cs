@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The JSON viewer's tree: SQL paths, finding, JSON inside strings, and spotting JSON columns.</summary>
+/// <summary>The tree of the JSON viewer: SQL paths, search, JSON in strings, and the detection of JSON columns.</summary>
 public class JsonViewerTests
 {
     private const string Sample = """

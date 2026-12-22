@@ -1,29 +1,43 @@
 namespace LeanSQL.Services.Plans;
 
-/// <summary>How Execute runs a script: the entries of its split-button menu.</summary>
+/// <summary>How a script runs: the entries of the Execute menu, and the previews of Visual Query.</summary>
 public enum RunMode
 {
-    /// <summary>Just runs it (Execute, F5).</summary>
+    /// <summary>Only runs the script (Execute, F5).</summary>
     Normal,
 
-    /// <summary>Runs it with the actual execution plan (SET STATISTICS XML ON) and client statistics.</summary>
+    /// <summary>Runs the script with the actual execution plan (SET STATISTICS XML ON) and client statistics.</summary>
     Analyzer,
 
-    /// <summary>As <see cref="Analyzer"/>, plus reads per table and CPU / time per statement (SET STATISTICS IO, TIME ON).</summary>
+    /// <summary>
+    /// The same as <see cref="Analyzer"/>, and also the reads for each table and the CPU and time for each statement
+    /// (SET STATISTICS IO, TIME ON).
+    /// </summary>
     Detailed,
 
-    /// <summary>Shows the estimated plan only (SET SHOWPLAN_XML ON): the script is not run.</summary>
-    EstimatedPlan
+    /// <summary>Shows only the estimated plan (SET SHOWPLAN_XML ON). The script does not run.</summary>
+    EstimatedPlan,
+
+    /// <summary>
+    /// The previews of Visual Query: SQL Server returns only the first <see cref="RunModes.PreviewRows"/> rows
+    /// (SET ROWCOUNT). The limit applies to all queries, also to a query with its own TOP and to a SELECT kept as written.
+    /// </summary>
+    Preview
 }
 
-/// <summary>A way to run, as Execute's ▾ menu offers it: its command (name and shortcuts) and a line saying what it adds.</summary>
+/// <summary>
+/// A run mode, as the ▾ menu of Execute shows it: its command (name and shortcuts) and a line that tells what the mode
+/// adds.
+/// </summary>
 public sealed record RunChoice(RunMode Mode, AppCommand Command, string? Detail);
 
 public static class RunModes
 {
+    public const int PreviewRows = 100;
+
     /// <summary>
-    /// Every way to run, in menu order: the one table the Execute menu and the window's shortcuts are built from,
-    /// so a mode can't get a menu entry without a shortcut or the other way round. Names come from the command.
+    /// All run modes of the Execute menu, in menu sequence. The Execute menu and the shortcuts of the window come from this one table.
+    /// Thus, a mode cannot have a menu entry without a shortcut, or a shortcut without a menu entry. The names come from the command.
     /// </summary>
     public static IReadOnlyList<RunChoice> Choices { get; } = new RunChoice[]
     {
@@ -33,9 +47,21 @@ public static class RunModes
         new(RunMode.EstimatedPlan, AppCommand.EstimatedPlan, "safe for UPDATE / DELETE or very long queries")
     };
 
-    /// <summary>Whether the run brings back execution plans.</summary>
-    public static bool WantsPlan(this RunMode mode) => mode != RunMode.Normal;
+    /// <summary>True if the run returns execution plans.</summary>
+    public static bool WantsPlan(this RunMode mode) => mode is RunMode.Analyzer or RunMode.Detailed or RunMode.EstimatedPlan;
 
-    /// <summary>Whether the run's client statistics are shown (they are collected for every run, for the history).</summary>
+    /// <summary>True if the app shows the client statistics of the run. The app collects them for all runs, for the history.</summary>
     public static bool ShowsStatistics(this RunMode mode) => mode is RunMode.Analyzer or RunMode.Detailed;
+
+    /// <summary>The SET statements that a mode switches on before the script and switches off after it.</summary>
+    public static (string[] On, string[] Off) SetOptions(this RunMode mode) => mode switch
+    {
+        RunMode.Analyzer => (new[] { "SET STATISTICS XML ON;" }, new[] { "SET STATISTICS XML OFF;" }),
+        RunMode.Detailed => (new[] { "SET STATISTICS XML ON;", "SET STATISTICS IO, TIME ON;" },
+                             new[] { "SET STATISTICS XML OFF;", "SET STATISTICS IO, TIME OFF;" }),
+        // SHOWPLAN_XML must be the only statement in its batch. While it is on, no statement runs.
+        RunMode.EstimatedPlan => (new[] { "SET SHOWPLAN_XML ON;" }, new[] { "SET SHOWPLAN_XML OFF;" }),
+        RunMode.Preview => (new[] { $"SET ROWCOUNT {PreviewRows};" }, new[] { "SET ROWCOUNT 0;" }),
+        _ => (Array.Empty<string>(), Array.Empty<string>())
+    };
 }

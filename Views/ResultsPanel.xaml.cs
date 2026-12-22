@@ -1,6 +1,4 @@
 using System.Data;
-using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,20 +8,22 @@ using LeanSQL.Services;
 using LeanSQL.Services.Plans;
 using LeanSQL.Views.Performance;
 using Microsoft.Data.SqlClient;
-using Microsoft.Win32;
 
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Runs SQL and shows what comes back: one tab per result set (rows stream in while the query runs)
-/// plus Messages, with Copy with headers and Export CSV. Owns its connection and keeps it open between
-/// runs, like SSMS, so temp tables and SET options survive. Used by query tabs and the query builder.
+/// Runs SQL and shows the results: one tab for each result set (rows come in while the query runs),
+/// and Messages, with Copy with headers and Export CSV. It owns its connection and keeps it open between
+/// runs, the same as SSMS. Thus, temp tables and SET options stay. Query tabs and the query builder use it.
 /// </summary>
 public partial class ResultsPanel : UserControl, IDisposable
 {
     private static readonly Regex ErrorLine = new(@"Line (\d+)", RegexOptions.Compiled);
 
-    /// <summary>UI time spent moving arrived rows into grids per tick, so the window stays responsive at any download speed.</summary>
+    /// <summary>
+    /// The UI time for each tick to move received rows into grids. Thus, the window stays responsive at all download
+    /// speeds.
+    /// </summary>
     private static readonly TimeSpan PumpBudget = TimeSpan.FromMilliseconds(40);
 
     private readonly DispatcherTimer _runTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
@@ -52,7 +52,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         };
     }
 
-    /// <summary>The server to run on, and the database to start in. Call once, before the first run.</summary>
+    /// <summary>The server for the run, and the start database. Call this one time, before the first run.</summary>
     public void Attach(ServerSession session, string database)
     {
         _session = session;
@@ -62,7 +62,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     private ServerSession Session => _session ?? throw new InvalidOperationException("ResultsPanel.Attach wasn't called.");
 
     public string Database { get; private set; } = "";
-    public bool IsRunning { get; private set; }
+    public bool IsRunning => RunState == RunState.Running;
     public bool LastRunFailed { get; private set; }
     public string StatusText { get; private set; } = "Ready";
     public long? LastRowCount { get; private set; }
@@ -74,16 +74,22 @@ public partial class ResultsPanel : UserControl, IDisposable
     private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(5);
     private readonly DispatcherTimer _settleTimer = new() { Interval = SettleTime };
 
-    /// <summary>Running state, counters, status or database changed.</summary>
+    /// <summary>The run state, counters, status or database changed.</summary>
     public event EventHandler? StateChanged;
 
-    /// <summary>A run ended with results or errors (not when cancelled).</summary>
+    /// <summary>A run ended with results or errors (not if the user cancelled it).</summary>
     public event EventHandler? RunFinished;
 
-    /// <summary>Something arrived to look at (a result set, or the messages of a finished run): the host shows the panel if it hid it.</summary>
+    /// <summary>
+    /// There is new data to see (a result set, or the messages of a completed run). If the host hid the panel, it shows
+    /// it.
+    /// </summary>
     public event EventHandler? ContentArrived;
 
-    /// <summary>An error message was double-clicked: the line (1-based, in the script as passed to <see cref="RunAsync"/> plus its line offset).</summary>
+    /// <summary>
+    /// The user double-clicked an error message. The value is the line (1-based, in the script given to
+    /// <see cref="RunAsync"/>, plus its line offset).
+    /// </summary>
     public event EventHandler<int>? ErrorLineActivated;
 
     private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
@@ -91,8 +97,8 @@ public partial class ResultsPanel : UserControl, IDisposable
     // ───────────────────────────── running ─────────────────────────────
 
     /// <summary>
-    /// Runs a script (split on GO), in <paramref name="database"/> when given. Never throws: every failure
-    /// ends up in Messages. <paramref name="lineOffset"/> is added to error line numbers.
+    /// Runs a script (split on GO), in <paramref name="database"/> if given. It never throws an exception: all failures
+    /// go to Messages. The method adds <paramref name="lineOffset"/> to error line numbers.
     /// </summary>
     public async Task RunAsync(string script, int lineOffset = 0, string? database = null, RunMode mode = RunMode.Normal)
     {
@@ -106,10 +112,10 @@ public partial class ResultsPanel : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            // Connecting failed, or something unexpected went wrong (SQL errors in the script are already in the result).
-            // The run must still end, or the tab stays "running" for good and can't be cancelled or closed.
+            // The connection failed, or an unexpected error occurred (SQL errors in the script are already in the result).
+            // The run must still end. If not, the tab stays in the "running" state permanently, and you cannot cancel or close it.
             result = ct.IsCancellationRequested ? QueryRunResult.CancelledBeforeStart() : QueryRunResult.Failed(Describe(ex));
-            DropConnection(); // its state is unknown: the next run opens a fresh one
+            DropConnection(); // its state is unknown: the next run opens a new connection
         }
         finally
         {
@@ -122,23 +128,25 @@ public partial class ResultsPanel : UserControl, IDisposable
         }
         catch (Exception ex) when (!_disposed)
         {
-            // Showing the results failed: the tab still goes back to idle, and says why.
+            // The display of the results failed. The tab still goes back to idle, and it tells the reason.
             GoIdle($"Couldn't show the results ({ex.GetType().Name}): {ex.Message}", RunState.Failed, failed: true);
         }
     }
 
-    /// <summary>A failure for Messages: SQL Server's own words, or the message with its kind for anything else.</summary>
+    /// <summary>A failure for Messages: the text of SQL Server, or for all other failures, the message with its type.</summary>
     private static string Describe(Exception ex) => ex is SqlException ? ex.Message : $"{ex.Message} ({ex.GetType().Name})";
 
-    /// <summary>Cancels the running query, if any. Never throws, so Cancel and closing a tab always work.</summary>
+    /// <summary>
+    /// Cancels the query that runs, if there is one. It never throws an exception. Thus, Cancel and the close of a tab
+    /// always operate.
+    /// </summary>
     public void Cancel() => _run.Cancel();
 
-    /// <summary>The end of every run: no longer running, with this status (and the green / red frame unless Idle).</summary>
+    /// <summary>The end of each run: the run stops, with this status (and the green / red frame, but not for Idle).</summary>
     private void GoIdle(string status, RunState state, bool failed)
     {
         _runTimer.Stop();
         ShowWaiting(false);
-        IsRunning = false;
         LastRunFailed = failed;
         StatusText = status;
         RunState = state;
@@ -152,18 +160,17 @@ public partial class ResultsPanel : UserControl, IDisposable
         var conn = await EnsureOpenAsync(ct);
 
         var maxRows = App.Settings.MaxRowsPerResult;
-        var onResultSet = new Progress<ResultSet>(AddResultTab); // created here, so it reports on the UI thread
+        var onResultSet = new Progress<ResultSet>(AddResultTab); // created here, so that it reports on the UI thread
         var result = await Task.Run(() => QueryRunner.Run(conn, script, lineOffset, maxRows, onResultSet, ct, mode));
 
-        if (conn.State == ConnectionState.Open) Database = conn.Database; // picks up USE statements
-        else DropConnection();                                              // reconnect cleanly next run
-        SqlCatalog.ForgetIfChanged(Session, script);              // new or dropped tables show up in autocomplete
+        if (conn.State == ConnectionState.Open) Database = conn.Database; // gets the changes of USE statements
+        else DropConnection();                                              // connect again cleanly on the next run
+        SqlCatalog.ForgetIfChanged(Session, script);              // new or dropped tables show in autocomplete
         return result;
     }
 
     private void BeginRun()
     {
-        IsRunning = true;
         RunState = RunState.Running;
         _settleTimer.Stop();
         LastRunFailed = false;
@@ -176,14 +183,14 @@ public partial class ResultsPanel : UserControl, IDisposable
         Raise();
     }
 
-    /// <summary>Between the start of a run and its first result set (or its end), the tabs make way for a note.</summary>
+    /// <summary>Between the start of a run and its first result set (or its end), the tabs give their space to a note.</summary>
     private void ShowWaiting(bool waiting)
     {
         WaitingNote.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
         ResultTabs.Visibility = waiting ? Visibility.Hidden : Visibility.Visible;
     }
 
-    /// <summary>While running: moves arrived rows into the grids and updates the live counters.</summary>
+    /// <summary>While a run occurs: moves received rows into the grids and updates the live counters.</summary>
     private void OnRunTick()
     {
         PumpRows(PumpBudget);
@@ -200,14 +207,14 @@ public partial class ResultsPanel : UserControl, IDisposable
         _runTimer.Stop();
         if (_disposed)
         {
-            // The tab was closed mid-run: nothing will show these results, so free them now.
+            // The user closed the tab during the run. Nothing will show these results, so release them now.
             foreach (var rs in result.ResultSets) rs.Dispose();
             return;
         }
 
         ShowWaiting(false);
-        PumpRows(TimeSpan.MaxValue); // whatever is still waiting
-        foreach (var (_, _, grid) in _live) grid.DetectJsonColumns(); // results shorter than the sample
+        PumpRows(TimeSpan.MaxValue); // the rows that still wait
+        foreach (var (_, _, grid) in _live) grid.DetectJsonColumns(); // results that are shorter than the sample
         MessagesList.ItemsSource = result.Messages;
         if (result.HadErrors || _live.Count == 0) ResultTabs.SelectedItem = MessagesTab;
         ShowPerformance(result, mode, script);
@@ -244,9 +251,10 @@ public partial class ResultsPanel : UserControl, IDisposable
     }
 
     /// <summary>
-    /// The one place that puts the panel in a database. With no open connection it's only remembered: the next
-    /// connection opens there. An open connection switches (keeping its #temp tables); where the server doesn't allow
-    /// that (Azure SQL Database), it's closed instead, and the next one opens in the new database.
+    /// The only location that sets the database of the panel. If there is no open connection, the panel only keeps the name. The next
+    /// connection opens in that database. An open connection changes the database (and keeps its #temp tables). If the
+    /// server does not permit
+    /// that (Azure SQL Database), the panel closes the connection, and the next connection opens in the new database.
     /// </summary>
     private async Task UseDatabaseAsync(string database, CancellationToken ct)
     {
@@ -270,7 +278,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         _conn = null;
     }
 
-    /// <summary>Switches the database for the next run (and the open connection, if any).</summary>
+    /// <summary>Changes the database for the next run (and for the open connection, if there is one).</summary>
     public async Task ChangeDatabaseAsync(string database)
     {
         if (IsRunning || database == Database) return;
@@ -287,7 +295,7 @@ public partial class ResultsPanel : UserControl, IDisposable
 
     // ───────────────────────────── results ─────────────────────────────
 
-    /// <summary>Removes the result tabs and frees their data (including temp files).</summary>
+    /// <summary>Removes the result tabs and releases their data (also the temp files).</summary>
     private void ClearResults()
     {
         foreach (var (rs, tab, _) in _live)
@@ -318,7 +326,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         JsonViewer.Visibility = JsonSplitter.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>A result set has started arriving: give it a tab right away; rows follow via <see cref="PumpRows"/>.</summary>
+    /// <summary>A result set starts to come in. Give it a tab immediately. The rows come later through <see cref="PumpRows"/>.</summary>
     private void AddResultTab(ResultSet rs)
     {
         if (_disposed)
@@ -344,7 +352,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         ContentArrived?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Moves arrived rows into the grids, in chunks, until the time budget is spent.</summary>
+    /// <summary>Moves received rows into the grids, in chunks, until the time budget is used.</summary>
     private void PumpRows(TimeSpan budget)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -356,7 +364,7 @@ public partial class ResultsPanel : UserControl, IDisposable
             while (clock.Elapsed < budget && (chunk = rs.Publish(1_000)) > 0) moved += chunk;
             if (moved > 0) grid.RowsAdded();
             var header = ResultHeader(rs, i + 1);
-            if (!Equals(tab.Header, header)) tab.Header = header; // unchanged text: skip the tab's re-layout
+            if (!Equals(tab.Header, header)) tab.Header = header; // only if the text changed, to prevent an unnecessary layout of the tab
         }
         LastRowCount = _live.Sum(l => l.Rs.TotalRows);
     }
@@ -366,7 +374,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         : rs.Truncated ? $"Results {number} ({rs.KeptRows:N0} of {rs.TotalRows:N0})"
         : $"Results {number} ({rs.TotalRows:N0})";
 
-    /// <summary>The grid on screen, or the first one when Messages is showing.</summary>
+    /// <summary>The grid on the screen, or the first grid if Messages shows.</summary>
     private ResultGrid? CurrentGrid() =>
         (ResultTabs.SelectedItem as TabItem)?.Content as ResultGrid
         ?? ResultTabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<ResultGrid>().FirstOrDefault();
@@ -382,23 +390,7 @@ public partial class ResultsPanel : UserControl, IDisposable
                 "Export CSV becomes available once all rows have arrived, so the file is always complete.");
             return;
         }
-        var dlg = new SaveFileDialog { Filter = "CSV file (*.csv)|*.csv", FileName = "results.csv" };
-        if (dlg.ShowDialog() != true) return;
-
-        try
-        {
-            Mouse.OverrideCursor = Cursors.Wait;
-            using var writer = new StreamWriter(dlg.FileName, false, new UTF8Encoding(true));
-            ResultText.WriteCsv(writer, rs);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Warning, "Couldn't export the CSV", ex.Message);
-        }
-        finally
-        {
-            Mouse.OverrideCursor = null;
-        }
+        FileExport.SaveCsv(this, "results.csv", writer => ResultText.WriteCsv(writer, rs));
     }
 
     private void Messages_DoubleClick(object sender, MouseButtonEventArgs e)

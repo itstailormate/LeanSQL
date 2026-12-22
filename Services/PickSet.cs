@@ -1,9 +1,9 @@
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Items picked with Ctrl+click (tables in the Servers view and in the Table Organizer). <c>mark</c> shows or hides an
-/// item's picked look; <c>together</c>, when given, says which items may be picked together: picking one that
-/// doesn't go with the others starts a new set.
+/// Items selected with Ctrl+click (tables in the Servers view and in the Table Organizer). <c>mark</c> shows or hides the
+/// selected look of an item. <c>together</c> (optional) tells which items you can select together. If you select an item that
+/// does not go with the other items, a new set starts.
 /// </summary>
 public sealed class PickSet<T> where T : class
 {
@@ -21,7 +21,7 @@ public sealed class PickSet<T> where T : class
 
     public bool Contains(T item) => _items.Contains(item);
 
-    /// <summary>A Ctrl+click: the first one also takes the item that was already selected, as in Windows Explorer.</summary>
+    /// <summary>A Ctrl+click. The first Ctrl+click also adds the item that was already selected, the same as in Windows Explorer.</summary>
     public void CtrlClick(T clicked, T? current)
     {
         if (_items.Count == 0 && current != null && !ReferenceEquals(current, clicked)) Toggle(current);
@@ -40,7 +40,7 @@ public sealed class PickSet<T> where T : class
         _mark(item, true);
     }
 
-    /// <summary>Drops the picks that no longer pass (e.g. tables removed by an edit).</summary>
+    /// <summary>Removes the selected items that are no longer valid (for example, tables that an edit removed).</summary>
     public void KeepOnly(Func<T, bool> keep)
     {
         foreach (var item in _items.Where(i => !keep(i)).ToList())

@@ -7,9 +7,9 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Execute as a split button: the main part runs normally (F5); the ▾ part opens a menu that runs with the
-/// Performance Analyzer, the detailed one, or only shows the estimated plan. Used in the main toolbar and in
-/// Visual Query's SQL pane. Nothing is left switched on: each menu choice is for that run only.
+/// Execute as a split button. The main part runs the script normally (F5). The ▾ part opens a menu. The menu runs the script with the
+/// Performance Analyzer or with the detailed analyzer, or shows only the estimated plan. The main toolbar and the
+/// SQL pane of Visual Query use this button. No mode stays on: each menu selection is only for that run.
 /// </summary>
 public sealed class ExecuteSplitButton : StackPanel
 {
@@ -18,10 +18,10 @@ public sealed class ExecuteSplitButton : StackPanel
     private Subscriptions? _events;
     private bool _compact;
 
-    /// <summary>A run was asked for, in this mode.</summary>
+    /// <summary>A run request, in this mode.</summary>
     public event EventHandler<RunMode>? Run;
 
-    /// <summary>What the main part's tooltip says Execute does here.</summary>
+    /// <summary>The tooltip text of the main part, which tells what Execute does here.</summary>
     public string Description { get; set; } = "Execute";
 
     public ExecuteSplitButton()
@@ -36,7 +36,7 @@ public sealed class ExecuteSplitButton : StackPanel
         Children.Add(_main);
         Children.Add(_more);
 
-        // Tooltips and the menu name the current shortcuts; listen for changes only while on screen.
+        // Tooltips and the menu show the current shortcuts. Listen for changes only while the button is on the screen.
         Loaded += (_, _) =>
         {
             _events?.Dispose();
@@ -46,7 +46,7 @@ public sealed class ExecuteSplitButton : StackPanel
         Unloaded += (_, _) => _events?.Dispose();
     }
 
-    /// <summary>The smaller look for Visual Query's SQL pane.</summary>
+    /// <summary>The smaller look for the SQL pane of Visual Query.</summary>
     public bool Compact
     {
         get => _compact;
@@ -71,7 +71,7 @@ public sealed class ExecuteSplitButton : StackPanel
         var menu = new ContextMenu { PlacementTarget = this, Placement = PlacementMode.Bottom };
         foreach (var choice in RunModes.Choices)
         {
-            if (choice.Mode == RunMode.EstimatedPlan) menu.Items.Add(new Separator()); // the one that doesn't run
+            if (choice.Mode == RunMode.EstimatedPlan) menu.Items.Add(new Separator()); // the mode that does not run the script
             menu.Items.Add(MenuEntry(choice));
         }
         menu.IsOpen = true;

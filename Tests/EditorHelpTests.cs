@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Autocomplete matching and sources, and the parameter hint's call detection.</summary>
+/// <summary>Autocomplete matches and sources, and the detection of calls for the parameter hint.</summary>
 public class EditorHelpTests
 {
     [Fact]

@@ -9,8 +9,8 @@ using LeanSQL.Services;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// The grid for one result set. Look and behaviour come from the ResultGrid style in App.xaml;
-/// this class only adds what depends on the data: columns, row numbers and copying.
+/// The grid for one result set. The look and the behaviour come from the ResultGrid style in App.xaml.
+/// This class adds only the items that depend on the data: columns, row numbers and copy.
 /// </summary>
 public sealed class ResultGrid : DataGrid
 {
@@ -57,7 +57,7 @@ public sealed class ResultGrid : DataGrid
         };
         MouseDoubleClick += (_, e) =>
         {
-            // Double-clicking a cell of a JSON column opens it in the JSON viewer.
+            // A double-click on a cell of a JSON column opens it in the JSON viewer.
             var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
             if (cell?.DataContext is not { } item || cell.Column == null) return;
             var column = Columns.IndexOf(cell.Column);
@@ -66,12 +66,13 @@ public sealed class ResultGrid : DataGrid
             e.Handled = true;
         };
         PreviewMouseRightButtonDown += OnRightButtonDown;
-        // Dragging a column edge lifts the automatic width cap for that column, so it can be made as wide as needed.
+        // If you drag the edge of a column, the automatic width limit for that column goes away. Then you can make the
+        // column as wide as necessary.
         AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent,
             new System.Windows.Controls.Primitives.DragStartedEventHandler((_, e) =>
             {
                 if ((e.OriginalSource as FrameworkElement)?.TemplatedParent is not System.Windows.Controls.Primitives.DataGridColumnHeader { Column: { } column }) return;
-                // The left edge grip of a header resizes the column before it.
+                // The left edge grip of a header changes the size of the column before it.
                 var index = column.DisplayIndex;
                 foreach (var c in Columns.Where(c => c.DisplayIndex == index || c.DisplayIndex == index - 1)) LiftWidthCap(c);
             }));
@@ -80,10 +81,10 @@ public sealed class ResultGrid : DataGrid
 
     // ───────────────────────────── right-click menu ─────────────────────────────
 
-    /// <summary>The cell the menu was opened on (the right-clicked one), for Copy value and Copy column name.</summary>
+    /// <summary>The cell where the menu opened (the right-clicked cell), for Copy value and Copy column name.</summary>
     private (object Row, int Column)? _menuCell;
 
-    /// <summary>Right-clicking a cell outside the selection selects that cell first, like Excel and SSMS.</summary>
+    /// <summary>A right-click on a cell outside the selection selects that cell first, the same as in Excel and SSMS.</summary>
     private void OnRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         _menuCell = null;
@@ -115,7 +116,7 @@ public sealed class ResultGrid : DataGrid
         value.ToolTip = "The right-clicked cell's whole value, as it is (no tabs or quotes added, never cut short)";
         var name = Item("Copy column name", null, () =>
         {
-            if (_menuCell is { Column: var column } && column >= 0) SetClipboard(Result.Columns[column]);
+            if (_menuCell is { Column: var column } && column >= 0) ClipboardText.Copy(Result.Columns[column]);
         });
         var separator = new Separator();
         menu.Items.Add(separator);
@@ -128,7 +129,7 @@ public sealed class ResultGrid : DataGrid
             withHeaders.InputGestureText = KeyBindings.Text(AppCommand.CopyWithHeaders);
             json.InputGestureText = KeyBindings.Text(AppCommand.OpenJson);
             value.IsEnabled = name.IsEnabled = _menuCell != null;
-            // Offered only for a cell that holds JSON.
+            // Only for a cell that contains JSON.
             var isJson = _menuCell is { } at && at.Column >= 0 && LooksLikeJson(at.Row is string[] cells ? cells[at.Column] : null);
             json.Visibility = separator.Visibility = isJson ? Visibility.Visible : Visibility.Collapsed;
         };
@@ -138,8 +139,8 @@ public sealed class ResultGrid : DataGrid
     // ───────────────────────────── column widths ─────────────────────────────
 
     /// <summary>
-    /// Columns size themselves to their values up to the grid's cap (600 px). Once the user drags a column's
-    /// edge, that column keeps its current width as a starting point and has no cap any more.
+    /// The width of a column agrees with its values, to the limit of the grid (600 px). After the user drags the edge of a column,
+    /// that column keeps its current width as a start point and has no limit.
     /// </summary>
     private static void LiftWidthCap(DataGridColumn column)
     {
@@ -151,7 +152,10 @@ public sealed class ResultGrid : DataGrid
 
     // ───────────────────────────── JSON ─────────────────────────────
 
-    /// <summary>A cell to show in the JSON viewer: row index into the grid's rows, column index into the result's columns.</summary>
+    /// <summary>
+    /// A cell to show in the JSON viewer: the row index in the rows of the grid, and the column index in the columns of
+    /// the result.
+    /// </summary>
     public event EventHandler<(int Row, int Column)>? JsonRequested;
 
     /// <summary>Text columns whose values are JSON (their header shows { }).</summary>
@@ -166,8 +170,8 @@ public sealed class ResultGrid : DataGrid
     }
 
     /// <summary>
-    /// Marks the columns that hold JSON, from the first 20 values that aren't NULL or empty: all of them must
-    /// look like JSON. Runs once, when 20 rows are in (or the result is complete with fewer).
+    /// Marks the columns that contain JSON. It uses the first 20 values that are not NULL or empty. All of them must
+    /// look like JSON. It runs one time, when 20 rows are in the grid (or when the result is complete with fewer rows).
     /// </summary>
     public void DetectJsonColumns()
     {
@@ -183,8 +187,9 @@ public sealed class ResultGrid : DataGrid
     }
 
     /// <summary>
-    /// Starts like an object or array, and parses; a value the grid shows only the start of counts when
-    /// it starts right (reading every long value from disk just to mark a header would be slow).
+    /// True if the value starts like an object or array, and the parse is successful. If the grid shows only the start
+    /// of a value, the value counts
+    /// if it starts correctly. (A read of each long value from the disk only to mark a header is slow.)
     /// </summary>
     public static bool LooksLikeJson(string? value)
     {
@@ -203,7 +208,7 @@ public sealed class ResultGrid : DataGrid
         }
     }
 
-    /// <summary>A column header: the name in a TextBlock (keeps underscores visible), plus { } for a JSON column.</summary>
+    /// <summary>A column header: the name in a TextBlock (this keeps underscores visible), and { } for a JSON column.</summary>
     private static object HeaderFor(string name, bool json)
     {
         var text = new TextBlock { Text = name };
@@ -222,13 +227,13 @@ public sealed class ResultGrid : DataGrid
         return new StackPanel { Orientation = Orientation.Horizontal, Children = { text, badge } };
     }
 
-    /// <summary>The full value of the right-clicked cell (not the grid's 1,000-character preview); NULL copies as empty.</summary>
+    /// <summary>The full value of the right-clicked cell (not the 1,000-character preview of the grid). NULL copies as empty.</summary>
     private void CopyValue()
     {
         if (_menuCell is not { } at || at.Column < 0) return;
         var index = IndexOfRow(at.Row);
         var value = index >= 0 ? Result.FullValue(index, at.Column) : null;
-        SetClipboard(value ?? "");
+        ClipboardText.Copy(value ?? "");
     }
 
     private int IndexOfRow(object row)
@@ -238,12 +243,6 @@ public sealed class ResultGrid : DataGrid
         return -1;
     }
 
-    private static void SetClipboard(string text)
-    {
-        try { Clipboard.SetText(text); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard held by another app; user can retry */ }
-    }
-
     private static T? FindParent<T>(DependencyObject? node) where T : DependencyObject
     {
         while (node != null && node is not T)
@@ -251,10 +250,10 @@ public sealed class ResultGrid : DataGrid
         return node as T;
     }
 
-    /// <summary>Excel's sheet limit (1,048,576 rows) minus a header row.</summary>
+    /// <summary>The sheet limit of Excel (1,048,576 rows) minus a header row.</summary>
     private const long ClipboardRowLimit = 1_048_575;
 
-    /// <summary>Copies the selected cells, or every row of the result when nothing is selected.</summary>
+    /// <summary>Copies the selected cells, or all rows of the result if there is no selection.</summary>
     public void Copy(bool includeHeaders)
     {
         string text;
@@ -288,10 +287,10 @@ public sealed class ResultGrid : DataGrid
                 (position, column) => cells.Contains((Result.Rows[indexes[position]], column)));
         }
 
-        SetClipboard(text);
+        ClipboardText.Copy(text);
     }
 
-    /// <summary>Call after rows were published: widens the row-number column when the count gains a digit.</summary>
+    /// <summary>Call this after rows are published. It makes the row-number column wider when the count gets one more digit.</summary>
     public void RowsAdded()
     {
         DetectJsonColumns();
@@ -301,7 +300,7 @@ public sealed class ResultGrid : DataGrid
         RowHeaderWidth = Math.Max(_minRowHeaderWidth, RowNumberWidth(Result.Rows.Count));
     }
 
-    /// <summary>Width that fits the largest row number in the grid's font, plus room for the header's padding.</summary>
+    /// <summary>The width for the largest row number in the font of the grid, with space for the padding of the header.</summary>
     private double RowNumberWidth(int largest)
     {
         var text = new FormattedText(largest.ToString("N0"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
@@ -310,7 +309,7 @@ public sealed class ResultGrid : DataGrid
         return Math.Ceiling(text.Width) + 28;
     }
 
-    /// <summary>Cell text style that shows NULL in muted italics.</summary>
+    /// <summary>The cell text style that shows NULL in muted italics.</summary>
     private static Style NullAwareTextStyle(int column)
     {
         var style = new Style(typeof(TextBlock), (Style)Application.Current.FindResource("ResultCellText"));

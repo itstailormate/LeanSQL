@@ -2,7 +2,7 @@ using LeanSQL.Services.Analysis;
 
 namespace LeanSQL.Views.Analysis;
 
-/// <summary>One row of the Overview's tables list (bound by the DataGrid; sorted on the numbers, shown formatted).</summary>
+/// <summary>One row of the tables list of the Overview (the DataGrid binds it, sorts on the numbers, and shows formatted values).</summary>
 public sealed class OverviewTableRow
 {
     internal OverviewTableRow(TableLine line)

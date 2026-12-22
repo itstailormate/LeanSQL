@@ -7,18 +7,19 @@ namespace LeanSQL.Views.Editing;
 
 public enum IssueKind { Syntax, UnknownObject, UnknownColumn }
 
-/// <summary>A mistake SmartAssist underlines: where, what, and a likely fix ("Did you mean dbo.Samples?").</summary>
+/// <summary>A mistake that SmartAssist underlines: the location, the problem, and a probable fix ("Did you mean dbo.Samples?").</summary>
 public sealed record Issue(int Offset, int Length, IssueKind Kind, string Message, string Name, string? Suggestion);
 
-/// <summary>What SmartAssist checks, from Settings.</summary>
+/// <summary>The items that SmartAssist checks, from Settings.</summary>
 public sealed record CheckOptions(bool Syntax, bool Names, IReadOnlySet<string> Ignored);
 
 /// <summary>
-/// SmartAssist's checks. Syntax errors come from the parser. Table and column names are checked against the
-/// catalog, only where that is certain: a name of a CTE, a #temp table, a table variable, a table created or
-/// filled (SELECT INTO) earlier in the script, a linked server, or a database whose list can't be read is
-/// never flagged, and a column is only checked against sources that are all known tables. The catalog is
-/// passed in, so it's testable.
+/// The checks of SmartAssist. Syntax errors come from the parser. The app checks table and column names against the
+/// catalog, but only where the result is certain. It never marks these names: a CTE, a #temp table, a table variable, a
+/// table that the script created or
+/// filled (SELECT INTO) earlier, a linked server, or a database whose list it cannot read. It checks a column only
+/// against sources that are all known tables.
+/// The caller gives the catalog. Thus, you can test it.
 /// </summary>
 public static class SmartAssistCheck
 {
@@ -44,7 +45,7 @@ public static class SmartAssistCheck
         var walker = new Walker();
         fragment.Accept(walker);
 
-        // Tables: each name once per database.
+        // Tables: each name one time for each database.
         var known = new Dictionary<NamedTableReference, (string Db, string Schema, string Name)>();
         foreach (var table in walker.Tables)
         {
@@ -55,10 +56,10 @@ public static class SmartAssistCheck
             if (o.SchemaIdentifier == null && o.DatabaseIdentifier == null && walker.LocalNames.Contains(name)) continue;
             if (walker.LocalNames.Contains(Qualified(o))) continue;
             if (o.SchemaIdentifier?.Value is { } schemaName &&
-                (Same(schemaName, "sys") || Same(schemaName, "INFORMATION_SCHEMA"))) continue; // system views aren't listed
+                (Same(schemaName, "sys") || Same(schemaName, "INFORMATION_SCHEMA"))) continue; // system views are not in the list
 
             var db = o.DatabaseIdentifier?.Value ?? database;
-            if (await objects(db) is not { } list) continue; // can't tell
+            if (await objects(db) is not { } list) continue; // the result is not known
             var schema = o.SchemaIdentifier?.Value;
             var match = list.FirstOrDefault(x => Same(x.Name, name) && (schema == null || Same(x.Schema, schema)));
             if (match != null)
@@ -76,7 +77,7 @@ public static class SmartAssistCheck
                 $"Invalid object name {Text(sql, o)}", name, suggestion));
         }
 
-        // Load the known tables' columns side by side (first check after opening a script), not one by one below.
+        // Load the columns of the known tables at the same time (first check after a script opens), not one at a time below.
         if (walker.Columns.Any())
             await Task.WhenAll(known.Values.Distinct().Select(at => columns(at.Db, at.Schema, at.Name)));
 
@@ -96,9 +97,9 @@ public static class SmartAssistCheck
             }
             else if (parts.Count == 1)
             {
-                // Unqualified: only when every source of the innermost SELECT is a known table, and it isn't a
+                // Unqualified columns: only if each source of the innermost SELECT is a known table, and the column is not a
                 // select-list alias (ORDER BY TotalPrice) or a column of an outer SELECT (correlated subquery).
-                if (scopes.Count > 1) continue; // could belong to an outer SELECT (correlated): not worth a false alarm
+                if (scopes.Count > 1) continue; // can be part of an outer SELECT (correlated): a false alarm is not worth it
                 var scope = scopes[0];
                 if (scope.HasUnknownSource || scope.Aliases.Contains(name)) continue;
                 var tables = scope.Tables.ToList();
@@ -127,7 +128,7 @@ public static class SmartAssistCheck
 
     private static string Text(string sql, TSqlFragment f) => sql.Substring(f.StartOffset, f.FragmentLength);
 
-    /// <summary>The word at a parse error (or the one before it at the end of the text), to underline.</summary>
+    /// <summary>The word at a parse error (or the word before it, at the end of the text), to underline.</summary>
     private static (int Start, int Length) WordAt(string sql, int offset)
     {
         offset = Math.Clamp(offset, 0, sql.Length);
@@ -135,7 +136,7 @@ public static class SmartAssistCheck
         while (start < sql.Length && char.IsWhiteSpace(sql[start])) start++;
         if (start >= sql.Length)
         {
-            // Error at the end ("incorrect syntax near the end"): the last word.
+            // An error at the end ("incorrect syntax near the end"): the last word.
             start = sql.Length;
             while (start > 0 && char.IsWhiteSpace(sql[start - 1])) start--;
             var end = start;
@@ -147,7 +148,10 @@ public static class SmartAssistCheck
         return (start, Math.Max(1, stop - start));
     }
 
-    /// <summary>The name closest to <paramref name="name"/>, if it's close enough to be a typo (a third of its letters at most).</summary>
+    /// <summary>
+    /// The name nearest to <paramref name="name"/>, if it is sufficiently near to be a typing error (a maximum of one
+    /// third of its letters).
+    /// </summary>
     public static string? Closest(string name, IEnumerable<string> names)
     {
         string? best = null;
@@ -162,7 +166,7 @@ public static class SmartAssistCheck
         return best;
     }
 
-    /// <summary>Edit distance, with swapped neighbours counting once (Recieved → Received).</summary>
+    /// <summary>The edit distance. Two adjacent letters in the opposite sequence count one time (Recieved → Received).</summary>
     private static int Distance(string a, string b)
     {
         var d = new int[a.Length + 1, b.Length + 1];
@@ -201,7 +205,10 @@ public static class SmartAssistCheck
         public List<NamedTableReference> Tables { get; } = new();
         public List<(ColumnReferenceExpression Column, List<Scope> Scopes)> Columns { get; } = new();
 
-        /// <summary>CTEs and tables the script creates itself (CREATE TABLE, SELECT INTO): not in the catalog yet.</summary>
+        /// <summary>
+        /// The CTEs and tables that the script creates (CREATE TABLE, SELECT INTO). They are not in the catalog at this
+        /// time.
+        /// </summary>
         public HashSet<string> LocalNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public override void Visit(CommonTableExpression node) => LocalNames.Add(node.ExpressionName.Value);
@@ -220,7 +227,7 @@ public static class SmartAssistCheck
 
         public override void Visit(NamedTableReference node) => Tables.Add(node);
 
-        // DATEADD(day, …): "day" parses as a column reference.
+        // DATEADD(day, …): the parser reads "day" as a column reference.
         public override void Visit(FunctionCall node)
         {
             if (node.FunctionName.Value.ToUpperInvariant() is "DATEADD" or "DATEDIFF" or "DATEDIFF_BIG" or "DATEPART" or "DATENAME"

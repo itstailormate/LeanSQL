@@ -1,9 +1,9 @@
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Handlers on LeanSQL's app-wide events (theme, shortcuts, settings, catalog), all removed together by
-/// <see cref="Dispose"/>. A static event holds on to whatever listens to it, so a tab that forgot one
-/// unsubscribe would stay in memory after closing; collecting them here makes that one call.
+/// Handlers on the app-wide events of LeanSQL (theme, shortcuts, settings, catalog). <see cref="Dispose"/> removes
+/// all of them together. A static event keeps a reference to each listener. Thus, if a tab does not unsubscribe one handler,
+/// the tab stays in memory after it closes. This class collects the handlers, so that one call removes all of them.
 /// </summary>
 public sealed class Subscriptions : IDisposable
 {
@@ -31,7 +31,7 @@ public sealed class Subscriptions : IDisposable
         return this;
     }
 
-    /// <summary>Removes every handler added so far; safe to call more than once.</summary>
+    /// <summary>Removes all handlers added until now. You can call it more than one time.</summary>
     public void Dispose()
     {
         foreach (var undo in _undo) undo();

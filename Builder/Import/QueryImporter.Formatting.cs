@@ -4,13 +4,14 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
 
-/// <summary>Formatting wrappers (CONVERT, COALESCE, YEAR, SOMONTH, …) read back into formatting steps.</summary>
+/// <summary>Reads formatting wrappers (CONVERT, COALESCE, YEAR, SOMONTH, …) back into formatting steps.</summary>
 internal sealed partial class QueryImporter
 {
     /// <summary>
-    /// Peels formatting wrappers off an expression, outermost first: x COLLATE c, CONVERT / TRY_CONVERT,
-    /// CAST / TRY_CAST, COALESCE(x, …), DATEPART(unit, x), YEAR / MONTH / DAY(x), EOMONTH(x) and the
-    /// SO… / EO… forms the builder writes. Returns the steps innermost first, and what's inside them.
+    /// Removes the formatting wrappers from an expression, starting with the outermost wrapper. The wrappers are: x
+    /// COLLATE c, CONVERT / TRY_CONVERT,
+    /// CAST / TRY_CAST, COALESCE(x, …), DATEPART(unit, x), YEAR / MONTH / DAY(x), EOMONTH(x), and the
+    /// SO… / EO… forms that the builder writes. Returns the steps (innermost first) and the expression in them.
     /// </summary>
     private (List<FormatStep> Steps, ScalarExpression Core) Unwrap(ScalarExpression e)
     {
@@ -19,7 +20,7 @@ internal sealed partial class QueryImporter
         {
             while (e is ParenthesisExpression { Collation: null } p) e = p.Expression;
 
-            // A column's own COLLATE is the last step; Scope.Column(…, ignoreCollation) then reads the column.
+            // The COLLATE of a column is the last step. Then Scope.Column(…, ignoreCollation) reads the column.
             if (e is PrimaryExpression { Collation: { } collation })
             {
                 outer.Add(new FormatStep { Kind = FormatKind.Collate, Collation = collation.Value });
@@ -39,10 +40,10 @@ internal sealed partial class QueryImporter
         return (outer, e);
     }
 
-    /// <summary>The outermost formatting step of an expression and what it wraps, or nulls.</summary>
+    /// <summary>The outermost formatting step of an expression, and the expression in it. Returns nulls if there is no step.</summary>
     private (FormatStep?, ScalarExpression?) Step(ScalarExpression e)
     {
-        // The SO… / EO… forms first: EOQUARTER is an EOMONTH around a date that isn't a value of its own.
+        // Examine the SO… / EO… forms first. EOQUARTER is an EOMONTH around a date that is not a separate value.
         if (TimePattern(e) is ({ } patternUnit, { } patternValue))
             return (new FormatStep { Kind = FormatKind.Time, Unit = patternUnit }, patternValue);
 
@@ -93,8 +94,8 @@ internal sealed partial class QueryImporter
     }
 
     /// <summary>
-    /// DATEPART's unit as written (upper case). Read from the unit's own text, because the parser doesn't hand every
-    /// unit over as the same kind of item: YEAR comes as a column-style name, ISO_WEEK doesn't.
+    /// The DATEPART unit as written (in upper case). This method reads the text of the unit, because the parser does not give all
+    /// units as the same type of item. YEAR comes as a name of the column type. ISO_WEEK does not.
     /// </summary>
     private static string? UnitName(ScalarExpression unit)
     {
@@ -108,7 +109,10 @@ internal sealed partial class QueryImporter
     private static readonly TimeUnit[] PatternUnits =
         { TimeUnit.SoWeek, TimeUnit.EoWeek, TimeUnit.SoMonth, TimeUnit.SoQuarter, TimeUnit.EoQuarter, TimeUnit.SoYear, TimeUnit.EoYear };
 
-    /// <summary>The SO… / EO… forms the builder writes (e.g. DATEFROMPARTS(YEAR(x), MONTH(x), 1)), matched on their text.</summary>
+    /// <summary>
+    /// The SO… / EO… forms that the builder writes (for example DATEFROMPARTS(YEAR(x), MONTH(x), 1)). The match uses
+    /// their text.
+    /// </summary>
     private (TimeUnit?, ScalarExpression?) TimePattern(ScalarExpression e)
     {
         if (e is not FunctionCall) return (null, null);
@@ -127,8 +131,8 @@ internal sealed partial class QueryImporter
     private static readonly Dictionary<TimeUnit, Regex> TimeRegexes = new();
 
     /// <summary>
-    /// The time form as a pattern: spacing is free, the value is captured where it first appears
-    /// and must repeat as the same text everywhere else.
+    /// The time form as a pattern. Spaces have no effect. The pattern captures the value where it occurs first.
+    /// The value must then occur as the same text in all other positions.
     /// </summary>
     private static Regex TimeRegex(TimeUnit unit)
     {
@@ -150,7 +154,7 @@ internal sealed partial class QueryImporter
         }
     }
 
-    /// <summary>Finds the expression inside a time form by its text (spacing ignored).</summary>
+    /// <summary>Finds the expression in a time form by its text (spaces have no effect).</summary>
     private sealed class ExpressionFinder(QueryImporter importer, string text) : TSqlFragmentVisitor
     {
         public ScalarExpression? Found { get; private set; }

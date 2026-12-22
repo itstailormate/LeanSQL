@@ -29,7 +29,7 @@ internal sealed partial class QueryImporter
                     break;
                 case UnqualifiedJoin cross when cross.UnqualifiedJoinType == UnqualifiedJoinType.CrossJoin:
                     Walk(cross.FirstTableReference);
-                    Leaf(scope, spec, cross.SecondTableReference, leafCount); // unjoined sources are CROSS JOINed
+                    Leaf(scope, spec, cross.SecondTableReference, leafCount); // sources without a join become CROSS JOINs
                     break;
                 case UnqualifiedJoin:
                     throw new KeepWhole("it uses CROSS APPLY or OUTER APPLY");
@@ -40,14 +40,14 @@ internal sealed partial class QueryImporter
         }
         foreach (var reference in spec.FromClause.TableReferences) Walk(reference);
 
-        // Each join hangs off the earlier source its ON clause compares with (the first one, if none).
+        // Attach each join to the earlier source that its ON clause compares with (or to the first source, if there is no such source).
         var block = scope.Block;
         foreach (var (kind, table, on) in joins)
         {
             var conditions = Conditions(scope, on, $"ON of {table.Alias}", subqueries: false, having: false);
             var earlier = block.Tables.Take(block.Tables.IndexOf(table)).ToList();
-            var first = conditions
-                .Where(c => c.Raw == null && c.RightColumn != null)
+            var first = conditions.OfType<ColumnCondition>()
+                .Where(c => c.ComparesColumns)
                 .Select(c => c.Left.Table == table ? c.RightColumn!.Table : c.RightColumn!.Table == table ? c.Left.Table : null)
                 .FirstOrDefault(t => t != null && earlier.Contains(t)) ?? earlier[0];
             block.Joins.Add(new Join { First = first, Second = table, Kind = kind, Conditions = conditions });
@@ -121,7 +121,10 @@ internal sealed partial class QueryImporter
         return table;
     }
 
-    /// <summary>When a table's columns can't be read (a #temp table, no permission): the ones the query names.</summary>
+    /// <summary>
+    /// Use this if the app cannot read the columns of a table (a #temp table, or no permission). It gives the columns
+    /// that the query names.
+    /// </summary>
     private static IReadOnlyList<BuilderColumn> ColumnsNamed(QuerySpecification spec, string alias, string name, bool onlySource)
     {
         var finder = new ColumnFinder();
@@ -140,7 +143,7 @@ internal sealed partial class QueryImporter
 
     // ───────────────────────────── SELECT list ─────────────────────────────
 
-    /// <summary>Adds the output columns; returns what the non-aggregated ones group by.</summary>
+    /// <summary>Adds the output columns. Returns the GROUP BY columns for the columns without an aggregate.</summary>
     private HashSet<string> ImportOutputs(Scope scope, IList<SelectElement> elements)
     {
         var block = scope.Block;
@@ -184,14 +187,14 @@ internal sealed partial class QueryImporter
         return keys;
     }
 
-    /// <summary>A database table whose columns were read from the catalog (not guessed from the query).</summary>
+    /// <summary>A database table. The app read its columns from the catalog (it did not guess them from the query).</summary>
     private bool HasCatalogColumns(BuilderTable table) =>
         table.Kind != SourceKind.Table ||
         _catalog.GetValueOrDefault(SqlImport.Key(table.Database, table.Schema.Length > 0 ? table.Schema : "dbo", table.Name)) != null;
 
     /// <summary>
     /// One SELECT item: a column, an aggregate, a CASE column, or a calculated column as written.
-    /// Formatting wrappers (CONVERT, COALESCE, YEAR, …) around any of these become steps.
+    /// Formatting wrappers (CONVERT, COALESCE, YEAR, …) around these items become steps.
     /// </summary>
     private (OutputColumn Output, string? Key) Output(Scope scope, ScalarExpression e)
     {
@@ -204,7 +207,7 @@ internal sealed partial class QueryImporter
             if (Unwrap(argument) is ({ Count: > 0 } inside, var core) && scope.Column(core, ignoreCollation: true) is { } formatted)
             {
                 var output = new OutputColumn { Ref = formatted, Agg = agg };
-                output.Steps.AddRange(inside); // SUM(COALESCE(x, 0)): formatting before the aggregate, as the builder writes it
+                output.Steps.AddRange(inside); // SUM(COALESCE(x, 0)): the formatting comes before the aggregate. The builder writes it the same way.
                 return (output, null);
             }
             if (argument is ColumnReferenceExpression { ColumnType: ColumnType.Wildcard })
@@ -212,14 +215,14 @@ internal sealed partial class QueryImporter
             return (new OutputColumn { Expression = Text(argument), Agg = agg }, null);
         }
 
-        // CONVERT(…, x), COALESCE(x, …), YEAR(x) …: the value inside, with the wrappers as steps.
-        // Only around a non-aggregated value: the builder formats before aggregating.
+        // CONVERT(…, x), COALESCE(x, …), YEAR(x) …: get the value in the wrappers, and make the wrappers into steps.
+        // Do this only around a value without an aggregate. The builder formats the value before the aggregate.
         if (Unwrap(e) is ({ Count: > 0 } steps, var inner))
         {
             OutputColumn? value =
                 scope.Column(inner, ignoreCollation: true) is { } formattedColumn ? new OutputColumn { Ref = formattedColumn }
                 : inner is SearchedCaseExpression or SimpleCaseExpression && Case(scope, inner) is { } formattedCase ? new OutputColumn { Case = formattedCase }
-                : null; // around anything else (an aggregate, an expression) the whole item stays a calculated column
+                : null; // around other items (an aggregate, an expression), the full item stays a calculated column
             if (value != null)
             {
                 value.Steps.AddRange(steps);
@@ -236,7 +239,10 @@ internal sealed partial class QueryImporter
         return (new OutputColumn { Expression = Text(e) }, SqlKey(e));
     }
 
-    /// <summary>COUNT / COUNT DISTINCT / SUM / AVG / MIN / MAX as a plain aggregate (no OVER, no DISTINCT on the others).</summary>
+    /// <summary>
+    /// COUNT / COUNT DISTINCT / SUM / AVG / MIN / MAX as a plain aggregate (no OVER, and no DISTINCT on the other
+    /// aggregates).
+    /// </summary>
     private static Aggregate? AggregateOf(FunctionCall call)
     {
         if (call.OverClause != null || call.CallTarget != null) return null;
@@ -252,7 +258,7 @@ internal sealed partial class QueryImporter
         };
     }
 
-    /// <summary>A CASE the CASE editor can show: every WHEN made of conditions on columns.</summary>
+    /// <summary>A CASE that the CASE editor can show. Each WHEN contains only conditions on columns.</summary>
     private CaseExpression? Case(Scope scope, ScalarExpression e)
     {
         var result = new CaseExpression();
@@ -262,8 +268,8 @@ internal sealed partial class QueryImporter
                 foreach (var when in searched.WhenClauses)
                 {
                     var conditions = Conditions(scope, when.WhenExpression, context: null, subqueries: false, having: false);
-                    if (conditions.Any(c => c.Raw != null)) return null;
-                    result.Legs.Add(new CaseLeg { When = conditions, Then = ResultText(when.ThenExpression) });
+                    if (conditions.Any(c => c is not ColumnCondition)) return null;
+                    result.Legs.Add(new CaseLeg { When = conditions.Cast<ColumnCondition>().ToList(), Then = ResultText(when.ThenExpression) });
                 }
                 if (searched.ElseExpression != null) result.Else = ResultText(searched.ElseExpression);
                 return result;
@@ -272,7 +278,7 @@ internal sealed partial class QueryImporter
                 foreach (var when in simple.WhenClauses)
                     result.Legs.Add(new CaseLeg
                     {
-                        When = { new Condition { Left = input, Op = CompareOp.Equal, Value = ValueText(when.WhenExpression, input) } },
+                        When = { new ColumnCondition { Left = input, Op = CompareOp.Equal, Value = ValueText(when.WhenExpression, input) } },
                         Then = ResultText(when.ThenExpression)
                     });
                 if (simple.ElseExpression != null) result.Else = ResultText(simple.ElseExpression);
@@ -283,7 +289,10 @@ internal sealed partial class QueryImporter
         }
     }
 
-    /// <summary>A THEN / ELSE value as the CASE editor types it: quoted text and numbers as written, anything else as =SQL.</summary>
+    /// <summary>
+    /// A THEN or ELSE value as the CASE editor types it. Text in quotes and numbers stay as written. All other values
+    /// become =SQL.
+    /// </summary>
     private string ResultText(ScalarExpression e) => e switch
     {
         StringLiteral or IntegerLiteral or NumericLiteral or NullLiteral => Text(e),
@@ -293,9 +302,9 @@ internal sealed partial class QueryImporter
     // ───────────────────────────── conditions ─────────────────────────────
 
     /// <summary>
-    /// A WHERE / HAVING / ON / WHEN condition as a list joined by AND / OR. Written without brackets,
-    /// the list means the same (AND binds tighter than OR either way); a bracketed group the list
-    /// can't express is kept as written.
+    /// A WHERE, HAVING, ON or WHEN condition as a list joined by AND / OR. Without brackets,
+    /// the list has the same meaning (AND binds more strongly than OR, with or without brackets). If the list cannot
+    /// show a group in brackets, the group stays as written.
     /// </summary>
     private List<Condition> Conditions(Scope scope, BooleanExpression e, string? context, bool subqueries, bool having)
     {
@@ -317,12 +326,8 @@ internal sealed partial class QueryImporter
             var condition = Predicate(scope, x, subqueries, having);
             if (condition == null)
             {
-                condition = new Condition
-                {
-                    Left = scope.Block.AllColumns().FirstOrDefault() ?? throw new KeepWhole("a condition can't be shown and the sources have no known columns"),
-                    Raw = Text(x)
-                };
-                if (context != null) _notes.Add($"{_query.Label(scope.Block)} {context}: kept as written: {condition.Raw}");
+                condition = new SqlCondition { Sql = Text(x) };
+                if (context != null) _notes.Add($"{_query.Label(scope.Block)} {context}: kept as written: {Text(x)}");
             }
             condition.Connector = connector;
             list.Add(condition);
@@ -331,8 +336,7 @@ internal sealed partial class QueryImporter
         return list;
     }
 
-    /// <summary>A single comparison the builder can show, or null.</summary>
-    /// <summary>Two columns compared, with one COLLATE (or the same one on both sides).</summary>
+    /// <summary>Two columns compared, with one COLLATE (or the same COLLATE on the two sides).</summary>
     private static (ColumnRef Left, ColumnRef Right, string Collation)? Collated(Scope scope, BooleanComparisonExpression comparison)
     {
         var first = (comparison.FirstExpression as PrimaryExpression)?.Collation?.Value;
@@ -343,6 +347,7 @@ internal sealed partial class QueryImporter
         return (left, right, collation);
     }
 
+    /// <summary>A single condition that the builder can show. Returns null if there is no such condition.</summary>
     private Condition? Predicate(Scope scope, BooleanExpression e, bool subqueries, bool having)
     {
         switch (e)
@@ -361,36 +366,36 @@ internal sealed partial class QueryImporter
                 };
                 if (op == null) return null;
 
-                // a.x = b.y COLLATE c (either side): a column comparison with a collation.
+                // a.x = b.y COLLATE c (on one of the two sides): a column comparison with a collation.
                 if (!having && Collated(scope, comparison) is { } collated)
-                    return new Condition { Left = collated.Left, RightColumn = collated.Right, Op = op.Value, Collation = collated.Collation };
+                    return new ColumnCondition { Left = collated.Left, RightColumn = collated.Right, Op = op.Value, Collation = collated.Collation };
 
                 if (Operand(scope, comparison.FirstExpression, having) is ({ } left, var agg))
                 {
-                    var condition = new Condition { Left = left, Agg = agg, Op = op.Value };
+                    var condition = new ColumnCondition { Left = left, Agg = agg, Op = op.Value };
                     if (!having && scope.Column(comparison.SecondExpression) is { } right) condition.RightColumn = right;
                     else condition.Value = ValueText(comparison.SecondExpression, left, numeric: agg is Aggregate.Count or Aggregate.CountDistinct);
                     return condition;
                 }
-                // value = column: turn it round
+                // value = column: turn the comparison around
                 if (!having && scope.Column(comparison.SecondExpression) is { } column)
-                    return new Condition { Left = column, Op = Mirror(op.Value), Value = ValueText(comparison.FirstExpression, column) };
+                    return new ColumnCondition { Left = column, Op = Mirror(op.Value), Value = ValueText(comparison.FirstExpression, column) };
                 return null;
             }
 
             case BooleanIsNullExpression isNull when Operand(scope, isNull.Expression, having) is ({ } left, var agg):
-                return new Condition { Left = left, Agg = agg, Op = isNull.IsNot ? CompareOp.IsNotNull : CompareOp.IsNull };
+                return new ColumnCondition { Left = left, Agg = agg, Op = isNull.IsNot ? CompareOp.IsNotNull : CompareOp.IsNull };
 
             case LikePredicate like when like.EscapeExpression == null && scope.Column(like.FirstExpression) is { } left:
-                return new Condition { Left = left, Op = like.NotDefined ? CompareOp.NotLike : CompareOp.Like, Value = ValueText(like.SecondExpression, left) };
+                return new ColumnCondition { Left = left, Op = like.NotDefined ? CompareOp.NotLike : CompareOp.Like, Value = ValueText(like.SecondExpression, left) };
 
             case InPredicate @in when scope.Column(@in.Expression) is { } left:
                 if (@in.Subquery != null)
                     return subqueries
-                        ? new Condition { Left = left, Op = @in.NotDefined ? CompareOp.NotInSubquery : CompareOp.InSubquery, Subquery = Subselect(scope.Block, @in.Subquery.QueryExpression) }
+                        ? new SubqueryCondition { Column = left, Not = @in.NotDefined, Subquery = Subselect(scope.Block, @in.Subquery.QueryExpression) }
                         : null;
                 if (@in.Values.Any(v => v is not Literal)) return null;
-                return new Condition
+                return new ColumnCondition
                 {
                     Left = left,
                     Op = @in.NotDefined ? CompareOp.NotIn : CompareOp.In,
@@ -399,7 +404,7 @@ internal sealed partial class QueryImporter
 
             case BooleanTernaryExpression { TernaryExpressionType: BooleanTernaryExpressionType.Between } between
                 when scope.Column(between.FirstExpression) is { } left:
-                return new Condition
+                return new ColumnCondition
                 {
                     Left = left,
                     Op = CompareOp.Between,
@@ -407,18 +412,18 @@ internal sealed partial class QueryImporter
                     Value2 = ValueText(between.ThirdExpression, left)
                 };
 
-            case ExistsPredicate exists when subqueries && scope.Block.AllColumns().FirstOrDefault() is { } any:
-                return new Condition { Left = any, Op = CompareOp.Exists, Subquery = Subselect(scope.Block, exists.Subquery.QueryExpression) };
+            case ExistsPredicate exists when subqueries:
+                return new SubqueryCondition { Subquery = Subselect(scope.Block, exists.Subquery.QueryExpression) };
 
-            case BooleanNotExpression { Expression: ExistsPredicate exists } when subqueries && scope.Block.AllColumns().FirstOrDefault() is { } any:
-                return new Condition { Left = any, Op = CompareOp.NotExists, Subquery = Subselect(scope.Block, exists.Subquery.QueryExpression) };
+            case BooleanNotExpression { Expression: ExistsPredicate exists } when subqueries:
+                return new SubqueryCondition { Not = true, Subquery = Subselect(scope.Block, exists.Subquery.QueryExpression) };
 
             default:
                 return null;
         }
     }
 
-    /// <summary>The left side of a condition: a column, or in HAVING also an aggregate of one.</summary>
+    /// <summary>The left side of a condition: a column. In HAVING, it can also be an aggregate of a column.</summary>
     private static (ColumnRef, Aggregate)? Operand(Scope scope, ScalarExpression e, bool having)
     {
         if (scope.Column(e) is { } column) return (column, Aggregate.None);
@@ -438,16 +443,16 @@ internal sealed partial class QueryImporter
     };
 
     /// <summary>
-    /// A value as the builder types it, so the generated SQL is the same as the original: text
-    /// literals stay quoted as written, numbers stay bare where the column is numeric, and
-    /// everything else (numbers on other columns, functions, expressions) becomes =SQL.
+    /// A value as the builder types it, so that the generated SQL is the same as the original SQL. Text
+    /// literals keep their quotes. Numbers stay bare if the column is numeric.
+    /// All other values (numbers on other columns, functions, expressions) become =SQL.
     /// </summary>
     private string ValueText(ScalarExpression e, ColumnRef column, bool numeric = false)
     {
         if (e is StringLiteral) return Text(e);
         if (e is NullLiteral) return "NULL";
         var text = Text(e);
-        var numericColumn = numeric || SqlGenerator.IsNumericType(column.Table.Column(column.Column)?.Type ?? "");
+        var numericColumn = numeric || TypedValue.IsNumericType(column.Table.Column(column.Column)?.Type ?? "");
         return e is IntegerLiteral or NumericLiteral && numericColumn ? text : "=" + text;
     }
 

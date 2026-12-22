@@ -11,9 +11,10 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// The Schema map tab (§9 of the design): read-only boxes and lines from real foreign keys, Whole database or Around a table
-/// (steps counted separately in each direction), optional guessed links. What to draw is one <see cref="MapRequest"/>, worked
-/// out by <see cref="MapPlan"/> off the UI thread (only the latest request is shown); the side panel is <see cref="MapSidePanel"/>.
+/// The Schema map tab (§9 of the design): read-only boxes and lines from real foreign keys, in Whole database or Around a table mode
+/// (the steps count separately in each direction), with optional guessed links. One <see cref="MapRequest"/> tells what to draw.
+/// <see cref="MapPlan"/> calculates it, not on the UI thread (the tab shows only the latest request). The side panel is
+/// <see cref="MapSidePanel"/>.
 /// </summary>
 internal sealed class SchemaMapView : Grid, IAnalysisView
 {
@@ -28,16 +29,18 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
     private readonly ScrollViewer _scroller;
     private readonly SegmentGroup _modeGroup, _stepsGroup;
 
-    // What the map shows (mode, centre, steps, columns, whether the user chose Whole); the selection and filter only restyle it.
+    // The content of the map (mode, centre, steps, columns, and if the user selected Whole). The selection and the
+    // filter change only its style.
     private MapRequest _request = new(MapMode.Whole, null, 1, MapColumns.Keys, ShowNoLinks: false, UserChoseWhole: false, FirstLook: false);
-    private MapPlan? _plan; // the plan on screen
-    private DatabasePicture? _planFor; // the picture it was drawn for: a different one makes the next drawing a first look
+    private MapPlan? _plan; // the plan on the screen
+    private DatabasePicture? _planFor; // the picture for this drawing: if the picture is different, the next drawing is a first look
     private int? _selected;
     private string _filter = "";
     private int _version;
 
-    // Worked out once per picture and same-prefix setting, on first use (they don't depend on mode or centre); a Lazy, so
-    // safe to read from the background.
+    // The app calculates this one time for each picture and same-prefix setting, at the first use (they do not depend
+    // on mode or centre). It is a Lazy.
+    // Thus, a background thread can read it safely.
     private (DatabasePicture Picture, bool SamePrefix, Lazy<IReadOnlyList<GuessedLink>> Links)? _guessCache;
 
     public SchemaMapView(AnalysisWindow host)
@@ -69,7 +72,7 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
         show.Margin = new Thickness(6, 0, 8, 0);
         bar.Children.Add(show);
         bar.Children.Add(new SegmentGroup(["Names", "Keys", "All columns"], (int)_request.Columns, i => Change(_request with { Columns = (MapColumns)i })));
-        // Zoom: − / + step it, the percentage resets to 100%, Fit shows the whole map (Ctrl+wheel zooms too).
+        // Zoom: − / + change it by one step, the percentage sets it to 100%, Fit shows the full map (Ctrl+wheel also zooms).
         var zoomOut = AnalysisUi.SmallButton("−", () => SetZoom(_zoom.ScaleX / 1.25), "Zoom out (Ctrl+wheel)");
         _zoomText = AnalysisUi.SmallButton("100%", () => SetZoom(1), "Back to 100%");
         _zoomText.MinWidth = 52;
@@ -143,7 +146,7 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
         ("Relationships (CSV)…", () =>
         {
             if (_host.Picture is { } p)
-                AnalysisUi.SaveCsv(this, $"{AnalysisUi.FileSafe(_host.Database)} relationships.csv",
+                FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} relationships.csv",
                     w => AnalysisExport.Relationships(w, p, _side.GuessLinks ? GuessesFor(p).Value : null));
         }),
     ];
@@ -164,7 +167,10 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
         _canvas.Restyle(_selected, _filter);
     }
 
-    /// <summary>Around a table, centred on <paramref name="id"/> (from the Overview, the side panel, a box or the centre box).</summary>
+    /// <summary>
+    /// Around a table, with <paramref name="id"/> in the centre (from the Overview, the side panel, a box or the centre
+    /// box).
+    /// </summary>
     public void Centre(int id)
     {
         _selected = id;
@@ -183,7 +189,7 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
         _zoomText.Content = $"{scale * 100:0}%";
     }
 
-    /// <summary>The whole map in view (never above 100%).</summary>
+    /// <summary>Shows the full map (never more than 100%).</summary>
     private void FitZoom()
     {
         if (_plan?.Scene is not { Boxes.Count: > 0 } scene || _scroller.ViewportWidth <= 0) return;
@@ -205,7 +211,7 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
 
     // ───────────────────────────── modes ─────────────────────────────
 
-    /// <summary>The mode buttons, steps and centre box as the request says (without clicks firing).</summary>
+    /// <summary>Sets the mode buttons, steps and centre box as the request tells (without click events).</summary>
     private void ShowModeControls()
     {
         _modeGroup.Select((int)_request.Mode);
@@ -230,8 +236,8 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
     {
         if (_host.Picture is not { } p) return;
         var version = ++_version;
-        // Until a drawing of this picture is on screen, every request is its first look (so the big-database rule
-        // can't be skipped by changing a setting while the first drawing is still being worked out).
+        // Until a drawing of this picture is on the screen, each request is its first look. Thus, a setting change while the app
+        // still calculates the first drawing cannot skip the large-database rule.
         var firstLook = !ReferenceEquals(_planFor, p);
         var request = _request with { ShowNoLinks = _side.ShowNoLinks, FirstLook = firstLook, GuessIn = App.Settings.AnalysisGuessLinksIn };
         var guesses = _side.GuessLinks ? GuessesFor(p) : null;
@@ -244,8 +250,8 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
         }
         catch (Exception ex)
         {
-            // Nothing awaits this method, so a failure (working it out or drawing it) is shown rather than lost,
-            // unless a newer request has taken over.
+            // No caller waits for this method. Thus, the method shows a failure (in the calculation or the drawing). It does not lose it.
+            // But it shows nothing if a newer request replaced it.
             if (version != _version) return;
             _empty.Text = "Couldn't draw the map: " + ex.Message;
             _empty.Visibility = Visibility.Visible;
@@ -254,7 +260,7 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
 
     private void Draw(DatabasePicture p, MapPlan plan, bool firstLook, int? scrollTo)
     {
-        // A new picture sets the note afresh (the big-database note, or none); later redraws keep it until the mode changes.
+        // A new picture sets the note again (the large-database note, or no note). Later drawings keep the note until the mode changes.
         if (firstLook) _note.Text = plan.Note ?? "";
         _request = _request with { Mode = plan.Mode, Centre = plan.Centre };
         if (plan.Note != null) _selected ??= plan.Centre;
@@ -275,7 +281,10 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
                 System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>The guessed links of <paramref name="p"/> under the current same-prefix setting (made again when either changes).</summary>
+    /// <summary>
+    /// The guessed links of <paramref name="p"/> for the current same-prefix setting (made again when one of the two
+    /// changes).
+    /// </summary>
     private Lazy<IReadOnlyList<GuessedLink>> GuessesFor(DatabasePicture p)
     {
         var samePrefix = App.Settings.AnalysisGuessSamePrefix;
@@ -326,8 +335,8 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
             ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Info, "Nothing to save", "The map has no tables to draw.");
             return;
         }
-        AnalysisUi.SaveFile(this, png ? "PNG picture (*.png)|*.png" : "SVG picture (*.svg)|*.svg",
-            $"{AnalysisUi.FileSafe(_host.Database)} schema map.{(png ? "png" : "svg")}", "Couldn't save the picture", path =>
+        FileExport.Save(this, png ? "PNG picture (*.png)|*.png" : "SVG picture (*.svg)|*.svg",
+            $"{FileExport.SafeName(_host.Database)} schema map.{(png ? "png" : "svg")}", "Couldn't save the picture", path =>
             {
                 if (png) WritePng(scene, path);
                 else File.WriteAllText(path, scene.ToSvg(), new UTF8Encoding(false));
@@ -335,8 +344,8 @@ internal sealed class SchemaMapView : Grid, IAnalysisView
     }
 
     /// <summary>
-    /// The map on the theme's canvas colour, at zoom 1, scaled down by <see cref="MapScene.PngScale"/> so a huge map can't
-    /// exhaust memory.
+    /// The map on the canvas colour of the theme, at zoom 1, made smaller by <see cref="MapScene.PngScale"/>. Thus, a very large map cannot
+    /// use all the memory.
     /// </summary>
     private void WritePng(MapScene scene, string path)
     {

@@ -6,14 +6,14 @@ using System.Windows.Media;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// A pane under an editor or canvas (Visual Query's SQL, the results area of both tabs): it folds to its
-/// heading bar, and dragging its top edge resizes it while the row above gives or takes the room. A pane
-/// can also be hidden altogether (Visual Query's results, until the first run).
+/// A pane below an editor or canvas (the SQL of Visual Query, the results area of the two tabs). It folds to its
+/// heading bar. If you drag its top edge, the pane changes its size, and the row above gives or gets the space. You can
+/// also hide the full pane (the Visual Query results, until the first run).
 /// </summary>
 public sealed class FoldingPane
 {
-    private const double MinBody = 60;     // the smallest a pane opens to
-    private const double MinCanvas = 120;  // what the row above always keeps
+    private const double MinBody = 60;     // the minimum size of an open pane
+    private const double MinCanvas = 120;  // the minimum size that the row above always keeps
 
     private readonly RowDefinition _row;
     private readonly RowDefinition _canvasRow;
@@ -56,7 +56,7 @@ public sealed class FoldingPane
         Apply();
     }
 
-    /// <summary>Shows or hides the whole pane (heading included).</summary>
+    /// <summary>Shows or hides the full pane (with the heading).</summary>
     public void SetShown(bool shown)
     {
         _shown = shown;

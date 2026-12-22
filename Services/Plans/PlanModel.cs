@@ -1,28 +1,28 @@
 namespace LeanSQL.Services.Plans;
 
-/// <summary>One operator of a plan (a RelOp): what it does, what it cost, and how many rows it expected and got.</summary>
+/// <summary>One operator of a plan (a RelOp): its function, its cost, and the number of rows that it expected and got.</summary>
 public sealed class PlanOperator
 {
     public int NodeId { get; init; }
     public required string Physical { get; init; }
     public required string Logical { get; init; }
 
-    /// <summary>The table and index it reads, e.g. "OrderLine.PK_OrderLine"; null for operators that read no object.</summary>
+    /// <summary>The table and index that it reads, for example "OrderLine.PK_OrderLine". Null for operators that read no object.</summary>
     public string? Object { get; init; }
 
-    /// <summary>The cost of this operator and everything under it (the optimizer's units).</summary>
+    /// <summary>The cost of this operator and all operators below it (in the units of the optimizer).</summary>
     public double SubtreeCost { get; init; }
 
-    /// <summary>The cost of this operator alone: its subtree minus its inputs.</summary>
+    /// <summary>The cost of this operator alone: its subtree cost minus the cost of its inputs.</summary>
     public double OwnCost { get; internal set; }
 
-    /// <summary><see cref="OwnCost"/> as a share (0–1) of the statement's cost.</summary>
+    /// <summary><see cref="OwnCost"/> as a part (0–1) of the cost of the statement.</summary>
     public double CostShare { get; internal set; }
 
-    /// <summary>Rows the optimizer expected over all executions.</summary>
+    /// <summary>The rows that the optimizer expected for all executions.</summary>
     public double EstimatedRows { get; init; }
 
-    /// <summary>Rows that came out (actual plans only; summed over threads).</summary>
+    /// <summary>The rows that came out (only actual plans; added for all threads).</summary>
     public long? ActualRows { get; init; }
 
     public long? ActualExecutions { get; init; }
@@ -32,10 +32,13 @@ public sealed class PlanOperator
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
     public List<PlanOperator> Children { get; } = new();
 
-    /// <summary>The rows shown on the arrow out of it: actual when known, else estimated.</summary>
+    /// <summary>The rows that the arrow out of the operator shows: the actual rows if known, if not, the estimated rows.</summary>
     public double Rows => ActualRows ?? EstimatedRows;
 
-    /// <summary>How far off the estimate was (≥ 1, either direction); null without actual rows or with too few rows to matter.</summary>
+    /// <summary>
+    /// The error of the estimate (≥ 1, for an estimate that is too high or too low). Null without actual rows, or if
+    /// there are too few rows to be important.
+    /// </summary>
     public double? Misestimate
     {
         get
@@ -51,7 +54,7 @@ public sealed class PlanOperator
         new[] { this }.Concat(Children.SelectMany(c => c.SelfAndDescendants()));
 }
 
-/// <summary>An index SQL Server would have liked, from the plan's MissingIndexes.</summary>
+/// <summary>An index that SQL Server wants, from the MissingIndexes of the plan.</summary>
 public sealed record MissingIndex(double Impact, string Database, string Schema, string Table,
     IReadOnlyList<string> Equality, IReadOnlyList<string> Inequality, IReadOnlyList<string> Include)
 {
@@ -62,7 +65,7 @@ public sealed record MissingIndex(double Impact, string Database, string Schema,
         $"{Unbracket(Schema)}.{Unbracket(Table)} ({string.Join(", ", Equality.Concat(Inequality).Select(Unbracket))})" +
         (Include.Count > 0 ? $" INCLUDE ({string.Join(", ", Include.Select(Unbracket))})" : "");
 
-    /// <summary>A CREATE INDEX for it: equality columns first, then inequality, the rest included.</summary>
+    /// <summary>A CREATE INDEX for it: equality columns first, then inequality columns. The other columns are included.</summary>
     public string CreateStatement()
     {
         var keys = Equality.Concat(Inequality).ToList();
@@ -77,10 +80,10 @@ public sealed record MissingIndex(double Impact, string Database, string Schema,
 
 public enum FindingKind { Cost, Estimate, Warning, Lookup }
 
-/// <summary>Something in a plan worth a look, pointing at the operator it's about.</summary>
+/// <summary>An item in a plan that is worth a look. It points to the related operator.</summary>
 public sealed record PlanFinding(FindingKind Kind, string Text, PlanOperator? Operator, bool Serious);
 
-/// <summary>One statement's plan.</summary>
+/// <summary>The plan of one statement.</summary>
 public sealed class PlanStatement
 {
     public required string Text { get; init; }
@@ -96,7 +99,7 @@ public sealed class PlanStatement
     public IReadOnlyList<MissingIndex> MissingIndexes { get; init; } = Array.Empty<MissingIndex>();
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
-    /// <summary>The whole ShowPlanXML document it came from (what a .sqlplan file holds).</summary>
+    /// <summary>The full ShowPlanXML document that it came from (the content of a .sqlplan file).</summary>
     public required string DocumentXml { get; init; }
 
     public IReadOnlyList<PlanFinding> Findings => _findings ??= PlanFindings.For(this);

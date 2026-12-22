@@ -6,14 +6,14 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// "Beautify": lays T-SQL out on a consistent grid and uppercases keywords and built-in functions.
-/// It works on the parser's tokens (not its syntax tree), so comments stay exactly where they were
-/// and names (tables, columns, aliases) are never changed. Pure; no UI.
+/// "Beautify": puts T-SQL on a consistent grid and changes keywords and built-in functions to upper case.
+/// It uses the tokens of the parser (not its syntax tree). Thus, comments stay at their positions,
+/// and names (tables, columns, aliases) never change. This has no side effects and no UI.
 /// <list type="bullet">
 /// <item>SELECT / FROM / WHERE / GROUP BY / HAVING / ORDER BY / UNION and each JOIN start a line;</item>
 /// <item>ON and the AND / OR of WHERE, HAVING and ON start an indented line;</item>
-/// <item>SELECT, GROUP BY and ORDER BY lists put one item per line;</item>
-/// <item>subselects in brackets are indented; CASE puts WHEN / ELSE on their own lines.</item>
+/// <item>SELECT, GROUP BY and ORDER BY lists put one item on each line;</item>
+/// <item>subselects in brackets are indented; CASE puts WHEN / ELSE on separate lines.</item>
 /// </list>
 /// </summary>
 public static partial class SqlBeautifier
@@ -35,15 +35,15 @@ public static partial class SqlBeautifier
 
     private sealed class Frame
     {
-        public bool Block;   // statement level or a subselect: clauses lay out here
+        public bool Block;   // statement level or a subselect: the clauses are laid out here
         public bool Sub;     // a subselect in brackets
         public int Indent;
         public Clause Clause;
     }
 
     /// <summary>
-    /// The formatted SQL. Lines after the first start with <paramref name="baseIndent"/> (the indentation
-    /// of the line the selection starts on). Throws <see cref="FormatException"/> if the text can't be read.
+    /// The formatted SQL. The lines after the first line start with <paramref name="baseIndent"/> (the indentation
+    /// of the line where the selection starts). Throws <see cref="FormatException"/> if the method cannot read the text.
     /// </summary>
     public static string Format(string sql, string baseIndent = "")
     {
@@ -95,7 +95,7 @@ public static partial class SqlBeautifier
         return items;
     }
 
-    /// <summary>Keywords always; built-in functions when called; conventional keywords when not used as a name.</summary>
+    /// <summary>Keywords always. Built-in functions when they are called. Conventional keywords when they are not used as a name.</summary>
     private static void Capitalize(List<Item> items)
     {
         for (var i = 0; i < items.Count; i++)
@@ -146,7 +146,7 @@ public static partial class SqlBeautifier
             {
                 if (item.NewlineBefore) w.NewLine(w.Level);
                 w.Emit(item.Text, space: true);
-                breakAfterComment = true; // a -- comment runs to the end of its line
+                breakAfterComment = true; // a -- comment continues to the end of its line
                 continue;
             }
             if (item.Kind == Kind.BlockComment)
@@ -226,7 +226,7 @@ public static partial class SqlBeautifier
         var up = item.Upper;
         var after = prev?.Upper;
 
-        // CASE legs lay out wherever the CASE is, even inside a function's brackets.
+        // The parts of a CASE are laid out at all positions of the CASE, also in the brackets of a function.
         switch (up)
         {
             case "CASE":
@@ -307,7 +307,7 @@ public static partial class SqlBeautifier
         }
     }
 
-    /// <summary>Whether a space goes between two tokens.</summary>
+    /// <summary>True if a space goes between two tokens.</summary>
     private static bool Space(Item? prev, Item cur, Item? beforePrev = null)
     {
         if (prev == null) return false;
@@ -332,7 +332,7 @@ public static partial class SqlBeautifier
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_$#@]*$")]
     private static partial Regex WordPattern();
 
-    /// <summary>Builds the text line by line; a new line is never added twice in a row.</summary>
+    /// <summary>Builds the text one line at a time. The method never adds two new lines one after the other.</summary>
     private sealed class Writer(string baseIndent)
     {
         private readonly StringBuilder _sb = new();
@@ -345,7 +345,7 @@ public static partial class SqlBeautifier
         {
             level = Math.Max(0, level);
             Level = level;
-            if (_sb.Length == 0) return; // the first line continues where the selection starts
+            if (_sb.Length == 0) return; // the first line continues at the start position of the selection
             if (_atLineStart) _sb.Length = _lineStart;
             else
             {

@@ -1,20 +1,23 @@
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>One group of FK-connected tables: object ids per layer, left to right; referenced tables sit further right.</summary>
+/// <summary>
+/// One group of tables connected by FKs: the object IDs for each layer, from left to right. Referenced tables are more
+/// to the right.
+/// </summary>
 public sealed record MapGroup(string Name, IReadOnlyList<IReadOnlyList<int>> Layers)
 {
     public int Count => Layers.Sum(l => l.Count);
 }
 
-/// <summary>What the schema map draws: the groups (largest first) and the tables with no links.</summary>
+/// <summary>The items that the schema map draws: the groups (largest first) and the tables without links.</summary>
 public sealed record SchemaLayout(IReadOnlyList<MapGroup> Groups, IReadOnlyList<int> NoLinks, bool TooBig)
 {
     public int LinkedTables => Groups.Sum(g => g.Count);
 }
 
 /// <summary>
-/// The schema map's structure from real foreign keys, plus guessed links where the Database Analyzer setting says they
-/// count. Self-references are drawn as loops but don't link a table to anything here. Pure.
+/// The structure of the schema map from real foreign keys. It also includes guessed links if the Database Analyzer setting counts them.
+/// The map draws self-references as loops, but they do not link a table to other tables here. Pure.
 /// </summary>
 public static class SchemaGraph
 {
@@ -24,8 +27,8 @@ public static class SchemaGraph
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>
-    /// Child → parent pairs between different tables, each pair once: the real foreign keys, plus <paramref name="guessed"/>
-    /// when guessed links count as links (Database Analyzer setting).
+    /// Child → parent pairs between different tables, each pair one time: the real foreign keys, and also <paramref name="guessed"/>
+    /// if guessed links count as links (a Database Analyzer setting).
     /// </summary>
     private static List<(int Child, int Parent)> Edges(DatabasePicture p, IReadOnlySet<int>? only, IEnumerable<(int Child, int Parent)>? guessed) =>
         p.ForeignKeys.Select(f => (Child: f.ChildId, Parent: f.ParentId))
@@ -34,7 +37,10 @@ public static class SchemaGraph
             .Distinct()
             .ToList();
 
-    /// <summary>Tables referenced by others (self-references don't count): most first, then more rows, then name.</summary>
+    /// <summary>
+    /// Tables that other tables refer to (self-references do not count). Sorted by most references, then by most rows,
+    /// then by name.
+    /// </summary>
     public static IReadOnlyList<(int ObjectId, int Incoming)> MostReferenced(DatabasePicture p, int top = MostReferencedCount) =>
         p.ForeignKeys.Where(f => !f.IsSelf && p.Table(f.ParentId) != null && p.Table(f.ChildId) != null)
             .GroupBy(f => f.ParentId)
@@ -48,9 +54,11 @@ public static class SchemaGraph
     public static SchemaLayout Whole(DatabasePicture p, IEnumerable<(int Child, int Parent)>? guessed = null) => Layout(p, null, guessed);
 
     /// <summary>
-    /// The centre, the tables it reaches following foreign keys outward (what it references, what those reference, …) and,
-    /// separately, inward (what references it, what references those, …), each up to <paramref name="steps"/>. The two
-    /// directions never mix, so tables that merely share a referenced table with the centre stay out.
+    /// The centre, and the tables that it gets to through foreign keys in the outward direction (the tables it refers
+    /// to, the tables that they refer to, …).
+    /// Separately, also the tables in the inward direction (the tables that refer to it, the tables that refer to
+    /// those, …). Each direction goes a maximum of <paramref name="steps"/>.
+    /// The two directions never mix. Thus, tables that only share a referenced table with the centre are not included.
     /// </summary>
     public static IReadOnlySet<int> Around(DatabasePicture p, int centre, int steps, IEnumerable<(int Child, int Parent)>? guessed = null)
     {
@@ -78,7 +86,7 @@ public static class SchemaGraph
         }
     }
 
-    /// <summary>Groups, layers and No links for the whole picture, or for the tables in <paramref name="only"/>.</summary>
+    /// <summary>The groups, layers and No links for the full picture, or for the tables in <paramref name="only"/>.</summary>
     public static SchemaLayout Layout(DatabasePicture p, IReadOnlySet<int>? only = null, IEnumerable<(int Child, int Parent)>? guessed = null)
     {
         var tables = p.Tables.Where(t => only == null || only.Contains(t.ObjectId)).ToList();
@@ -93,7 +101,7 @@ public static class SchemaGraph
         int Find(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
         foreach (var (c, pa) in edges) parent[Find(c)] = Find(pa);
 
-        // Each edge belongs to its child's group; sort them once rather than scanning every edge per group.
+        // Each edge is part of the group of its child. Sort the edges one time. Do not scan all edges for each group.
         var edgesByGroup = edges.ToLookup(e => Find(e.Child));
         var groups = linked.GroupBy(Find)
             .Select(g => BuildGroup(p, g.ToHashSet(), edgesByGroup[g.Key].ToList()))
@@ -119,7 +127,10 @@ public static class SchemaGraph
         return new MapGroup(name, layers.Select(l => (IReadOnlyList<int>)l).ToList());
     }
 
-    /// <summary>Drops the edges that close a cycle (DFS back edges, visiting in object-id order so the result is stable).</summary>
+    /// <summary>
+    /// Removes the edges that close a cycle (DFS back edges). The visit sequence is the object ID, so the result is
+    /// stable.
+    /// </summary>
     private static List<(int Child, int Parent)> WithoutCycles(HashSet<int> members, List<(int Child, int Parent)> edges)
     {
         var next = edges.ToLookup(e => e.Child, e => e.Parent);
@@ -152,7 +163,10 @@ public static class SchemaGraph
         return edges.Where(e => !back.Contains(e)).ToList();
     }
 
-    /// <summary>Longest path from the tables nothing references: a referenced table sits right of everything referencing it.</summary>
+    /// <summary>
+    /// The longest path from the tables that no table refers to. A referenced table is to the right of all tables that
+    /// refer to it.
+    /// </summary>
     private static List<List<int>> Layers(DatabasePicture p, HashSet<int> members, List<(int Child, int Parent)> dag)
     {
         var layer = members.ToDictionary(id => id, _ => 0);
@@ -174,7 +188,10 @@ public static class SchemaGraph
             .ToList();
     }
 
-    /// <summary>Two barycentre sweeps (left to right, then right to left) to cut line crossings between neighbouring layers.</summary>
+    /// <summary>
+    /// Two barycentre passes (left to right, then right to left). They decrease the line crossings between adjacent
+    /// layers.
+    /// </summary>
     private static void Order(List<List<int>> layers, List<(int Child, int Parent)> dag)
     {
         var neighbours = dag.SelectMany(e => new[] { (A: e.Child, B: e.Parent), (A: e.Parent, B: e.Child) })

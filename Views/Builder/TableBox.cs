@@ -8,16 +8,16 @@ using LeanSQL.Builder;
 namespace LeanSQL.Views.Builder;
 
 /// <summary>
-/// One source on the builder canvas (a table, a CTE or a subquery): a header you drag to move
-/// the box, and a row per column with a checkbox (include in SELECT) and its aggregate badge.
-/// Drag a column row onto a column of another box to join.
+/// One source on the builder canvas (a table, a CTE or a subquery). It has a header that you drag to move
+/// the box, and a row for each column with a checkbox (include in SELECT) and its aggregate badge.
+/// To make a join, drag a column row onto a column of a different box.
 /// </summary>
 public sealed class TableBox : Border
 {
     public const double BoxWidth = 270;
     private const double RowHeight = 26;
     private const double HeaderHeight = 34;
-    /// <summary>At most this many column rows are visible; the rest scroll inside the box.</summary>
+    /// <summary>The maximum number of visible column rows. The other rows scroll in the box.</summary>
     private const int VisibleRows = 10;
 
     private readonly QueryBlock _block;
@@ -34,19 +34,19 @@ public sealed class TableBox : Border
 
     public BuilderTable Table { get; }
 
-    /// <summary>The box moved, or its rows shifted (scrolled, compacted): join lines need redrawing.</summary>
+    /// <summary>The box moved, or its rows moved (scrolled, compacted). The join lines must be drawn again.</summary>
     public event EventHandler? AnchorsChanged;
 
-    /// <summary>A column of another table was dropped onto one of this table's columns.</summary>
+    /// <summary>The user dropped a column of a different table onto one of the columns of this table.</summary>
     public event EventHandler<(ColumnRef Dragged, ColumnRef Target)>? ColumnsLinked;
 
     public event EventHandler? RemoveRequested;
     public event EventHandler? RenameRequested;
 
-    /// <summary>Open the CTE or subquery this box reads from on its own canvas.</summary>
+    /// <summary>Opens the CTE or subquery that this box reads from, on its own canvas.</summary>
     public event EventHandler? OpenRequested;
 
-    /// <summary>Rename the subquery this box reads from.</summary>
+    /// <summary>Renames the subquery that this box reads from.</summary>
     public event EventHandler? RenameBlockRequested;
 
     public TableBox(QueryBlock block, BuilderTable table)
@@ -57,20 +57,20 @@ public sealed class TableBox : Border
         CornerRadius = new CornerRadius(8);
         BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "Lean.PanelBg");
-        SetHighlight(false); // the border for this kind of source
+        SetHighlight(false); // the border for this type of source
         Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Opacity = 0.25 };
 
         _compactButton = HeaderButton("", "");
         SyncCompactButton();
         _compactButton.Click += (_, _) =>
         {
-            Table.Compact = !Table.Compact; // kept in the model, so the layout line remembers it
+            Table.Compact = !Table.Compact; // kept in the model, so that the layout line keeps it
             SyncCompactButton();
             BuildRows();
             AnchorsChanged?.Invoke(this, EventArgs.Empty);
         };
 
-        // Wide tables: show at most VisibleRows rows and scroll the rest inside the box.
+        // Wide tables: show a maximum of VisibleRows rows, and scroll the other rows in the box.
         _scroller = new ScrollViewer
         {
             Content = _rows,
@@ -216,7 +216,7 @@ public sealed class TableBox : Border
         return icon;
     }
 
-    /// <summary>The small "CTE" / "SUB" label in front of a block's name.</summary>
+    /// <summary>The small "CTE" / "SUB" label in front of the name of a block.</summary>
     public static Border KindBadge(SourceKind kind)
     {
         var cte = kind == SourceKind.Cte;
@@ -261,7 +261,7 @@ public sealed class TableBox : Border
     // ───────────────────────────── column rows (select, join by drag) ─────────────────────────────
 
     private bool IsJoined(string column) =>
-        _block.Joins.Any(j => j.Conditions.Any(c =>
+        _block.Joins.Any(j => j.Conditions.OfType<ColumnCondition>().Any(c =>
             (c.Left.Table == Table && c.Left.Column == column) ||
             (c.RightColumn?.Table == Table && c.RightColumn.Column == column)));
 
@@ -274,7 +274,7 @@ public sealed class TableBox : Border
         foreach (var column in columns)
         {
             if (Table.Compact && !column.IsPrimaryKey && !_block.IsSelected(Table, column.Name) && !IsJoined(column.Name)) continue;
-            if (_rowFor.ContainsKey(column.Name)) continue; // SELECT * over a join can repeat a name
+            if (_rowFor.ContainsKey(column.Name)) continue; // SELECT * over a join can give the same name two times
             var row = BuildRow(column);
             _rowFor[column.Name] = row;
             _rows.Children.Add(row.Row);
@@ -339,13 +339,13 @@ public sealed class TableBox : Border
         {
             Height = RowHeight,
             Padding = new Thickness(10, 0, 10, 0),
-            Background = Brushes.Transparent, // needed for hit testing (drag and drop)
+            Background = Brushes.Transparent, // necessary for hit tests (drag and drop)
             AllowDrop = true,
             Child = dock,
             ToolTip = "Drag onto a column of another table to join on it"
         };
 
-        // Start a drag from anywhere on the row except the checkbox.
+        // A drag can start at all positions on the row, but not on the checkbox.
         row.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (IsWithin<CheckBox>(e.OriginalSource as DependencyObject)) return;
@@ -363,10 +363,10 @@ public sealed class TableBox : Border
             DragDrop.DoDragDrop(row, new DataObject(typeof(ColumnRef), new ColumnRef(Table, column.Name)), DragDropEffects.Link);
         };
 
-        // Accept a column from another table.
+        // Accept a column from a different table.
         row.DragOver += (_, e) =>
         {
-            if (DraggedColumn(e) is not { } dragged) return; // not ours: let the canvas handle it
+            if (DraggedColumn(e) is not { } dragged) return; // not from this box: the canvas handles it
             e.Effects = dragged.Table != Table ? DragDropEffects.Link : DragDropEffects.None;
             if (dragged.Table != Table) row.SetResourceReference(BackgroundProperty, "Lean.SelectionBrush");
             e.Handled = true;
@@ -385,8 +385,8 @@ public sealed class TableBox : Border
     }
 
     /// <summary>
-    /// The wheel doesn't work during a drag, so hovering a dragged column near the top or bottom
-    /// edge of the list scrolls it, to reach join targets that are out of view.
+    /// The wheel does not operate during a drag. Thus, if you hold a dragged column near the top or bottom
+    /// edge of the list, the list scrolls. Then you can get to join targets that are not visible.
     /// </summary>
     private void AutoScrollWhileDragging(object sender, DragEventArgs e)
     {
@@ -410,7 +410,7 @@ public sealed class TableBox : Border
         return d != null;
     }
 
-    /// <summary>Blue border while a join line of this box is hovered.</summary>
+    /// <summary>A blue border while the mouse is on a join line of this box.</summary>
     public void SetHighlight(bool on)
     {
         if (on)
@@ -428,7 +428,10 @@ public sealed class TableBox : Border
         BorderThickness = new Thickness(Table.Kind == SourceKind.Subquery ? 1.5 : 1);
     }
 
-    /// <summary>Syncs alias, checkboxes and row highlights with the model (no rebuild, so clicks aren't disturbed).</summary>
+    /// <summary>
+    /// Makes the alias, checkboxes and row highlights agree with the model (no new build, so that clicks are not
+    /// interrupted).
+    /// </summary>
     public void RefreshState()
     {
         _aliasText.Text = Table.Alias;
@@ -456,7 +459,7 @@ public sealed class TableBox : Border
     }
 
     /// <summary>
-    /// Rebuild rows when they depend on the model: the compact view (what is selected and joined),
+    /// Builds the rows again if they depend on the model: the compact view (the selected and joined columns),
     /// or a CTE / subquery whose output columns changed.
     /// </summary>
     public void RefreshRows()
@@ -468,8 +471,8 @@ public sealed class TableBox : Border
     }
 
     /// <summary>
-    /// Where a join line attaches: the column's row on the left or right edge, pinned to the top or
-    /// bottom of the list while that row is scrolled out of view; the header if the row isn't shown.
+    /// The attachment point of a join line: the row of the column on the left or right edge. If that row is scrolled out of view, the point
+    /// stays at the top or bottom of the list. If the row is not visible in the box, the point is on the header.
     /// </summary>
     public Point Anchor(string? column, bool rightEdge)
     {

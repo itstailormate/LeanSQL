@@ -8,8 +8,8 @@ namespace LeanSQL.Views;
 
 public partial class AboutWindow : Window
 {
-    /// <summary>The GitHub repository. Empty until the repository is published; the link then shows as not set yet.</summary>
-    private const string SourceUrl = "";
+    /// <summary>The GitHub repository.</summary>
+    private const string SourceUrl = "https://github.com/itstailormate/LeanSQL";
 
     public AboutWindow()
     {
@@ -19,16 +19,8 @@ public partial class AboutWindow : Window
         VersionText.Text = version is null ? "" : $"Version {version.Major}.{version.Minor}.{version.Build}";
         DataText.Text = AppData.Folder;
 
-        if (Uri.TryCreate(SourceUrl, UriKind.Absolute, out var source))
-        {
-            SourceLink.NavigateUri = source;
-            SourceLink.ToolTip = SourceUrl;
-        }
-        else
-        {
-            SourceLink.IsEnabled = false;
-            SourceLink.ToolTip = "Link not set yet";
-        }
+        SourceLink.NavigateUri = new Uri(SourceUrl);
+        SourceLink.ToolTip = SourceUrl;
     }
 
     private void SourceLink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)

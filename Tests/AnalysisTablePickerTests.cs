@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Which tables the schema map's centre search lists for what's typed.</summary>
+/// <summary>The tables that the centre search of the schema map shows for the typed text.</summary>
 public class AnalysisTablePickerTests
 {
     private static readonly TablePicker.Choice[] Tables =
@@ -20,7 +20,7 @@ public class AnalysisTablePickerTests
     [Fact]
     public void Matches_ContainsAnyCase_StartOfTableNameFirst()
     {
-        // "orders" starts ORDERS_ARCHIVE and Orders (after the schema); it's inside the SHOP ones.
+        // "orders" is at the start of ORDERS_ARCHIVE and Orders (after the schema). It is in the middle of the SHOP names.
         Assert.Equal(new[] { "mm.Orders", "ods.ORDERS_ARCHIVE", "ods.SHOP_ORDERS" }, Names("orders"));
     }
 

@@ -11,20 +11,23 @@ namespace LeanSQL.Views;
 public partial class ConnectWindow : Window
 {
     private readonly FavouritesStore _store;
-    private Guid? _editingId;          // set when the form holds a favourite
+    private Guid? _editingId;          // set if the form contains a favourite
     private CancellationTokenSource? _cts;
     private string _typedUser = "";
 
-    /// <summary>The connected server, when the dialog closes with OK.</summary>
+    /// <summary>The connected server, if the dialog closes with OK.</summary>
     public ServerSession? Session { get; private set; }
 
-    /// <summary>The server is already connected as that login: <see cref="Session"/> is the open one, nothing new was opened.</summary>
+    /// <summary>
+    /// The server is already connected with that login. <see cref="Session"/> is the open session. The app did not open
+    /// a new one.
+    /// </summary>
     public bool Reused { get; private set; }
 
     private readonly IReadOnlyCollection<ServerSession> _open;
 
-    /// <param name="open">The connections already open: connecting to one of them again reuses it.</param>
-    /// <param name="server">From the Table Organizer: picks the first favourite for this server, or fills in the server box.</param>
+    /// <param name="open">The connections that are already open. A new connection to one of them uses it again.</param>
+    /// <param name="server">From the Table Organizer: selects the first favourite for this server, or fills in the server box.</param>
     public ConnectWindow(FavouritesStore store, IReadOnlyCollection<ServerSession> open, string? server = null)
     {
         InitializeComponent();
@@ -133,7 +136,7 @@ public partial class ConnectWindow : Window
     private int SelectedPacketSize =>
         PacketSizeBox.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var size) ? size : 0;
 
-    /// <summary>Selects the closest listed size (favourites may hold any value).</summary>
+    /// <summary>Selects the nearest size in the list (favourites can contain any value).</summary>
     private void SetPacketSize(int size) =>
         PacketSizeBox.SelectedItem = PacketSizeBox.Items.OfType<ComboBoxItem>()
             .OrderBy(i => Math.Abs(int.Parse((string)i.Tag) - size)).First();
@@ -153,7 +156,7 @@ public partial class ConnectWindow : Window
 
     private void Auth_Checked(object sender, RoutedEventArgs e)
     {
-        if (UserBox == null) return; // fired during InitializeComponent
+        if (UserBox == null) return; // occurs during InitializeComponent
         UpdateAuthFields();
     }
 
@@ -255,7 +258,7 @@ public partial class ConnectWindow : Window
     {
         if (Busy) return false;
 
-        // One connection per server and login: hand back the open one (the main window refreshes it).
+        // One connection for each server and login: return the open connection (the main window refreshes it).
         if (_open.FirstOrDefault(s => s.Profile.SameConnectionAs(p)) is { } existing)
         {
             if (saveFavourite) SaveFavourite(p, password);
@@ -287,7 +290,7 @@ public partial class ConnectWindow : Window
         if (saveFavourite) SaveFavourite(p, password);
 
         EndBusy();
-        if (!IsVisible) return false; // window was closed while connecting
+        if (!IsVisible) return false; // the window was closed during the connection
         Session = session;
         DialogResult = true;
         return true;

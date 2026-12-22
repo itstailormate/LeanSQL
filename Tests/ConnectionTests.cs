@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>One connection per server and login: when a new connect is the same as an open one.</summary>
+/// <summary>One connection for each server and login: when a new connection is the same as an open connection.</summary>
 public class ConnectionTests
 {
     private static ConnectionProfile P(string server, AuthKind auth = AuthKind.Windows, string user = "") =>

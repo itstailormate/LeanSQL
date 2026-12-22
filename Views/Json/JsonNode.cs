@@ -8,9 +8,9 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Json;
 
 /// <summary>
-/// One value in the JSON viewer's tree. Children are made the first time they're asked for, so a large
-/// document costs only what is opened. The documents behind the elements belong to the viewer, which
-/// disposes them when it shows another value.
+/// One value in the tree of the JSON viewer. The app makes the children the first time that a caller asks for them. Thus, a large
+/// document uses only the resources for the opened parts. The viewer owns the documents of the elements. It
+/// disposes them when it shows a different value.
 /// </summary>
 public sealed partial class JsonNode : INotifyPropertyChanged
 {
@@ -39,21 +39,24 @@ public sealed partial class JsonNode : INotifyPropertyChanged
     public string? Name { get; }
     public int? Index { get; }
 
-    /// <summary>The SQL JSON path, e.g. $.tests[0]."unit price".</summary>
+    /// <summary>The SQL JSON path, for example $.tests[0]."unit price".</summary>
     public string Path { get; }
 
-    /// <summary>Inside JSON that was stored as a string in another JSON value: its path isn't reachable with one SQL call.</summary>
+    /// <summary>
+    /// True if the value is in JSON that was stored as a string in a different JSON value. One SQL call cannot get to
+    /// its path.
+    /// </summary>
     public bool InsideString { get; }
 
     public JsonValueKind Kind => _element.ValueKind;
     public bool IsContainer => Kind is JsonValueKind.Object or JsonValueKind.Array;
     public JsonElement Element => _element;
 
-    /// <summary>"tests", "0", or the root's "JSON".</summary>
+    /// <summary>"tests", "0", or "JSON" for the root.</summary>
     public string Key => Name ?? (Index is { } i ? i.ToString() : InsideString ? "parsed" : "JSON");
     public bool IsArrayItem => Index != null;
 
-    /// <summary>A scalar as JSON shows it ("text", 12.5, true, null); for a container, its size: { 3 } or [ 12 ].</summary>
+    /// <summary>A scalar as JSON shows it ("text", 12.5, true, null). For a container, its size: { 3 } or [ 12 ].</summary>
     public string ValueText => Kind switch
     {
         JsonValueKind.Object => $"{{ {_element.EnumerateObject().Count()} }}",
@@ -110,7 +113,7 @@ public sealed partial class JsonNode : INotifyPropertyChanged
         }
     }
 
-    /// <summary>A string that holds JSON (an object or array), not yet opened as JSON.</summary>
+    /// <summary>A string that contains JSON (an object or array), not yet opened as JSON.</summary>
     public bool CanParseInner => Kind == JsonValueKind.String && _children == null && (_holdsJson ??= Probe());
 
     private bool? _holdsJson;
@@ -121,7 +124,7 @@ public sealed partial class JsonNode : INotifyPropertyChanged
         return doc != null;
     }
 
-    /// <summary>Opens a string's JSON as this node's one child.</summary>
+    /// <summary>Opens the JSON of a string as the only child of this node.</summary>
     public void ParseInner()
     {
         if (Kind != JsonValueKind.String || InnerDocument() is not { } doc) return;
@@ -149,7 +152,7 @@ public sealed partial class JsonNode : INotifyPropertyChanged
         _ => Array.Empty<JsonNode>()
     };
 
-    /// <summary>.name, or ."odd name" when it isn't a plain identifier (SQL Server's path syntax).</summary>
+    /// <summary>.name, or ."odd name" if it is not a plain identifier (the path syntax of SQL Server).</summary>
     private static string Member(string name) =>
         PlainName().IsMatch(name) ? "." + name : ".\"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
@@ -168,7 +171,10 @@ public sealed partial class JsonNode : INotifyPropertyChanged
 
     private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max] + "…";
 
-    /// <summary>Opens every node down to <paramref name="budget"/> nodes (a huge document stays usable); returns what's left.</summary>
+    /// <summary>
+    /// Opens all nodes, to a maximum of <paramref name="budget"/> nodes (thus, a very large document stays usable).
+    /// Returns the remaining budget.
+    /// </summary>
     public int ExpandAll(int budget)
     {
         if (!IsContainer && _children == null) return budget;
@@ -189,7 +195,7 @@ public sealed partial class JsonNode : INotifyPropertyChanged
         if (Parent != null) IsExpanded = false;
     }
 
-    /// <summary>Nodes whose key or value contains <paramref name="text"/>, in document order (inside opened strings too).</summary>
+    /// <summary>The nodes whose key or value contains <paramref name="text"/>, in document sequence (also in opened strings).</summary>
     public IEnumerable<JsonNode> Find(string text)
     {
         if (Parent != null && (Key.Contains(text, StringComparison.OrdinalIgnoreCase) ||

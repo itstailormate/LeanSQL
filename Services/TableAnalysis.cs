@@ -6,7 +6,7 @@ public sealed record TableOverview(
     long Rows, int Partitions, long ReservedKb, long DataKb, long IndexKb,
     DateTime Created, DateTime SchemaChanged, string? Temporal);
 
-/// <summary>A column of the analyzed table; the profile fields stay null until "Profile columns" runs.</summary>
+/// <summary>A column of the analyzed table. The profile fields stay null until "Profile columns" runs.</summary>
 public sealed record ColumnDetail(
     int Ordinal, string Name, string Type, bool Nullable, bool IsPrimaryKey, string? References,
     bool IsIdentity, string? Default, string? Computed, bool Comparable)
@@ -22,7 +22,7 @@ public sealed record ColumnDetail(
     public string Key => (IsPrimaryKey ? "PK" : "") + (IsPrimaryKey && References != null ? ", " : "") +
                          (References != null ? $"FK → {References}" : "");
 
-    /// <summary>Identity, default or computed definition, whichever applies.</summary>
+    /// <summary>The identity, default or computed definition (the one that applies).</summary>
     public string? Extra => IsIdentity ? "identity" : Computed != null ? $"= {Computed}" : Default;
 }
 
@@ -48,13 +48,13 @@ public sealed record ProfileResult(long RowsScanned, IReadOnlyList<ColumnDetail>
 public sealed record TopValue(string? Value, long Count, double Percent);
 
 /// <summary>
-/// Facts about one table, from the catalog (instant, no table scan) and, on request, from
-/// the data itself (profiling). Row counts and sizes come from sys.partitions /
-/// sys.allocation_units, which needs no special permissions.
+/// Facts about one table. They come from the catalog (immediately, with no table scan) and, if the user asks, from
+/// the data (profiling). Row counts and sizes come from sys.partitions and
+/// sys.allocation_units. These need no special permissions.
 /// </summary>
 public static class TableAnalysis
 {
-    // Types that can't be compared, sorted or grouped: no distinct / min / max / top values for these.
+    // Types that you cannot compare, sort or group. These types get no distinct, min, max or top values.
     private static readonly HashSet<string> NotComparable = new(StringComparer.OrdinalIgnoreCase)
         { "text", "ntext", "image", "xml", "geography", "geometry", "hierarchyid" };
 
@@ -179,8 +179,8 @@ public static class TableAnalysis
     }
 
     /// <summary>
-    /// Null count, distinct count, min and max for every column, in one pass over the data.
-    /// <paramref name="sampleRows"/> limits the scan to the first N rows as stored (fast); null scans the whole table.
+    /// The null count, distinct count, min and max for each column, in one pass over the data.
+    /// <paramref name="sampleRows"/> limits the scan to the first N rows as stored (fast). If null, the scan reads the full table.
     /// </summary>
     public static async Task<ProfileResult> ProfileAsync(ServerSession session, string database, string schema, string table,
         IReadOnlyList<ColumnDetail> columns, int? sampleRows, CancellationToken ct)
@@ -192,7 +192,7 @@ public static class TableAnalysis
             parts.Add($"SUM(CAST(CASE WHEN {col} IS NULL THEN 1 ELSE 0 END AS bigint))");
             if (c.Comparable)
             {
-                // MIN/MAX don't accept bit; compare it as a number.
+                // MIN and MAX do not accept bit. Compare it as a number.
                 var comparable = c.Type == "bit" ? $"CAST({col} AS tinyint)" : col;
                 parts.Add($"COUNT_BIG(DISTINCT {col})");
                 parts.Add($"MIN({comparable})");
@@ -214,7 +214,7 @@ public static class TableAnalysis
         var i = 1;
         foreach (var c in columns)
         {
-            var nulls = r.IsDBNull(i) ? 0 : r.GetInt64(i); // NULL only when the table is empty
+            var nulls = r.IsDBNull(i) ? 0 : r.GetInt64(i); // NULL only if the table is empty
             i++;
             var p = c with { NullCount = nulls, NullPercent = rows == 0 ? 0 : 100.0 * nulls / rows };
             if (c.Comparable)
@@ -232,7 +232,7 @@ public static class TableAnalysis
         return new ProfileResult(rows, profiled);
     }
 
-    /// <summary>The most frequent values of one column (same sample rule as profiling).</summary>
+    /// <summary>The most frequent values of one column (the sample rule is the same as for profiling).</summary>
     public static async Task<IReadOnlyList<TopValue>> TopValuesAsync(ServerSession session, string database, string schema, string table,
         ColumnDetail column, int? sampleRows, int top, CancellationToken ct)
     {
@@ -260,7 +260,7 @@ public static class TableAnalysis
         return values;
     }
 
-    /// <summary>FROM clause: the table, or its first @sample rows as stored.</summary>
+    /// <summary>The FROM clause: the table, or its first @sample rows as stored.</summary>
     private static string Source(string schema, string table, int? sampleRows)
     {
         var name = Metadata.Quote(schema) + "." + Metadata.Quote(table);

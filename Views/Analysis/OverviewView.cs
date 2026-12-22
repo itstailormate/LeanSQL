@@ -12,7 +12,7 @@ namespace LeanSQL.Views.Analysis;
 
 /// <summary>
 /// The Overview tab (§8 of the design): tiles, data volume treemap, largest tables, breakdown, column types, findings, and the
-/// tables list with the selected table's columns. Clicking a group, type or finding filters the list; nothing queries again.
+/// tables list with the columns of the selected table. A click on a group, type or finding filters the list. No new query runs.
 /// </summary>
 internal sealed class OverviewView : Grid, IAnalysisView
 {
@@ -135,19 +135,19 @@ internal sealed class OverviewView : Grid, IAnalysisView
         host.Events.OnThemeChanged((_, _) => _treemap.ThemeChanged());
     }
 
-    /// <summary>A table chosen here (double-click, or the menu) to centre the schema map on.</summary>
+    /// <summary>A table selected here (double-click, or the menu). The schema map puts this table in its centre.</summary>
     public event EventHandler<int>? ShowOnMapRequested;
 
     public IReadOnlyList<(string Label, Action Run)> ExportChoices =>
     [
         ("Column rows (one row per column, all tables)…", () =>
         {
-            if (_host.Picture is { } p) AnalysisUi.SaveCsv(this, $"{AnalysisUi.FileSafe(_host.Database)} columns.csv", w => AnalysisExport.ColumnRows(w, p));
+            if (_host.Picture is { } p) FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} columns.csv", w => AnalysisExport.ColumnRows(w, p));
         }),
         ("Table summary (the tables list as shown)…", () =>
         {
             var lines = _tables.Items.OfType<OverviewTableRow>().Select(r => r.Line).ToList();
-            AnalysisUi.SaveCsv(this, $"{AnalysisUi.FileSafe(_host.Database)} tables.csv", w => AnalysisExport.TableSummary(w, lines));
+            FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} tables.csv", w => AnalysisExport.TableSummary(w, lines));
         }),
     ];
 
@@ -293,7 +293,7 @@ internal sealed class OverviewView : Grid, IAnalysisView
             : $"Tables ({AnalysisUi.Count(lines.Count)} of {AnalysisUi.Count(p.Tables.Count)})";
 
         var selected = rows.FirstOrDefault(r => r.Id == _selectedId);
-        // Picked (treemap, Largest tables), but the filters hide it: keep showing its columns and say why.
+        // Selected (treemap, Largest tables), but the filters hide it. Continue to show its columns and tell the reason.
         var hidden = selected == null && _selectedId is { } id ? p.Table(id) : null;
         RenderFilterChips(hidden);
 
@@ -345,7 +345,7 @@ internal sealed class OverviewView : Grid, IAnalysisView
         _filterChips.Visibility = _filterChips.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Selects a table in the list (clearing filters that hide it).</summary>
+    /// <summary>Selects a table in the list (and clears the filters that hide it).</summary>
     private void Select(int id)
     {
         _selectedId = id;
@@ -401,14 +401,17 @@ internal sealed class OverviewView : Grid, IAnalysisView
         return g;
     }
 
-    /// <summary>A scrolling list; the content keeps clear of the app's overlay scrollbar so values on the right stay readable.</summary>
+    /// <summary>
+    /// A list that scrolls. The content stays away from the overlay scrollbar of the app. Thus, the values on the right
+    /// stay readable.
+    /// </summary>
     private static ScrollViewer Scroll(FrameworkElement content)
     {
         content.Margin = new Thickness(0, 0, 12, 0);
         return new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
-    /// <summary>Label on the left, value on the right, a share bar underneath.</summary>
+    /// <summary>A label on the left, a value on the right, and a share bar below.</summary>
     private static UIElement BarRow(string label, double share, string value)
     {
         var grid = new Grid();

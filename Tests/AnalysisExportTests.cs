@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Foreign key flags on the schema map, and the analysis window's CSV exports.</summary>
+/// <summary>The foreign key flags on the schema map, and the CSV exports of the analysis window.</summary>
 public class AnalysisExportTests
 {
     private static AnalysedTable T(int id, string schema, string name, long rows = 0, params AnalysedColumn[] cols) =>

@@ -5,13 +5,14 @@ using Microsoft.Win32;
 
 namespace LeanSQL.Views;
 
-/// <summary>Saving a tab's SQL to a .sql file: the one Save / Save as flow both kinds of tab use.</summary>
+/// <summary>Saves the SQL of a tab to a .sql file: the one Save / Save as flow that the two types of tab use.</summary>
 public static class SqlFile
 {
     /// <summary>
-    /// Writes <paramref name="text"/> (UTF-8 with BOM, like SSMS) to <paramref name="path"/>, asking for a file first
-    /// when there is none yet or <paramref name="saveAs"/> is set. Returns the path saved to; null if cancelled or failed
-    /// (a failure has already been shown).
+    /// Writes <paramref name="text"/> (UTF-8 with BOM, the same as SSMS) to <paramref name="path"/>. It asks for a file first
+    /// if there is no file, or if <paramref name="saveAs"/> is set. Returns the path of the saved file. Returns null if
+    /// the user cancelled or the save failed
+    /// (the app already showed the failure).
     /// </summary>
     public static string? Save(DependencyObject owner, string? path, string defaultName, string text, bool saveAs)
     {

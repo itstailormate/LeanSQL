@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Keyboard shortcuts: written and read back, and which ones can't be bound.</summary>
+/// <summary>Keyboard shortcuts: the write and read back, and the shortcuts that you cannot assign.</summary>
 public class ShortcutTests
 {
     [Theory]

@@ -1,15 +1,17 @@
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>A link the schema map guesses from names; never a real foreign key, never moves the layout.</summary>
+/// <summary>A link that the schema map guesses from names. It is never a real foreign key, and it never moves the layout.</summary>
 public sealed record GuessedLink(int ChildId, int ChildColumn, int ParentId, int ParentColumn, int Score, string Reason);
 
 /// <summary>
-/// Guesses links from column names to tables keyed on one column (§9 of the design; date / time key columns don't count):
-/// the key's own name (95), or for a bare ID key the table name + Id / _Id (90); singular/plural form −5, table name
-/// without its app prefix −10, same schema +5, child column indexed +5, more than one table matching −25; capped at 100.
-/// Never: a type mismatch, a column that has a real foreign key, a column that is its own table's single-column primary
-/// key, a pair a real foreign key already joins (either way), the column's own table, generic names. Only
-/// <see cref="DrawFrom"/> or more is returned. Pure.
+/// Guesses links from column names to tables with a key on one column (§9 of the design; date and time key columns are not used).
+/// The scores: the name of the key itself (95), or for a bare ID key, the table name + Id / _Id (90). Singular/plural
+/// form −5. The table name
+/// without its app prefix −10. Same schema +5. Child column with an index +5. More than one matching table −25. The maximum is 100.
+/// There is never a link for: a type mismatch, a column with a real foreign key, a column that is the single-column primary
+/// key of its own table, a pair that a real foreign key already joins (in one of the two directions), the own table of
+/// the column, generic names.
+/// The method returns only scores of <see cref="DrawFrom"/> or more. Pure.
 /// </summary>
 public static class LinkGuesser
 {
@@ -20,13 +22,13 @@ public static class LinkGuesser
 
     private static readonly HashSet<string> Generic = new(GenericNames, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Date and time types: never a key column for guessing.</summary>
+    /// <summary>Date and time types. They are never a key column for guessing.</summary>
     private static readonly HashSet<string> DateTypes = new(StringComparer.OrdinalIgnoreCase)
         { "date", "time", "datetime", "datetime2", "smalldatetime", "datetimeoffset" };
 
     /// <summary>
-    /// Each table's key for guessing: its primary key without date / time columns, when exactly one column is left. So a
-    /// history table keyed on (EndDate, PERSONID) is keyed on PERSONID; a key of dates only is no key.
+    /// The key of each table for guessing: its primary key without date and time columns, if exactly one column stays. Thus, a
+    /// history table with the key (EndDate, PERSONID) gets the key PERSONID. A key with only dates is not a key.
     /// </summary>
     private static IEnumerable<(AnalysedTable Table, AnalysedColumn Key)> Keys(DatabasePicture p)
     {
@@ -38,11 +40,11 @@ public static class LinkGuesser
         }
     }
 
-    /// <summary>A name that points at a parent key, with its base score and the words for the reason.</summary>
+    /// <summary>A name that points to a parent key, with its base score and the words for the reason.</summary>
     private sealed record Target(AnalysedTable Table, AnalysedColumn Key, int Score, string Reason);
 
-    /// <param name="samePrefixOnly">Only between tables with the same app prefix (Database Analyzer setting); the
-    /// "more than one table could match" penalty then only counts tables of that prefix too.</param>
+    /// <param name="samePrefixOnly">Only between tables with the same app prefix (a Database Analyzer setting). Then the
+    /// penalty "more than one table can match" also counts only tables with that prefix.</param>
     public static IReadOnlyList<GuessedLink> Guess(DatabasePicture p, bool samePrefixOnly = false)
     {
         var targets = new Dictionary<string, List<Target>>(StringComparer.OrdinalIgnoreCase);
@@ -68,10 +70,10 @@ public static class LinkGuesser
         }
 
         var hasFk = p.ForeignKeys.SelectMany(f => f.Columns.Select(c => (f.ChildId, c.Child))).ToHashSet();
-        // A table's own key is the "one" side of anything it shares a name with, never a pointer: without this, tables
-        // sharing a key name (1:1 extension tables, RowId everywhere) get 100% guesses both ways.
+        // The key of a table is always the "one" side of a shared name, never a pointer. Without this rule, tables
+        // that share a key name (1:1 extension tables, RowId in all tables) get 100% guesses in the two directions.
         var ownKey = keys.Select(k => (k.Table.ObjectId, k.Key.Ordinal)).ToHashSet();
-        // Column pairs a real foreign key already joins, either way round.
+        // Column pairs that a real foreign key already joins, in one of the two directions.
         var realPairs = p.ForeignKeys.SelectMany(f => f.Columns.SelectMany(c => new[]
             { (f.ChildId, c.Child, f.ParentId, c.Parent), (f.ParentId, c.Parent, f.ChildId, c.Child) })).ToHashSet();
         var indexedFirst = p.Indexes.Where(i => i.KeyColumnIds.Count > 0).Select(i => (i.ObjectId, i.KeyColumnIds[0])).ToHashSet();
@@ -84,7 +86,7 @@ public static class LinkGuesser
                 ownKey.Contains((child.ObjectId, column.Ordinal))) continue;
             if (!targets.TryGetValue(column.Name, out var candidates)) continue;
 
-            // Best match per parent table; the column's own table and other types never count.
+            // The best match for each parent table. The own table of the column and other types never count.
             var perParent = candidates
                 .Where(t => t.Table.ObjectId != child.ObjectId &&
                             (!samePrefixOnly || string.Equals(t.Table.Prefix, child.Prefix, StringComparison.OrdinalIgnoreCase)) &&
@@ -111,7 +113,7 @@ public static class LinkGuesser
         return result;
     }
 
-    /// <summary>The table name as written, its singular/plural forms (−5), and the same without its app prefix (−10).</summary>
+    /// <summary>The table name as written, its singular/plural forms (−5), and the same names without the app prefix (−10).</summary>
     private static IEnumerable<(string Form, int Penalty, string Words)> TableNameForms(string table)
     {
         var bases = new List<(string Name, int Penalty, string Words)> { (table, 0, "") };
@@ -127,7 +129,10 @@ public static class LinkGuesser
         }
     }
 
-    /// <summary>Orders → Order, Categories → Category, Status → Statu (harmless: no column is called StatuId); and back.</summary>
+    /// <summary>
+    /// Orders → Order, Categories → Category, Status → Statu (this is not a problem: no column has the name StatuId).
+    /// Also the opposite direction.
+    /// </summary>
     private static IEnumerable<string> OtherNumber(string name)
     {
         if (name.EndsWith("ies", StringComparison.OrdinalIgnoreCase) && name.Length > 3) yield return name[..^3] + "y";

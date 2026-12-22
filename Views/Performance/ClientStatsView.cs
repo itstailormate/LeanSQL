@@ -7,10 +7,10 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views.Performance;
 
 /// <summary>
-/// The Client statistics tab: the app-wide <see cref="RunBoard"/>, grouped by query (this tab's first, highlighted),
-/// each query's runs oldest → newest with ⚡ Analyzer / ⚡ Detailed pills, "SQL changed" marks, ▲ / ▼ against the
-/// query's previous run, a per-query average, and server rows (CPU, elapsed, logical reads) for Detailed runs.
-/// It redraws when the board changes or Settings are saved, while it's on screen.
+/// The Client statistics tab: the app-wide <see cref="RunBoard"/>, grouped by query (the query of this tab first, with a highlight).
+/// It shows the runs of each query from oldest to newest with ⚡ Analyzer / ⚡ Detailed pills, "SQL changed" marks, ▲ / ▼ against the
+/// previous run of the query, an average for each query, and server rows (CPU, elapsed, logical reads) for Detailed runs.
+/// While it is on the screen, it draws again when the board changes or when Settings are saved.
 /// </summary>
 public sealed class ClientStatsView : DockPanel, IDisposable
 {
@@ -29,7 +29,7 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         reset.Click += (_, _) => RunBoard.Reset();
         SetDock(reset, Dock.Right);
         bar.Children.Add(reset);
-        // A key to the pills, only once both kinds are on the board (with one kind, the pills say it all).
+        // A key for the pills, only if the two types are on the board (with one type, the pills give all the information).
         var key = new TextBlock { Text = "Execute ▾ entries:", FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
         key.SetResourceReference(TextBlock.ForegroundProperty, "Lean.MutedBrush");
         _legend.Children.Add(key);
@@ -54,8 +54,8 @@ public sealed class ClientStatsView : DockPanel, IDisposable
             Content = _table
         });
 
-        // Redraw whenever it shows (the board may have changed while it was hidden: a new run is added just
-        // before this tab comes back), and on changes while it's on screen.
+        // Draw again each time that it shows (the board can change while it is hidden: a new run is added immediately
+        // before this tab shows again), and on changes while it is on the screen.
         Loaded += (_, _) =>
         {
             _events?.Dispose();
@@ -123,9 +123,9 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         var runs = groups.SelectMany(g => g.Runs).ToList();
         _legend.Visibility = runs.Any(r => r.IsDetailed) && runs.Any(r => !r.IsDetailed) ? Visibility.Visible : Visibility.Collapsed;
 
-        // Columns: names, then per group its runs (+ an average when it has 2+)
+        // Columns: names, then for each group its runs (and an average if it has 2 or more runs)
         _table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var columns = new List<(BoardGroup Group, BoardRun? Run, bool First)>(); // Run null = the group's average
+        var columns = new List<(BoardGroup Group, BoardRun? Run, bool First)>(); // Run null = the average of the group
         foreach (var g in groups)
         {
             var first = true;
@@ -137,7 +137,7 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         var row = 0;
         void AddRow() => _table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Row 0: query titles over their runs; the current query's columns get a band behind them
+        // Row 0: query titles over their runs. The columns of the current query get a band behind them.
         AddRow();
         Boxed(Cell("", right: false), 0, 0, top: true);
         var col = 1;
@@ -212,8 +212,8 @@ public sealed class ClientStatsView : DockPanel, IDisposable
     }
 
     /// <summary>
-    /// Puts a cell in the table inside grid lines like the result grids: right and bottom lines on every cell,
-    /// a left line on the name column, and a stronger left line where a query's columns start.
+    /// Puts a cell in the table, with grid lines the same as the result grids: right and bottom lines on each cell,
+    /// a left line on the name column, and a stronger left line where the columns of a query start.
     /// </summary>
     private Border Boxed(FrameworkElement content, int row, int column, int span = 1, bool groupStart = false, bool top = false)
     {
@@ -258,26 +258,22 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         var remove = new MenuItem { Header = "Remove this run" };
         remove.Click += (_, _) => RunBoard.Remove(run);
         var copy = new MenuItem { Header = "Copy its SQL" };
-        copy.Click += (_, _) =>
-        {
-            try { Clipboard.SetText(run.Sql); }
-            catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
-        };
+        copy.Click += (_, _) => ClipboardText.Copy(run.Sql);
         menu.Items.Add(remove);
         menu.Items.Add(copy);
         panel.ContextMenu = menu;
-        panel.Background = Brushes.Transparent; // right-click anywhere on the header
+        panel.Background = Brushes.Transparent; // right-click at any position on the header
         return panel;
     }
 
     private static readonly Geometry Bolt = Geometry.Parse("M 4.5,0 L 0,5.8 L 3.1,5.8 L 2.3,10 L 7,3.9 L 3.9,3.9 Z");
 
-    /// <summary>Analyzer (outlined) or Detailed (filled) with a bolt: which Execute ▾ entry made the run.</summary>
+    /// <summary>Analyzer (outline) or Detailed (filled) with a bolt: the Execute ▾ entry that made the run.</summary>
     private static Border Pill(RunMode mode)
     {
         var detailed = mode == RunMode.Detailed;
         var text = new TextBlock { Text = detailed ? "Detailed" : "Analyzer", FontSize = 10.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        // A drawn bolt: the ⚡ character falls back to an emoji font and renders badly at this size.
+        // A drawn bolt. The ⚡ character uses an emoji font, and it looks bad at this size.
         var bolt = new System.Windows.Shapes.Path
         {
             Data = Bolt,
@@ -316,7 +312,7 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         {
             Text = text,
             FontSize = 12.5,
-            Margin = new Thickness(right ? 14 : 0, 3, right ? 10 : 0, 3), // right padding keeps numbers off the band's edge
+            Margin = new Thickness(right ? 14 : 0, 3, right ? 10 : 0, 3), // right padding keeps numbers away from the edge of the band
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
             VerticalAlignment = VerticalAlignment.Center

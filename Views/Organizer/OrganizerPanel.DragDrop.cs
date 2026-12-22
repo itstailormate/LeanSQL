@@ -7,10 +7,10 @@ using LeanSQL.Services.Organizer;
 
 namespace LeanSQL.Views.Organizer;
 
-// Drag and drop in the Table Organizer. The rules (what goes where) are OrganizerDrop.Plan; this file only finds
-// the row under the mouse, draws the plan (a line above / below a row, or a highlighted folder) and carries it out.
-//   In: tables and table columns from the Servers view.  Inside: folders and tables move or reorder.
-//   Out: a single table of a connected server also carries its explorer node, for Visual Query and the editor.
+// Drag and drop in the Table Organizer. OrganizerDrop.Plan contains the rules (what goes where). This file only finds
+// the row below the mouse, draws the plan (a line above / below a row, or a highlighted folder) and does it.
+//   In: tables and table columns from the Servers view.  Inside: folders and tables move or change their sequence.
+//   Out: a single table of a connected server also holds its explorer node, for Visual Query and the editor.
 public partial class OrganizerPanel
 {
     private Point? _press;
@@ -27,14 +27,14 @@ public partial class OrganizerPanel
             _press = null;
             return;
         }
-        if (item is not TableItem { IsPicked: true }) _picked.Clear(); // pressing a picked table keeps the picks, to drag them all
+        if (item is not TableItem { IsPicked: true }) _picked.Clear(); // a push on a selected table keeps the selection, so that you can drag all selected tables
         _press = e.GetPosition(Tree);
         _pressItem = item;
     }
 
     private void Tree_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        // A plain click (no drag) on a picked table goes back to a single selection.
+        // A plain click (no drag) on a selected table goes back to a single selection.
         if (_press != null && (Keyboard.Modifiers & ModifierKeys.Control) == 0) _picked.Clear();
         _press = null;
     }
@@ -76,7 +76,7 @@ public partial class OrganizerPanel
     private void Tree_DragLeave(object sender, DragEventArgs e) => Show(DropPlan.Nothing);
     private void Tree_Drop(object sender, DragEventArgs e) => DropHere(e, PlanAt(e));
 
-    // The strip at the bottom: a nested folder dropped there goes back to the top level.
+    // The strip at the bottom: if you drop a nested folder there, it goes back to the top level.
     private void TopLevelDrop_DragEnter(object sender, DragEventArgs e) => TopLevelDrop.SetResourceReference(Border.BackgroundProperty, "Lean.SelectionBrush");
     private void TopLevelDrop_DragLeave(object sender, DragEventArgs e) => TopLevelDrop.Background = Brushes.Transparent;
     private void TopLevelDrop_DragOver(object sender, DragEventArgs e) => Hover(e, PlanOverEmptySpace(e));
@@ -101,7 +101,7 @@ public partial class OrganizerPanel
         if (plan.Action != null) Execute(plan.Action);
     }
 
-    /// <summary>What a drop at the mouse would do.</summary>
+    /// <summary>The result of a drop at the mouse position.</summary>
     private DropPlan PlanAt(DragEventArgs e)
     {
         if (_store == null || SourceOf(e) is not { } source) return DropPlan.Nothing;
@@ -122,7 +122,7 @@ public partial class OrganizerPanel
             : null;
     }
 
-    /// <summary>The row under the mouse and which part of it (top or bottom edge, or a folder's middle).</summary>
+    /// <summary>The row below the mouse, and the part of it (top or bottom edge, or the middle of a folder).</summary>
     private static (DropRow? Row, DropZone Zone) RowAt(DragEventArgs e)
     {
         for (var d = e.OriginalSource as DependencyObject; d != null;
@@ -130,7 +130,7 @@ public partial class OrganizerPanel
         {
             if (d is FrameworkElement { Tag: "Row", DataContext: OrganizerItem item } row)
                 return (RowOf(item), DropZones.For(item is FolderItem, e.GetPosition(row).Y, row.ActualHeight));
-            if (d is TreeViewItem) break; // in a row's indent or expander: not on any part of the row
+            if (d is TreeViewItem) break; // in the indent or expander of a row: not on a part of the row
         }
         return VisualTree.ItemAt<OrganizerItem>(e.OriginalSource) switch
         {
@@ -168,7 +168,7 @@ public partial class OrganizerPanel
         switch (action)
         {
             case DropAction.MoveFolder { Ask: true } move:
-                // Asked after the drag has ended (a dialog inside a drop holds up the drag), then moved if confirmed.
+                // The app asks after the drag ends (a dialog in a drop stops the drag). If the user confirms, the app moves the item.
                 Dispatcher.InvokeAsync(() =>
                 {
                     var into = move.Parent!;

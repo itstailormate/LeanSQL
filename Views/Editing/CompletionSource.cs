@@ -5,15 +5,15 @@ using LeanSQL.Services;
 
 namespace LeanSQL.Views.Editing;
 
-/// <summary>Kinds of autocomplete entries, in the order they're listed when equally good matches.</summary>
+/// <summary>The types of autocomplete entries, in their list sequence if the matches are equally good.</summary>
 public enum EntryKind { Alias, Column, Table, Function, Type, Keyword }
 
-/// <summary>One autocomplete entry: what is inserted, how it's listed, and what the side panel says about it.</summary>
+/// <summary>One autocomplete entry: the inserted text, the text in the list, and the text in the side panel.</summary>
 public sealed record CompletionEntry(string Text, EntryKind Kind, string Detail, string? Display = null)
 {
     public string Label => Display ?? Text;
 
-    /// <summary>The name part matched against what's typed: Orders in dbo.Orders.</summary>
+    /// <summary>The name part that the app compares with the typed text: Orders in dbo.Orders.</summary>
     public string LastPart => Text.LastIndexOf('.') is var dot and >= 0 ? Text[(dot + 1)..] : Text;
 
     public string Mark => Kind switch
@@ -50,9 +50,9 @@ public sealed record CompletionEntry(string Text, EntryKind Kind, string Detail,
 }
 
 /// <summary>
-/// What autocomplete offers at a spot in a query: the aliases and columns of the tables the query
-/// reads, the database's tables and views, built-in functions, types and keywords. Pure apart from
-/// the catalog, which is loaded once per server and database and shared by every tab.
+/// The autocomplete entries at a point in a query: the aliases and columns of the tables that the query
+/// reads, the tables and views of the database, built-in functions, types and keywords. This has no side effects, but it uses
+/// the catalog. The app loads the catalog one time for each server and database, and all tabs share it.
 /// </summary>
 public static partial class CompletionSource
 {
@@ -83,7 +83,7 @@ public static partial class CompletionSource
             return entries;
         }
 
-        // Aliases first: typing "oi" should offer oi, not every column that contains "oi".
+        // Aliases first: if you type "oi", the list must show oi, not all columns that contain "oi".
         foreach (var (alias, source) in sources)
         {
             var isAlias = !string.Equals(alias, source.Table, StringComparison.OrdinalIgnoreCase);
@@ -91,7 +91,7 @@ public static partial class CompletionSource
             if (isAlias) entries.Add(new CompletionEntry(SqlGenerator.Name(alias), EntryKind.Alias, $"alias of {of}", $"{alias} → {of}"));
         }
 
-        // CTEs and subselects, with the columns they return.
+        // CTEs and subselects, with the columns that they return.
         foreach (var d in derived.Values)
         {
             var columns = string.Join(", ", (await resolver.DerivedColumnsAsync(d)).Select(c => c.Name));
@@ -101,7 +101,7 @@ public static partial class CompletionSource
                 : new CompletionEntry(SqlGenerator.Name(d.Name), EntryKind.Alias, detail, $"{d.Name} → (subselect)"));
         }
 
-        // Columns of the sources the query uses (one entry per name, listing the sources that have it).
+        // The columns of the sources that the query uses (one entry for each name, with a list of the sources that have it).
         var lookups = sources.Values.Distinct().Select(async s => (Source: s, Columns: await resolver.ColumnsAsync(s)));
         var byName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (source, columns) in await Task.WhenAll(lookups))
@@ -126,12 +126,12 @@ public static partial class CompletionSource
 
     private static string TypeText(SourceColumn column) => column.Type.Length > 0 ? $" · {column.Type}" : "";
 
-    /// <summary>Warms the table list in the background, so the first list opens quickly.</summary>
+    /// <summary>Loads the table list in the background. Thus, the first list opens quickly.</summary>
     public static void Preload(ServerSession session, string database) => _ = SqlCatalog.ObjectsAsync(session, database);
 
     /// <summary>
-    /// The entries matching what's typed: names starting with it first, then names containing it;
-    /// within each, aliases, columns, tables, functions, types and keywords, then alphabetically.
+    /// The entries that match the typed text. First the names that start with it, then the names that contain it.
+    /// In each group: aliases, columns, tables, functions, types and keywords, then in alphabetical sequence.
     /// </summary>
     public static List<CompletionEntry> Filter(IEnumerable<CompletionEntry> entries, string typed, int limit = 300)
     {
@@ -160,8 +160,8 @@ public static partial class CompletionSource
     }
 
     /// <summary>
-    /// What the query reads, by alias and by name: FROM / JOIN / APPLY / UPDATE / INTO name [AS] alias (a table,
-    /// a view or a CTE), plus each subselect in FROM by its alias.
+    /// The sources that the query reads, by alias and by name: FROM / JOIN / APPLY / UPDATE / INTO name [AS] alias (a table,
+    /// a view or a CTE), and also each subselect in FROM by its alias.
     /// </summary>
     public static Dictionary<string, Source> Sources(string text) => Sources(text, DerivedTables.Find(text));
 
@@ -194,19 +194,19 @@ public static partial class CompletionSource
     private static partial Regex NamePart();
 }
 
-/// <summary>A column a source offers: its name, and its type when known ("" for a CTE's calculated column).</summary>
+/// <summary>A column of a source: its name, and its type if known ("" for a calculated column of a CTE).</summary>
 public sealed record SourceColumn(string Name, string Type);
 
 /// <summary>
-/// The columns of a query's sources: tables and views from the catalog, CTEs and subselects from the SELECT
-/// inside them (their own column list first; a * expanded from that SELECT's sources, a few levels deep).
+/// The columns of the sources of a query. Tables and views come from the catalog. CTEs and subselects come from the SELECT
+/// in them (first their own column list. A * expands from the sources of that SELECT, to a few levels).
 /// </summary>
 public sealed class ColumnResolver(
     IReadOnlyDictionary<string, DerivedTable> derived,
     string database,
     Func<string, string, string, Task<List<SourceColumn>>> catalog)
 {
-    private const int MaxDepth = 4; // CTEs reading CTEs reading … (and a recursive CTE reading itself)
+    private const int MaxDepth = 4; // CTEs that read CTEs that read … (and a recursive CTE that reads itself)
 
     public Task<IReadOnlyList<SourceColumn>> ColumnsAsync(CompletionSource.Source source) => ColumnsAsync(source, 0);
 
@@ -233,7 +233,7 @@ public sealed class ColumnResolver(
                 columns.Add(new SourceColumn(item.Name!, ""));
                 continue;
             }
-            inner ??= CompletionSource.Sources(table.Body); // what this SELECT reads (CTE names still resolve through the whole script)
+            inner ??= CompletionSource.Sources(table.Body); // the sources that this SELECT reads (CTE names still resolve through the full script)
             var expanded = item.Qualifier != null
                 ? inner.TryGetValue(item.Qualifier, out var one) ? new[] { one } : Array.Empty<CompletionSource.Source>()
                 : inner.Values.Distinct().ToArray();

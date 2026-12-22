@@ -28,7 +28,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Canvas (or flow), then the SQL and Results panes: each folds to its heading and is resized by dragging its top edge -->
+            <!-- Canvas (or flow), then the SQL and Results panes. Each pane folds to its heading. Drag its top edge to change its size. -->
             <Grid x:Name="MainArea">
                 <Grid.RowDefinitions>
                     <RowDefinition x:Name="CanvasRow" Height="*" MinHeight="120" />
@@ -36,7 +36,7 @@
                     <RowDefinition x:Name="ResultsRow" Height="0" />
                 </Grid.RowDefinitions>
 
-                <!-- Canvas view: options bar + canvas of the selected block. Flow view: the whole statement. -->
+                <!-- Canvas view: the options bar and the canvas of the selected block. Flow view: the full statement. -->
                 <DockPanel x:Name="CanvasView">
                     <!-- Query options of the selected block -->
                     <Border x:Name="OptionsBar" DockPanel.Dock="Top" Padding="14,5" BorderThickness="0,0,0,1"
@@ -68,7 +68,7 @@
                         </ScrollViewer>
 
 
-                        <!-- A SELECT kept as written by an import -->
+                        <!-- A SELECT that an import kept as written -->
                         <DockPanel x:Name="RawPanel" Visibility="Collapsed" Background="{DynamicResource Lean.AppBg}">
                             <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,0,0,1"
                                     Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
@@ -144,7 +144,7 @@
                                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
                 </DockPanel>
 
-                <!-- Results of Execute / Preview, run right here (hidden until the first run) -->
+                <!-- The results of Execute / Preview. They run here. Hidden until the first run. -->
                 <views:ResultsArea x:Name="ResultsArea" Grid.Row="2" />
             </Grid>
 
@@ -153,7 +153,7 @@
                     Background="{DynamicResource Lean.PanelBg}">
                 <Grid>
                     <builder:SidePanel x:Name="RightPanel" />
-                    <!-- Folded: a slim strip; click it to bring the panel back -->
+                    <!-- Folded: a thin strip. Click it to show the panel again. -->
                     <Border x:Name="SidePanelStrip" Visibility="Collapsed" Background="Transparent" Cursor="Hand" Padding="0,10,0,0"
                             MouseLeftButtonUp="SidePanelStrip_Click" ToolTip="Show the panel">
                         <StackPanel HorizontalAlignment="Center">

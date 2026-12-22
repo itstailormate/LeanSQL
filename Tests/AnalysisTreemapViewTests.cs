@@ -5,7 +5,10 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The Overview treemap's cells and what a click lands on (a group's name strip filters; a table selects).</summary>
+/// <summary>
+/// The cells of the Overview treemap, and the target of a click (the name strip of a group sets a filter; a table is
+/// selected).
+/// </summary>
 public class AnalysisTreemapViewTests
 {
     private static DatabasePicture Picture() => new("srv", "db",

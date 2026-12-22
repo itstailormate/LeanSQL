@@ -2,7 +2,7 @@ using LeanSQL.Models;
 
 namespace LeanSQL.Services;
 
-/// <summary>Favourite connections (favourites.json, no passwords; those live in <see cref="CredentialStore"/>).</summary>
+/// <summary>Favourite connections (favourites.json, without passwords). <see cref="CredentialStore"/> keeps the passwords.</summary>
 public sealed class FavouritesStore
 {
     private const string FileName = "favourites.json";
@@ -11,7 +11,7 @@ public sealed class FavouritesStore
 
     public IReadOnlyList<ConnectionProfile> Items => _items;
 
-    /// <summary>Saves a favourite and its password (or removes a stale password) in one step.</summary>
+    /// <summary>Saves a favourite and its password (or removes an old password) in one step.</summary>
     public void Upsert(ConnectionProfile profile, string? password)
     {
         if (profile.RememberPassword && password != null) CredentialStore.Save(profile.Id, profile.UserName, password);

@@ -3,27 +3,31 @@ using LeanSQL.Models;
 namespace LeanSQL.Services.Analysis;
 
 /// <summary>
-/// Schemas the database analysis window leaves out of every number, list and drawing. Remembered per server and database in
-/// settings; a database never set up gets <see cref="Default"/>.
+/// The schemas that the database analysis window does not include in numbers, lists and drawings. The settings keep
+/// them for each server and database.
+/// A database without a setup gets <see cref="Default"/>.
 /// </summary>
 public static class LeaveOut
 {
     public static IReadOnlyList<string> Default { get; } = [];
 
-    /// <summary>"server|database", the server compared the way the Connect dialog compares servers.</summary>
+    /// <summary>"server|database". The server comparison is the same as in the Connect dialog.</summary>
     public static string Key(string server, string database) => ConnectionProfile.NormalizeServer(server) + "|" + database;
 
     public static IReadOnlyList<string> For(AppSettings settings, string server, string database) =>
         settings.AnalysisLeaveOut?.GetValueOrDefault(Key(server, database)) ?? Default;
 
-    /// <summary>Changes the settings object only; the caller saves.</summary>
+    /// <summary>Changes only the settings object. The caller saves it.</summary>
     public static void Store(AppSettings settings, string server, string database, IReadOnlyList<string> schemas)
     {
         settings.AnalysisLeaveOut ??= new Dictionary<string, List<string>>();
         settings.AnalysisLeaveOut[Key(server, database)] = schemas.ToList();
     }
 
-    /// <summary>The picture without tables in <paramref name="schemas"/> and without any foreign key or index touching them.</summary>
+    /// <summary>
+    /// The picture without the tables in <paramref name="schemas"/>, and without the foreign keys and indexes that
+    /// touch them.
+    /// </summary>
     public static DatabasePicture Apply(DatabasePicture picture, IReadOnlyCollection<string> schemas)
     {
         if (schemas.Count == 0) return picture;

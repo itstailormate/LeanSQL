@@ -3,10 +3,10 @@ using LeanSQL.Models;
 
 namespace LeanSQL.Services.Organizer;
 
-/// <summary>The Table Organizer's rules, kept pure so they can be tested without a window or a server.</summary>
+/// <summary>The rules of the Table Organizer. They have no side effects, so that you can test them without a window or a server.</summary>
 public static class OrganizerRules
 {
-    /// <summary>Same server, written the way the connect dialog compares them (case, tcp:, default port, "." = localhost).</summary>
+    /// <summary>The same server, with the same comparison as the connect dialog (case, tcp:, default port, "." = localhost).</summary>
     public static bool SameServer(string a, string b) =>
         ConnectionProfile.NormalizeServer(a) == ConnectionProfile.NormalizeServer(b);
 
@@ -17,9 +17,9 @@ public static class OrganizerRules
         string.Equals(a.Table, b.Table, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Puts a dropped table (with one picked column, or the whole table when <paramref name="column"/> is null)
-    /// into the folder. The same table already there is merged: columns are added once each, a whole-table drop
-    /// clears the picked columns, and an item that already means all columns (no columns) stays that way.
+    /// Puts a dropped table into the folder (with one selected column, or the full table if <paramref name="column"/> is null).
+    /// If the same table is already in the folder, the method merges the two. It adds each column one time. A drop of the full table
+    /// removes the selected columns. An item that already shows all columns (no columns) does not change.
     /// </summary>
     public static OrganizerTable AddOrMerge(OrganizerFolder folder, OrganizerTable dropped, string? column)
     {
@@ -35,7 +35,7 @@ public static class OrganizerRules
         }
         else
         {
-            if (item.Columns.Count == 0) return item; // already "all columns": nothing to add, nothing to narrow
+            if (item.Columns.Count == 0) return item; // the item already shows "all columns": there is nothing to add and nothing to remove
             if (column == null && dropped.Columns.Count == 0)
             {
                 item.Columns.Clear();
@@ -53,13 +53,13 @@ public static class OrganizerRules
         if (!item.Columns.Contains(column, StringComparer.OrdinalIgnoreCase)) item.Columns.Add(column);
     }
 
-    /// <summary>True when <paramref name="folder"/> is <paramref name="possibleAncestor"/> or somewhere under it.</summary>
+    /// <summary>True if <paramref name="folder"/> is <paramref name="possibleAncestor"/> or is in it at a lower level.</summary>
     public static bool IsInside(OrganizerFolder folder, OrganizerFolder possibleAncestor) =>
         ReferenceEquals(folder, possibleAncestor) || possibleAncestor.Folders.Any(f => IsInside(folder, f));
 
     /// <summary>
-    /// The item's state from what LeanSQL already knows: <paramref name="known"/> is the database's table list from
-    /// the autocomplete catalog, or null when it couldn't be read (then "not in the list" means nothing).
+    /// The state of the item, from the data that LeanSQL already has. <paramref name="known"/> is the table list of the database from
+    /// the autocomplete catalog. It is null if the app could not read the list. Then "not in the list" has no meaning.
     /// </summary>
     public static ItemState StateOf(bool connected, IReadOnlyList<Metadata.ObjectInfo>? known, string schema, string table)
     {
@@ -71,7 +71,7 @@ public static class OrganizerRules
             : ItemState.NotFound;
     }
 
-    /// <summary>Every folder, depth first, with its path ("Lab results › Billing"), for "Add to Table Organizer ▸".</summary>
+    /// <summary>All folders, depth first, with their path ("Lab results › Billing"), for "Add to Table Organizer ▸".</summary>
     public static List<(OrganizerFolder Folder, string Path)> FolderPaths(IEnumerable<OrganizerFolder> folders)
     {
         var result = new List<(OrganizerFolder, string)>();
@@ -89,8 +89,9 @@ public static class OrganizerRules
     }
 
     /// <summary>
-    /// Tables for "Open in Visual Query": grouped by the open session for their server (a Visual Query works on one
-    /// server, and can mix its databases), in the order they first appear; tables without a session are left out.
+    /// Tables for "Open in Visual Query", grouped by the open session for their server. A Visual Query operates on one
+    /// server, and can mix the databases of that server. The tables are in the sequence of their first occurrence.
+    /// Tables without a session are not included.
     /// </summary>
     public static (List<(TSession Session, List<OrganizerTable> Tables)> Open, List<OrganizerTable> LeftOut) SplitByServer<TSession>(
         IEnumerable<OrganizerTable> tables, Func<string, TSession?> sessionFor) where TSession : class
@@ -107,7 +108,10 @@ public static class OrganizerRules
         return (open, leftOut);
     }
 
-    /// <summary>A table, or a table's column, from the Servers view as an organizer item; null for anything else (views too).</summary>
+    /// <summary>
+    /// A table, or a column of a table, from the Servers view as an organizer item. Null for all other items (also
+    /// views).
+    /// </summary>
     public static DroppedTable? FromExplorer(ExplorerNode node)
     {
         if (node.Database is not { } db) return null;
@@ -123,7 +127,7 @@ public static class OrganizerRules
     }
 }
 
-/// <summary>Folder colours: ten presets, each with a slightly darker shade for the light theme.</summary>
+/// <summary>Folder colours: ten presets. Each preset has a slightly darker shade for the light theme.</summary>
 public static class OrganizerColors
 {
     public static IReadOnlyList<(string Dark, string Light)> Presets { get; } = new[]
@@ -140,7 +144,7 @@ public static class OrganizerColors
         ("#7F77DD", "#6158C4"), // purple
     };
 
-    /// <summary>"#RRGGBB" in upper case from what the user typed ("#" optional, spaces ignored).</summary>
+    /// <summary>"#RRGGBB" in upper case, from the text that the user typed ("#" is optional, spaces are ignored).</summary>
     public static bool TryParseHex(string input, out string normalized)
     {
         normalized = "";
@@ -151,7 +155,7 @@ public static class OrganizerColors
         return true;
     }
 
-    /// <summary>The colour to draw: a preset's light shade in the light theme; a custom colour exactly as typed.</summary>
+    /// <summary>The colour to draw. In the light theme, a preset uses its light shade. A custom colour stays exactly as typed.</summary>
     public static string ForTheme(string hex, ThemeKind theme)
     {
         if (theme == ThemeKind.Light)

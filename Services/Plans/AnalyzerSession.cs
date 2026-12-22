@@ -5,11 +5,12 @@ using Microsoft.Data.SqlClient;
 namespace LeanSQL.Services.Plans;
 
 /// <summary>
-/// Everything the Performance Analyzer does around one run, on the run's connection: switches its SET options
-/// on (after checking the SHOWPLAN permission) and off again, takes the plan result sets out of the stream,
-/// times the waits for the server, counts client statistics, and in <see cref="Finish"/> puts it all together as
-/// the run's <see cref="RunAnalysis"/>. A plain run gets the same object, which then only times and finds nothing,
-/// so the runner has no "is the analyzer on?" branches.
+/// All work that the Performance Analyzer does around one run, on the connection of the run. It switches on the SET options
+/// (after a check of the SHOWPLAN permission) and switches them off again. It removes the plan result sets from the stream.
+/// It also switches the row limit of a preview on and off.
+/// It measures the wait time for the server and counts client statistics. <see cref="Finish"/> puts all the data together as
+/// the <see cref="RunAnalysis"/> of the run. A plain run gets the same object, but the object only measures time and finds nothing.
+/// Thus, the runner does not need to examine if the analyzer is on.
 /// </summary>
 public sealed class AnalyzerSession : IDisposable
 {
@@ -29,29 +30,30 @@ public sealed class AnalyzerSession : IDisposable
         _mode = mode;
     }
 
-    /// <summary>False when the script must not run: an estimated plan that couldn't be switched on.</summary>
+    /// <summary>False if the script must not run: an estimated plan or a preview that the method could not switch on.</summary>
     public bool MayRun { get; private set; } = true;
 
-    /// <summary>Switches the mode's options on; problems (no SHOWPLAN) are explained in the run's Messages.</summary>
+    /// <summary>Switches on the options of the mode. The Messages of the run explain problems (for example, no SHOWPLAN).</summary>
     public static AnalyzerSession Start(SqlConnection conn, RunMode mode, QueryRunResult result)
     {
         var session = new AnalyzerSession(conn, mode);
-        var (on, off) = Options(mode);
+        var (on, off) = mode.SetOptions();
         if (on.Length > 0)
         {
             string? error = null;
-            if (session.CanShowPlan() && session.TrySet(on, out error)) session._off = off;
+            if ((!mode.WantsPlan() || session.CanShowPlan()) && session.TrySet(on, out error)) session._off = off;
             else
             {
-                session.NoPlan(result, error);
-                session.MayRun = mode != RunMode.EstimatedPlan; // an estimated plan never runs the script
+                session.NotSwitchedOn(result, error);
+                // An estimated plan never runs the script. A preview never runs without its limit.
+                session.MayRun = mode.ShowsStatistics();
             }
         }
-        if (mode.ShowsStatistics()) session.StartStatistics(); // after the SETs, so only the script's own traffic counts
+        if (mode.ShowsStatistics()) session.StartStatistics(); // after the SETs, so that only the traffic of the script counts
         return session;
     }
 
-    /// <summary>Calls the server (ExecuteReader, NextResult), counting the time as waiting on the server.</summary>
+    /// <summary>Calls the server (ExecuteReader, NextResult). The time counts as wait time on the server.</summary>
     public T WaitForServer<T>(Func<T> call)
     {
         var waiting = Stopwatch.StartNew();
@@ -60,8 +62,9 @@ public sealed class AnalyzerSession : IDisposable
     }
 
     /// <summary>
-    /// If the reader is on a plan result set (STATISTICS XML / SHOWPLAN_XML), keeps the plan and says so.
-    /// A loop can produce one per iteration: the first <see cref="MaxPlans"/> are kept, and Messages says so once.
+    /// If the reader is on a plan result set (STATISTICS XML / SHOWPLAN_XML), the method keeps the plan and returns true.
+    /// A loop can make one plan for each iteration. The method keeps the first <see cref="MaxPlans"/> plans, and
+    /// Messages tells this one time.
     /// </summary>
     public bool TryTakePlan(SqlDataReader reader, QueryRunResult result)
     {
@@ -80,9 +83,9 @@ public sealed class AnalyzerSession : IDisposable
     }
 
     /// <summary>
-    /// Once the script is done: reads the client statistics, switches the options off, and for an analyzer run
-    /// puts the plans, reads and time, and statistics together as <see cref="QueryRunResult.Analysis"/>.
-    /// <see cref="Dispose"/> does the switching off if the run never gets here.
+    /// After the script is complete: reads the client statistics and switches off the options. For an analyzer run, it
+    /// puts the plans, the reads and time, and the statistics together as <see cref="QueryRunResult.Analysis"/>.
+    /// If the run does not get to this point, <see cref="Dispose"/> switches off the options.
     /// </summary>
     public void Finish(TimeSpan total, QueryRunResult result)
     {
@@ -93,7 +96,7 @@ public sealed class AnalyzerSession : IDisposable
                 stats = ClientStatistics.From(_conn.RetrieveStatistics(), _started, _mode, total, _serverWait, result);
             _conn.StatisticsEnabled = false;
         }
-        catch (InvalidOperationException) { /* connection gone: no statistics */ }
+        catch (InvalidOperationException) { /* the connection is closed: no statistics */ }
         SwitchOff();
 
         if (!_mode.WantsPlan()) return;
@@ -105,8 +108,9 @@ public sealed class AnalyzerSession : IDisposable
     }
 
     /// <summary>
-    /// An estimated plan runs nothing, so a #temp table the script creates doesn't exist when a later statement
-    /// is compiled: SQL Server reports "Invalid object name '#…'". Say why, once.
+    /// An estimated plan runs nothing. Thus, a #temp table that the script creates does not exist when SQL Server
+    /// compiles a later statement.
+    /// SQL Server gives "Invalid object name '#…'". Tell the reason one time.
     /// </summary>
     private static void ExplainTempTables(QueryRunResult result)
     {
@@ -122,30 +126,21 @@ public sealed class AnalyzerSession : IDisposable
     {
         if (_finished) return;
         _finished = true;
-        TrySet(_off, out _); // failures ignored: the connection may be gone, and the next run starts clean anyway
+        // An option that stays on changes the next runs without a message (for example, the row limit of a preview).
+        // Thus, if the options do not switch off, close the connection. The next run opens a new connection.
+        if (!TrySet(_off, out _)) _conn.Close();
     }
 
-    /// <summary>The SET statements a mode switches on before the script and off after it.</summary>
-    private static (string[] On, string[] Off) Options(RunMode mode) => mode switch
-    {
-        RunMode.Analyzer => (new[] { "SET STATISTICS XML ON;" }, new[] { "SET STATISTICS XML OFF;" }),
-        RunMode.Detailed => (new[] { "SET STATISTICS XML ON;", "SET STATISTICS IO, TIME ON;" },
-                             new[] { "SET STATISTICS XML OFF;", "SET STATISTICS IO, TIME OFF;" }),
-        // SHOWPLAN_XML must be the only statement in its batch; while it's on, nothing is run.
-        RunMode.EstimatedPlan => (new[] { "SET SHOWPLAN_XML ON;" }, new[] { "SET SHOWPLAN_XML OFF;" }),
-        _ => (Array.Empty<string>(), Array.Empty<string>())
-    };
-
     /// <summary>
-    /// Plans need the SHOWPLAN permission. Without it STATISTICS XML would make the script itself fail, so it's
-    /// checked first (in the connection's current database). When it can't be checked, the SET will tell.
+    /// Plans need the SHOWPLAN permission. Without it, STATISTICS XML causes the script itself to fail. Thus, the method
+    /// examines the permission first (in the current database of the connection). If it cannot examine it, the SET gives the error.
     /// </summary>
     private bool CanShowPlan()
     {
         try
         {
             using var cmd = new SqlCommand("SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'SHOWPLAN');", _conn) { CommandTimeout = 30 };
-            // NULL (DBNull) means SQL Server couldn't tell: try, and let the SET report what's wrong.
+            // NULL (DBNull) means that SQL Server could not tell. Try, and let the SET tell the problem.
             return cmd.ExecuteScalar() is not int allowed || allowed == 1;
         }
         catch (SqlException)
@@ -154,7 +149,7 @@ public sealed class AnalyzerSession : IDisposable
         }
     }
 
-    /// <summary>Runs each SET on its own; stops at the first failure.</summary>
+    /// <summary>Runs each SET separately. Stops at the first failure.</summary>
     private bool TrySet(string[] statements, out string? error)
     {
         error = null;
@@ -175,14 +170,22 @@ public sealed class AnalyzerSession : IDisposable
         return true;
     }
 
-    private void NoPlan(QueryRunResult result, string? error)
+    private void NotSwitchedOn(QueryRunResult result, string? error)
     {
+        if (_mode == RunMode.Preview)
+        {
+            if (error != null) result.Messages.Add(new MessageLine(error, true));
+            result.Messages.Add(new MessageLine("No preview: the row limit (SET ROWCOUNT) could not be set. The query was not run.", true));
+            result.HadErrors = true;
+            return;
+        }
+
         var estimated = _mode == RunMode.EstimatedPlan;
         if (error != null) result.Messages.Add(new MessageLine(error, estimated));
         result.Messages.Add(new MessageLine(estimated
             ? "No estimated plan: it needs the SHOWPLAN permission in this database. The query was not run."
             : "No execution plan: it needs the SHOWPLAN permission in this database. The query ran without one.", estimated));
-        if (estimated) result.HadErrors = true; // nothing ran: show it as failed
+        if (estimated) result.HadErrors = true; // no statement ran: show it as failed
     }
 
     private void StartStatistics()
@@ -192,6 +195,6 @@ public sealed class AnalyzerSession : IDisposable
             _conn.StatisticsEnabled = true;
             _conn.ResetStatistics();
         }
-        catch (InvalidOperationException) { /* not available: the run goes on without them */ }
+        catch (InvalidOperationException) { /* not available: the run continues without them */ }
     }
 }

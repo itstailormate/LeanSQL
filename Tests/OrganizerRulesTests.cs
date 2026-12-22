@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Table Organizer rules: merging dropped tables and columns, colours, item states.</summary>
+/// <summary>Table Organizer rules: the merge of dropped tables and columns, colours, item states.</summary>
 public class OrganizerRulesTests
 {
     private static OrganizerTable T(string server, string db, string schema, string table, params string[] columns) =>
@@ -48,7 +48,7 @@ public class OrganizerRulesTests
     [Fact]
     public void AddOrMerge_DoesNotKeepTheDroppedInstance()
     {
-        // The dragged item may still be in another folder (a move): the folder gets its own copy.
+        // The dragged item can still be in a different folder (a move). The folder gets its own copy.
         var folder = new OrganizerFolder();
         var dropped = T("s", "d", "dbo", "Result", "A");
         var item = OrganizerRules.AddOrMerge(folder, dropped, null);
@@ -113,7 +113,8 @@ public class OrganizerRulesTests
     [Fact]
     public void AddOrMerge_ColumnOnWholeTableItem_StaysWholeTable()
     {
-        // "All columns" already includes the dropped column; narrowing it silently would lose the user's choice.
+        // "All columns" already includes the dropped column. The app must not make the selection smaller without a
+        // message, because the user selected all columns.
         var folder = new OrganizerFolder { Tables = { T("s", "d", "dbo", "Result") } };
         OrganizerRules.AddOrMerge(folder, T("s", "d", "dbo", "Result"), "Value");
         OrganizerRules.AddOrMerge(folder, T("s", "d", "dbo", "Result", "A", "B"), null);

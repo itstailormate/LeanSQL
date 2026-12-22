@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Ctrl+click picking, shared by the Servers view and the Table Organizer.</summary>
+/// <summary>Ctrl+click selection. The Servers view and the Table Organizer use it.</summary>
 public class PickSetTests
 {
     private sealed class Item(string group) { public string Group = group; public bool Marked; }

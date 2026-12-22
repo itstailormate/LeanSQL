@@ -13,7 +13,7 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <!-- Which value: column, row, size; close -->
+        <!-- The value: column, row, size; close -->
         <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
                 BorderBrush="{DynamicResource Lean.LineBrush}">
             <DockPanel>
@@ -60,7 +60,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Status: valid or not, size -->
+        <!-- Status: valid or not valid, size -->
         <Border DockPanel.Dock="Bottom" Padding="10,4" Background="{DynamicResource Lean.ChromeBg}" BorderThickness="0,1,0,0"
                 BorderBrush="{DynamicResource Lean.LineBrush}">
             <StackPanel Orientation="Horizontal">
@@ -69,7 +69,7 @@
             </StackPanel>
         </Border>
 
-        <!-- The selected value: its path, SQL to read it, and an array of objects as a table -->
+        <!-- The selected value: its path, the SQL to read it, and an array of objects as a table -->
         <Border x:Name="DetailsPane" DockPanel.Dock="Bottom" Padding="10,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Lean.LineBrush}"
                 Background="{DynamicResource Lean.PanelBg}" Visibility="Collapsed">
             <StackPanel>

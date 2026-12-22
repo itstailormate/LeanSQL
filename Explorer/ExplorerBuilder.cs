@@ -22,7 +22,7 @@ public static class ExplorerBuilder
     {
         var s = node.Session;
         var dbs = await GetDatabasesAsync(s);
-        s.SetDatabases(dbs); // keep the toolbar's database list in step with the tree
+        s.SetDatabases(dbs); // keep the database list of the toolbar the same as the tree
         var result = new List<ExplorerNode>();
 
         var system = dbs.Where(d => d.IsSystem).ToList();
@@ -82,7 +82,10 @@ public static class ExplorerBuilder
         };
     }
 
-    /// <summary>A table with its columns loaded on expand. Also used by the Table Organizer, which only keeps names.</summary>
+    /// <summary>
+    /// A table. The app loads its columns when the user expands it. The Table Organizer also uses it, but keeps only
+    /// the names.
+    /// </summary>
     public static ExplorerNode TableNode(ServerSession s, string db, string schema, string name) =>
         WithColumns(NodeKind.Table, s, db, schema, name);
 
@@ -95,14 +98,14 @@ public static class ExplorerBuilder
                 Detail = c.Type + (c.IsPrimaryKey ? ", PK" : "") + (c.IsForeignKey ? ", FK" : "") + (c.Nullable ? ", null" : ", not null"),
                 IsKey = c.IsPrimaryKey,
                 Database = db,
-                // Only a table's columns say where they came from: the Table Organizer keeps tables, not views.
+                // Only the columns of a table tell where they come from. The Table Organizer keeps tables, not views.
                 TableSchema = kind == NodeKind.Table ? schema : null,
                 TableName = kind == NodeKind.Table ? name : null
             });
         })
         { Database = db, Schema = schema, ObjectName = name };
 
-    /// <summary>A folder of logins, users or roles (server level when <paramref name="db"/> is null).</summary>
+    /// <summary>A folder of logins, users or roles. If <paramref name="db"/> is null, this is the server level.</summary>
     private static ExplorerNode Principals(ServerSession s, string? db, string title, NodeKind kind, Func<Task<List<PrincipalInfo>>> load) =>
         new(NodeKind.Folder, title, s, async _ => (await load()).Select(p => new ExplorerNode(kind, p.Name, s)
         {

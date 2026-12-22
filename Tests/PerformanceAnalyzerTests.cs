@@ -3,10 +3,10 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Performance Analyzer: reading plans, findings, STATISTICS IO / TIME messages.</summary>
+/// <summary>Performance Analyzer: the read of plans, findings, and STATISTICS IO / TIME messages.</summary>
 public class PerformanceAnalyzerTests
 {
-    // A trimmed actual plan: Hash Match (join) over a Clustered Index Scan (the expensive input) and an Index Seek.
+    // A shortened actual plan: Hash Match (join) over a Clustered Index Scan (the expensive input) and an Index Seek.
     private const string Plan = """
         <?xml version="1.0" encoding="utf-16"?>
         <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.564">
@@ -58,7 +58,7 @@ public class PerformanceAnalyzerTests
 
         var root = statement.Root!;
         Assert.Equal("Hash Match", root.Physical);
-        Assert.Equal(1_604_388L, root.ActualRows!.Value); // summed over threads
+        Assert.Equal(1_604_388L, root.ActualRows!.Value); // added for all threads
         Assert.Equal(2, root.Children.Count);
         Assert.Equal(3.0, root.OwnCost, 3);          // 10 − 1 − 6
         Assert.Equal(0.3, root.CostShare, 3);
@@ -75,7 +75,7 @@ public class PerformanceAnalyzerTests
     {
         var findings = ShowPlan.Parse(Plan)[0].Findings;
         Assert.Contains(findings, f => f.Kind == FindingKind.Cost && f.Text.StartsWith("60") && f.Operator!.Physical == "Clustered Index Scan");
-        Assert.Contains(findings, f => f.Kind == FindingKind.Estimate && f.Operator!.Physical == "Hash Match"); // 9,100 vs 1.6 M
+        Assert.Contains(findings, f => f.Kind == FindingKind.Estimate && f.Operator!.Physical == "Hash Match"); // 9,100 compared with 1.6 M
         Assert.Contains(findings, f => f.Kind == FindingKind.Warning && f.Text.Contains("Spill to tempdb"));
     }
 
@@ -130,7 +130,7 @@ public class PerformanceAnalyzerTests
         var (seek, scan) = (root.Children[0], root.Children[1]);
         Assert.Equal(10.0, places[root].X);
         Assert.Equal(160.0, places[seek].X);          // next column: 10 + 100 + 50
-        Assert.Equal(places[seek].Y, places[root].Y); // level with its first input
+        Assert.Equal(places[seek].Y, places[root].Y); // at the same level as its first input
         Assert.Equal(places[seek].Y + 100, places[scan].Y); // stacked: height 80 + gap 20
     }
 }

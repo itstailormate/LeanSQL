@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Where the schema map puts boxes and lines (shared by the screen and the SVG export).</summary>
+/// <summary>The positions of the boxes and lines on the schema map (the screen and the SVG export use them).</summary>
 public class AnalysisMapSceneTests
 {
     private static DatabasePicture Picture(bool notTrusted = false) => new("srv", "db",

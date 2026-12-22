@@ -3,13 +3,14 @@ using System.Text;
 
 namespace LeanSQL.Services;
 
-/// <summary>Turns result rows into text for the clipboard (tab-separated) and CSV files. Pure functions.</summary>
+/// <summary>Changes result rows into text for the clipboard (tab-separated) and for CSV files. These are pure functions.</summary>
 public static class ResultText
 {
     public const string NullText = "NULL";
 
-    /// <param name="columns">Column indexes to include, in output order.</param>
-    /// <param name="include">Optional per-cell filter (position of the row in <paramref name="rows"/>, column); excluded cells are written empty.</param>
+    /// <param name="columns">The column indexes to include, in the output sequence.</param>
+    /// <param name="include">An optional filter for each cell (the position of the row in <paramref name="rows"/>, the
+    /// column). Excluded cells are empty in the output.</param>
     public static string ToTsv(ResultSet rs, IEnumerable<string?[]> rows, IReadOnlyList<int> columns,
         bool headers, Func<int, int, bool>? include = null)
     {
@@ -25,10 +26,10 @@ public static class ResultText
         return sb.ToString();
     }
 
-    /// <summary>Every row of a result set (memory and disk) as RFC 4180 CSV; NULL becomes an empty field.</summary>
+    /// <summary>All rows of a result set (memory and disk) as RFC 4180 CSV. NULL becomes an empty field.</summary>
     public static void WriteCsv(TextWriter writer, ResultSet rs) => WriteCsv(writer, rs.Columns, rs.AllRows());
 
-    /// <summary>Header and rows as RFC 4180 CSV; NULL becomes an empty field. Used by result sets and the analysis exports.</summary>
+    /// <summary>The header and the rows as RFC 4180 CSV. NULL becomes an empty field. Result sets and analysis exports use this.</summary>
     public static void WriteCsv(TextWriter writer, IReadOnlyList<string> headers, IEnumerable<string?[]> rows)
     {
         writer.WriteLine(string.Join(',', headers.Select(Csv)));

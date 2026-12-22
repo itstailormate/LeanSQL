@@ -2,14 +2,14 @@ namespace LeanSQL.Services.Analysis;
 
 public enum GroupBy { Schema, Prefix }
 
-/// <summary>The Overview's findings, each counted and clickable.</summary>
+/// <summary>The findings of the Overview. Each finding has a count, and you can click it.</summary>
 public enum Finding
 {
     /// <summary>No primary key or (non-filtered) unique index.</summary>
     NoKey,
     /// <summary>0 rows.</summary>
     Empty,
-    /// <summary>Declared row width over <see cref="OverviewStats.WideRowBytes"/>.</summary>
+    /// <summary>The declared row width is more than <see cref="OverviewStats.WideRowBytes"/>.</summary>
     WideRow,
     /// <summary>Has (max) columns.</summary>
     HasMax,
@@ -20,20 +20,20 @@ public enum LargestBy { Size, Rows, Width }
 public sealed record Tiles(int Schemas, int Prefixes, int Tables, int EmptyTables, int Columns, long Rows, long UsedKb,
     long ReservedKb, int WithoutKey);
 
-/// <summary>One group (schema or app prefix) of the breakdown; <see cref="Share"/> is of the used size, 0..1.</summary>
+/// <summary>One group (schema or app prefix) of the breakdown. <see cref="Share"/> is the part of the used size, 0..1.</summary>
 public sealed record GroupLine(string Group, int Tables, long Rows, long UsedKb, double Share);
 
 /// <summary>One row of the tables list (and of Largest tables).</summary>
 public sealed record TableLine(AnalysedTable Table, string Group, int Columns, int Width, int MaxColumns, double? KbPerRow);
 
-/// <summary>What the tables list is narrowed to; every set part must match.</summary>
+/// <summary>The filter on the tables list. Each part that is set must match.</summary>
 public sealed record OverviewFilter(string? Group, string? DataType, Finding? Finding, string? Text)
 {
     public static OverviewFilter None { get; } = new(null, null, null, null);
     public bool IsEmpty => Group == null && DataType == null && Finding == null && string.IsNullOrWhiteSpace(Text);
 }
 
-/// <summary>Everything the Overview tab shows, worked out from a (Leave out-narrowed) picture. Pure.</summary>
+/// <summary>All data that the Overview tab shows, calculated from a picture (after Leave out). Pure.</summary>
 public static class OverviewStats
 {
     public const int WideRowBytes = 8060;
@@ -102,7 +102,7 @@ public static class OverviewStats
             .ToList();
     }
 
-    /// <summary>The tables list, in picture order (schema, name); the view sorts.</summary>
+    /// <summary>The tables list, in the sequence of the picture (schema, name). The view sorts it.</summary>
     public static IReadOnlyList<TableLine> Tables(DatabasePicture p, GroupBy by, OverviewFilter f)
     {
         var text = string.IsNullOrWhiteSpace(f.Text) ? null : f.Text.Trim();
@@ -115,7 +115,7 @@ public static class OverviewStats
             .ToList();
     }
 
-    /// <summary>The filter box: a table name, or a table with a column of that name (part of the name, any case).</summary>
+    /// <summary>The filter box: a table name, or a table with a column of that name (a part of the name, in upper or lower case).</summary>
     public static bool Matches(AnalysedTable t, string text) =>
         t.Name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
         t.FullName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
@@ -127,7 +127,10 @@ public static class OverviewStats
     private static readonly HashSet<string> ByteLength = new(StringComparer.OrdinalIgnoreCase) { "varchar", "char", "varbinary", "binary" };
     private static readonly HashSet<string> CharLength = new(StringComparer.OrdinalIgnoreCase) { "nvarchar", "nchar" };
 
-    /// <summary>The type as it's declared: varchar(50), nvarchar(max) (max_length is bytes, so nvarchar shows half), int.</summary>
+    /// <summary>
+    /// The declared type: varchar(50), nvarchar(max), int. max_length is in bytes, thus nvarchar shows half of the
+    /// value.
+    /// </summary>
     public static string TypeText(AnalysedColumn c) =>
         c.IsMax && (ByteLength.Contains(c.DataType) || CharLength.Contains(c.DataType)) ? $"{c.DataType}(max)"
         : ByteLength.Contains(c.DataType) ? $"{c.DataType}({c.MaxLength})"

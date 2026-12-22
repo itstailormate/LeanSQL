@@ -1,16 +1,15 @@
 using System.Globalization;
-using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using LeanSQL.Services;
-using Microsoft.Win32;
 
 namespace LeanSQL.Views.Analysis;
 
-/// <summary>Small pieces the database analysis window's views share: themed text, buttons, clickable rows, numbers, CSV saving.</summary>
+/// <summary>
+/// Small parts that the views of the database analysis window share: themed text, buttons, clickable rows, numbers.
+/// </summary>
 internal static class AnalysisUi
 {
     public static TextBlock Text(string text, string brush = "Lean.TextBrush", double size = 13, FontWeight? weight = null)
@@ -22,7 +21,7 @@ internal static class AnalysisUi
 
     public static TextBlock Heading(string text) => Text(text, "Lean.SubtleTextBrush", 12, FontWeights.Medium);
 
-    /// <summary>Muted, wrapping explanatory text.</summary>
+    /// <summary>Muted explanatory text that wraps.</summary>
     public static TextBlock Note(string text)
     {
         var t = Text(text, "Lean.MutedBrush", 12);
@@ -30,7 +29,7 @@ internal static class AnalysisUi
         return t;
     }
 
-    /// <summary>A label on the left (trimmed when long) and a value on the right.</summary>
+    /// <summary>A label on the left (shortened if it is long) and a value on the right.</summary>
     public static DockPanel Pair(string label, string value, string valueBrush = "Lean.SubtleTextBrush")
     {
         var dock = new DockPanel();
@@ -52,7 +51,7 @@ internal static class AnalysisUi
         return button;
     }
 
-    /// <summary>A row that highlights on hover and runs <paramref name="click"/> when clicked.</summary>
+    /// <summary>A row that shows a highlight when the mouse is on it, and runs <paramref name="click"/> when the user clicks it.</summary>
     public static Border ClickRow(UIElement content, Action click, string? tip = null)
     {
         var row = new Border { Child = content, Padding = new Thickness(6, 3, 6, 3), Cursor = Cursors.Hand, ToolTip = tip, Background = Brushes.Transparent, CornerRadius = new CornerRadius(4) };
@@ -62,7 +61,7 @@ internal static class AnalysisUi
         return row;
     }
 
-    /// <summary>A panel with a heading, as the Overview's sections are laid out.</summary>
+    /// <summary>A panel with a heading, the same as the sections of the Overview.</summary>
     public static Border Section(string heading, UIElement body, out TextBlock headingText)
     {
         headingText = Heading(heading);
@@ -81,7 +80,7 @@ internal static class AnalysisUi
 
     public static string Count(long n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
-    /// <summary>KB, MB, GB or TB with one decimal (KB without).</summary>
+    /// <summary>KB, MB, GB or TB with one decimal (KB without a decimal).</summary>
     public static string Size(long kb)
     {
         if (kb < 1024) return $"{Count(kb)} KB";
@@ -93,61 +92,27 @@ internal static class AnalysisUi
         }
         return "";
     }
-
-    /// <summary>
-    /// Asks where to save (<paramref name="filter"/> as the dialog's file types) and writes there with a wait cursor; a write
-    /// that fails for any reason is shown as a warning headed <paramref name="failed"/>, not thrown.
-    /// </summary>
-    public static void SaveFile(DependencyObject from, string filter, string fileName, string failed, Action<string> write)
-    {
-        var owner = Window.GetWindow(from);
-        var dlg = new SaveFileDialog { Filter = filter, FileName = fileName };
-        if ((owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog()) != true) return;
-        try
-        {
-            Mouse.OverrideCursor = Cursors.Wait;
-            write(dlg.FileName);
-        }
-        catch (Exception ex)
-        {
-            // Any failure (file, bitmap, encoder) is shown, never left to escape on the UI thread.
-            ThemedDialog.Notify(owner, DialogKind.Warning, failed, ex.Message);
-        }
-        finally
-        {
-            Mouse.OverrideCursor = null;
-        }
-    }
-
-    /// <summary>A CSV in UTF-8 with a BOM, so Excel reads accents right.</summary>
-    public static void SaveCsv(DependencyObject from, string fileName, Action<TextWriter> write) =>
-        SaveFile(from, "CSV file (*.csv)|*.csv", fileName, "Couldn't export the CSV", path =>
-        {
-            using var writer = new StreamWriter(path, false, new UTF8Encoding(true));
-            write(writer);
-        });
-
-    /// <summary>A file-name-safe version of a database name.</summary>
-    public static string FileSafe(string name) =>
-        string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 }
 
-/// <summary>What the window asks of each of its two tab views.</summary>
+/// <summary>The functions that the window needs from each of its two tab views.</summary>
 internal interface IAnalysisView
 {
-    /// <summary>The (Leave out-narrowed) picture changed: rebuild, keeping selection and modes where they still exist.</summary>
+    /// <summary>
+    /// The picture (after Leave out) changed. Build the view again, and keep the selection and modes if they still
+    /// exist.
+    /// </summary>
     void ShowPicture();
 
-    /// <summary>The window's filter box changed.</summary>
+    /// <summary>The filter box of the window changed.</summary>
     void ApplyFilter(string text);
 
-    /// <summary>The Export ▾ menu's choices for this tab.</summary>
+    /// <summary>The selections of the Export ▾ menu for this tab.</summary>
     IReadOnlyList<(string Label, Action Run)> ExportChoices { get; }
 }
 
 /// <summary>
-/// A segmented choice (the app's Segment style in a ToolGroup border). <paramref name="changed"/> runs on clicks only:
-/// <see cref="Select"/> sets the choice from code without calling it, so callers need no "setting from code" flags.
+/// A segmented choice (the Segment style of the app in a ToolGroup border). <paramref name="changed"/> runs only on clicks.
+/// <see cref="Select"/> sets the choice from code and does not call it. Thus, callers do not need "set from code" flags.
 /// </summary>
 internal sealed class SegmentGroup : Border
 {

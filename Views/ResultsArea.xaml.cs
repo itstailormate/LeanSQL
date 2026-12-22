@@ -6,9 +6,9 @@ using LeanSQL.Services;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// The results area both kinds of tab put under their editor or canvas: it folds to its heading
-/// (click it, or Ctrl+R), is resized by dragging its top edge, and opens by itself when results arrive.
-/// The heading reads "RESULTS · Query completed · 1,234 rows · 0:01.2", so a folded area still says how the run went.
+/// The results area that the two types of tab put below their editor or canvas. It folds to its heading
+/// (click it, or push Ctrl+R). Drag its top edge to change its size. It opens automatically when results come.
+/// The heading shows "RESULTS · Query completed · 1,234 rows · 0:01.2". Thus, a folded area still shows the result of the run.
 /// </summary>
 public partial class ResultsArea : UserControl
 {
@@ -21,7 +21,7 @@ public partial class ResultsArea : UserControl
         Results.StateChanged += (_, _) => UpdateSummary();
         Results.ContentArrived += (_, _) => Open();
 
-        // The heading's tooltip names the current Ctrl+R shortcut; listen for changes only while on screen.
+        // The tooltip of the heading shows the current Ctrl+R shortcut. Listen for changes only while it is on the screen.
         Loaded += (_, _) =>
         {
             _events?.Dispose();
@@ -37,8 +37,9 @@ public partial class ResultsArea : UserControl
     public ResultsPanel Results => ResultsView;
 
     /// <summary>
-    /// Places the area in <paramref name="row"/> of its parent grid; <paramref name="rowAbove"/> (the editor or canvas)
-    /// gives or takes the room when it's resized. Hidden until the first results when <paramref name="hiddenUntilFirstRun"/>.
+    /// Puts the area in <paramref name="row"/> of its parent grid. <paramref name="rowAbove"/> (the editor or canvas)
+    /// gives or gets the space when the area changes its size. If <paramref name="hiddenUntilFirstRun"/> is true, the
+    /// area is hidden until the first results.
     /// </summary>
     public void Attach(RowDefinition row, RowDefinition rowAbove, double height, bool hiddenUntilFirstRun)
     {
@@ -46,13 +47,13 @@ public partial class ResultsArea : UserControl
         if (hiddenUntilFirstRun) _pane.SetShown(false);
     }
 
-    /// <summary>Ctrl+R: folds or unfolds the area (nothing while it's hidden, before the first run).</summary>
+    /// <summary>Ctrl+R: folds or unfolds the area. It does nothing while the area is hidden, before the first run.</summary>
     public void Toggle()
     {
         if (_pane is { IsShown: true }) _pane.Toggle();
     }
 
-    /// <summary>Results arrived: shown and open.</summary>
+    /// <summary>Results came: the area shows and is open.</summary>
     private void Open()
     {
         _pane?.SetShown(true);

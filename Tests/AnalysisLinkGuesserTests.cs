@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Guessed links from column names on the schema map (§9 of the design).</summary>
+/// <summary>The links that the schema map guesses from column names (§9 of the design).</summary>
 public class AnalysisLinkGuesserTests
 {
     private sealed class Db
@@ -12,7 +12,7 @@ public class AnalysisLinkGuesserTests
         private readonly List<AnalysedIndex> _indexes = new();
         private readonly List<AnalysedForeignKey> _fks = new();
 
-        /// <summary>A table whose first column is its primary key (or a composite one with <paramref name="keyColumns"/> > 1).</summary>
+        /// <summary>A table whose first column is its primary key (or a composite key, if <paramref name="keyColumns"/> > 1).</summary>
         public Db Table(string schema, string name, string columns, int keyColumns = 1)
         {
             var id = _tables.Count + 1;
@@ -158,7 +158,7 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_OwnPrimaryKey_NeverPointsAnywhere()
     {
-        // Patient and PatientDetail share the key name: neither key is a pointer, so no 100% guesses both ways.
+        // Patient and PatientDetail share the key name. No key is a pointer. Thus, there are no 100% guesses in the two directions.
         var db = new Db().Table("dbo", "Patient", "PatientId").Table("dbo", "PatientDetail", "PatientId Notes:nvarchar");
         Assert.Empty(Guess(db));
     }
@@ -166,8 +166,8 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_ReverseOfARealForeignKey_Never()
     {
-        // A real FK runs Customer.CustomerCode → Account.CustomerCode (a unique column); guessing it back the other way
-        // (Account.CustomerCode → Customer's key of the same name, which would score 100) would contradict it.
+        // A real FK goes from Customer.CustomerCode to Account.CustomerCode (a unique column). A guess in the opposite direction
+        // (Account.CustomerCode → the key of Customer with the same name, score 100) is in conflict with it.
         var db = new Db().Table("dbo", "Customer", "CustomerCode:char").Table("dbo", "Account", "AccountId CustomerCode:char")
             .Fk("Customer", "CustomerCode", "Account", "CustomerCode");
         Assert.Empty(Guess(db));
@@ -176,7 +176,7 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_HistoryKey_DateColumnsDontCount()
     {
-        // ods tables keyed on (EndDate, PERSONID): the key is PERSONID.
+        // ods tables with the key (EndDate, PERSONID): the key is PERSONID.
         var db = new Db().Table("ods", "SHOP_PERSONS", "EndDate:datetime2 PERSONID", keyColumns: 2)
             .Table("ods", "SHOP_BOOKINGS", "EndDate:datetime2 ID PERSONID", keyColumns: 2);
         Assert.Equal(new[] { ("SHOP_BOOKINGS.PERSONID>SHOP_PERSONS.PERSONID", 100) }, Guess(db));
@@ -218,7 +218,7 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_SamePrefixOnly_AmbiguityCountsOnlyThatPrefix()
     {
-        // Two Order tables, in two prefixes: ambiguous (−25, hidden) normally; with same prefix only, one match:
+        // Two Order tables, with two prefixes. Usually the link is ambiguous (−25, hidden). With "same prefix only", there is one match:
         // table name + Id 90, without the app prefix −10, same schema +5 = 85.
         var db = new Db().Table("dbo", "SAP_Order", "ID").Table("dbo", "CRM_Order", "ID").Table("dbo", "SAP_Line", "LineId OrderID");
         Assert.Empty(Guess(db));

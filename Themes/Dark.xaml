@@ -1,4 +1,4 @@
-<!-- LeanSQL dark palette. Every colour the app uses lives here (and in Light.xaml under the same keys). -->
+<!-- LeanSQL dark palette. All colours of the app are here (and in Light.xaml, with the same keys). -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Surfaces -->
@@ -67,7 +67,7 @@
     <SolidColorBrush x:Key="Lean.SelectionBrush" Color="#264F78" />
     <SolidColorBrush x:Key="Lean.CaretBrush" Color="#FFFFFF" />
 
-    <!-- Syntax colours (names match the colour names in Resources/TSQL.xshd) -->
+    <!-- Syntax colours (the names are the same as the colour names in Resources/TSQL.xshd) -->
     <SolidColorBrush x:Key="Syntax.Comment" Color="#8B949E" />
     <SolidColorBrush x:Key="Syntax.String" Color="#F0A868" />
     <SolidColorBrush x:Key="Syntax.Keyword" Color="#6CB6FF" />

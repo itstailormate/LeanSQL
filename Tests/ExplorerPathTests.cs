@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>"Show in Servers view": finding a table's node, opening each level of the tree on the way.</summary>
+/// <summary>"Show in Servers view": finds the node of a table, and opens each level of the tree on the way.</summary>
 public class ExplorerPathTests
 {
     private static readonly ServerSession S = new(new ConnectionProfile { Server = "sqlserver01" }, null);

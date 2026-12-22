@@ -9,15 +9,15 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// The Overview's data volume picture: groups (schema or app prefix), then tables inside each group, area = used size.
-/// Drawn in one OnRender (no control per table); hovering shows a tooltip, clicking a group or table raises an event.
+/// The data volume picture of the Overview: groups (schema or app prefix), then the tables in each group. The area is the used size.
+/// The app draws it in one OnRender (no control for each table). A tooltip shows on hover. A click on a group or table raises an event.
 /// </summary>
 internal sealed class TreemapView : FrameworkElement
 {
     private const double Inset = 2;
 
-    // Colour per group, in order of size; theme-aware (readable white text on dark, dark text on light).
-    // Made once and frozen: rendering never parses colours again.
+    // One colour for each group, in the sequence of size. The colours agree with the theme (white text on dark, dark text on light).
+    // The app makes them one time and freezes them. Thus, the render never parses colours again.
     private static readonly Brush[] DarkPalette = Palette(
         "#3B6EA8", "#4E8A5B", "#9A6B2F", "#7D5A9E", "#2F8A8A", "#A0524F", "#6B7D2E", "#8A4F7D", "#4F6E8A", "#7A6A4F");
     private static readonly Brush[] LightPalette = Palette(
@@ -30,13 +30,13 @@ internal sealed class TreemapView : FrameworkElement
 
     private static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
-    /// <summary>A group (Table null; <see cref="Label"/> is its clickable name strip when it has room) or one of its tables.</summary>
+    /// <summary>A group (Table is null; <see cref="Label"/> is its clickable name strip if there is space) or one of its tables.</summary>
     internal sealed record Cell(string Group, AnalysedTable? Table, Rect Rect, int Colour, Rect? Label = null);
 
     private const double LabelHeight = 20;
 
     private readonly ToolTip _tip = new();
-    // The hover outline is its own visual: moving the mouse redraws only this, not every table.
+    // The hover outline is a separate visual. Thus, a mouse movement draws only this again, not all tables.
     private readonly DrawingVisual _hoverLayer = new();
     private DatabasePicture? _picture;
     private GroupBy _groupBy;
@@ -80,7 +80,7 @@ internal sealed class TreemapView : FrameworkElement
     {
         _cells = new List<Cell>();
         _laidOutFor = size;
-        _hover = null; // its rect belonged to the old layout
+        _hover = null; // its rectangle was part of the old layout
         DrawHover();
         if (_picture == null || size.Width < 4 || size.Height < 4) return;
 
@@ -88,13 +88,14 @@ internal sealed class TreemapView : FrameworkElement
     }
 
     /// <summary>
-    /// The picture's cells: groups squarified by used size; a group with room gets a name strip along its top (clicking it
-    /// filters to the group) and its tables are squarified below it, so no table hides the strip. Pure.
+    /// The cells of the picture: groups squarified by used size. A group with sufficient space gets a name strip along
+    /// its top (a click on it
+    /// filters to the group), and its tables are squarified below the strip. Thus, no table hides the strip. Pure.
     /// </summary>
     internal static List<Cell> Cells(DatabasePicture picture, GroupBy groupBy, Size size)
     {
         var cells = new List<Cell>();
-        // Each squarify item carries its group (name, tables, colour), so a rectangle needs no lookup back.
+        // Each squarify item holds its group (name, tables, colour). Thus, a rectangle does not need a lookup back.
         var groups = picture.Tables.GroupBy(t => OverviewStats.GroupOf(t, groupBy), StringComparer.OrdinalIgnoreCase)
             .Select(g => (Name: g.Key, Tables: g.ToList(), Used: g.Sum(t => t.UsedKb)))
             .Where(g => g.Used > 0)
@@ -114,7 +115,7 @@ internal sealed class TreemapView : FrameworkElement
         return cells;
     }
 
-    /// <summary>What a point is on: a group's name strip, else a table, else a group (its 2 px border).</summary>
+    /// <summary>The item at a point: the name strip of a group, if not, a table, if not, a group (its 2 px border).</summary>
     internal static Cell? Hit(IReadOnlyList<Cell> cells, Point p) =>
         cells.FirstOrDefault(c => c.Label is { } l && l.Contains(p))
         ?? cells.FirstOrDefault(c => c.Table != null && c.Rect.Contains(p))
@@ -123,7 +124,7 @@ internal sealed class TreemapView : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         var size = new Size(ActualWidth, ActualHeight);
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // hit-testable everywhere
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // hit-testable at all positions
         if (size != _laidOutFor) Layout(size);
 
         var dark = Theme.Current == ThemeKind.Dark;
@@ -151,7 +152,7 @@ internal sealed class TreemapView : FrameworkElement
             dc.DrawRectangle(null, new Pen(line, 2), group.Rect);
             if (group.Label is { } strip)
             {
-                // The group's name strip (click it to filter): across the top, above the group's tables.
+                // The name strip of the group (click it to filter): along the top, above the tables of the group.
                 var label = new FormattedText(group.Group.Length == 0 ? "(none)" : group.Group, CultureInfo.CurrentCulture,
                     FlowDirection.LeftToRight, new Typeface(typeface.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
                     12, dark ? Brushes.White : Brushes.Black, dpi) { MaxTextWidth = Math.Max(1, strip.Width - 10), MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
@@ -170,7 +171,7 @@ internal sealed class TreemapView : FrameworkElement
         {
             MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis,
         };
-        // Group labels take the top-left corner of the first table; keep table labels at the bottom-left.
+        // Group labels use the top-left corner of the first table. Keep table labels at the bottom-left.
         dc.DrawText(ft, new Point(r.X + 4, r.Bottom - ft.Height - 3));
     }
 

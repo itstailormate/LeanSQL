@@ -5,18 +5,18 @@ using System.Xml.Linq;
 namespace LeanSQL.Services.Plans;
 
 /// <summary>
-/// Reads SQL Server's XML showplans (from SET STATISTICS XML / SET SHOWPLAN_XML, or a .sqlplan file) into
-/// <see cref="PlanStatement"/>s. Pure: no UI, no connection.
+/// Reads the XML showplans of SQL Server (from SET STATISTICS XML / SET SHOWPLAN_XML, or from a .sqlplan file) into
+/// <see cref="PlanStatement"/> objects. This has no side effects: no UI and no connection.
 /// </summary>
 public static class ShowPlan
 {
-    /// <summary>The column name SQL Server gives the plan result set.</summary>
+    /// <summary>The column name that SQL Server gives the plan result set.</summary>
     public const string PlanColumn = "Microsoft SQL Server 2005 XML Showplan";
 
-    /// <summary>Whether the reader is on a plan result set (STATISTICS XML / SHOWPLAN_XML) rather than the script's own rows.</summary>
+    /// <summary>True if the reader is on a plan result set (STATISTICS XML / SHOWPLAN_XML), not on the rows of the script.</summary>
     public static bool IsPlanResult(System.Data.IDataRecord reader) => reader.FieldCount == 1 && reader.GetName(0) == PlanColumn;
 
-    /// <summary>Every statement with a plan in the document; empty when it isn't a showplan.</summary>
+    /// <summary>All statements with a plan in the document. Empty if the document is not a showplan.</summary>
     public static List<PlanStatement> Parse(string xml)
     {
         XDocument doc;
@@ -70,7 +70,7 @@ public static class ShowPlan
             }
         }
 
-        // Estimated rows are per execution; the inner side of a loop runs 1 + rebinds + rewinds times.
+        // The estimated rows are for one execution. The inner side of a loop runs 1 + rebinds + rewinds times.
         var perExecution = Number(relOp, "EstimateRows") ?? 0;
         var runs = 1 + (Number(relOp, "EstimateRebinds") ?? 0) + (Number(relOp, "EstimateRewinds") ?? 0);
 
@@ -93,7 +93,7 @@ public static class ShowPlan
         return op;
     }
 
-    /// <summary>The RelOps directly under this one (they sit inside its operator-specific element, e.g. Hash/RelOp).</summary>
+    /// <summary>The RelOps immediately below this RelOp. They are in its operator-specific element, for example Hash/RelOp.</summary>
     private static IEnumerable<XElement> ChildOperators(XElement relOp)
     {
         IEnumerable<XElement> Walk(XElement e)
@@ -107,7 +107,7 @@ public static class ShowPlan
         return Walk(relOp);
     }
 
-    /// <summary>The first Object under the operator itself (not under its inputs): "Table.Index".</summary>
+    /// <summary>The first Object below the operator itself (not below its inputs): "Table.Index".</summary>
     private static string? ReadObject(XElement relOp)
     {
         XElement? Find(XElement e)

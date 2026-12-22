@@ -6,8 +6,8 @@ using LeanSQL.Views.Performance;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// The Performance Analyzer's part of the results: the Execution plan, Reads &amp; time (Detailed runs) and Client
-/// statistics tabs. Analyzer runs go on the app-wide <see cref="RunBoard"/>, under this panel's query.
+/// The Performance Analyzer part of the results: the Execution plan, Reads &amp; time (Detailed runs) and Client
+/// statistics tabs. Analyzer runs go on the app-wide <see cref="RunBoard"/>, below the query of this panel.
 /// </summary>
 public partial class ResultsPanel
 {
@@ -19,10 +19,10 @@ public partial class ResultsPanel
     private readonly TabItem _readsTab = new() { Header = "Reads & time" };
     private readonly TabItem _statsTab = new() { Header = "Client statistics" };
 
-    /// <summary>The name this panel's runs carry on the board: the tab's title (set by the main window).</summary>
+    /// <summary>The name of the runs of this panel on the board: the title of the tab (the main window sets it).</summary>
     public Func<string>? BoardName { get; set; }
 
-    /// <summary>SQL to open in a new query tab (a missing index's CREATE INDEX, from the plan).</summary>
+    /// <summary>The SQL to open in a new query tab (the CREATE INDEX of a missing index, from the plan).</summary>
     public event EventHandler<string>? QueryRequested;
 
     private void SetUpPerformance()
@@ -36,7 +36,7 @@ public partial class ResultsPanel
     /// <summary>After an analyzer run: puts it on the board and shows its tabs.</summary>
     private void ShowPerformance(QueryRunResult result, RunMode mode, string script)
     {
-        if (result.Analysis is not { } analysis) return; // a plain run, or one that never reached the server
+        if (result.Analysis is not { } analysis) return; // a plain run, or a run that did not get to the server
         var plans = analysis.Plans;
         var io = analysis.Io;
 
@@ -52,17 +52,17 @@ public partial class ResultsPanel
 
         if (mode.ShowsStatistics())
         {
-            // A cancelled run's numbers would only mislead the comparison.
+            // The numbers of a cancelled run can only give an incorrect comparison.
             if (analysis.Statistics is { } stats && !result.Cancelled)
                 RunBoard.Add(_queryId, BoardName?.Invoke() ?? "Query", script, stats, io);
             ResultTabs.Items.Add(_statsTab);
         }
 
-        // Results stay the tab that opens; the analysis is a click away. An estimated plan has no results to show.
+        // The Results tab stays the tab that opens. The analysis is one click away. An estimated plan has no results to show.
         if (mode == RunMode.EstimatedPlan && plans.Count > 0 && !result.HadErrors) ResultTabs.SelectedItem = _planTab;
     }
 
-    /// <summary>A new run starts: the previous run's analysis goes (it's added back if this run has one).</summary>
+    /// <summary>A new run starts. The analysis of the previous run goes away (the app adds it back if this run has one).</summary>
     private void RemovePerformanceTabs()
     {
         ResultTabs.Items.Remove(_planTab);

@@ -1,21 +1,24 @@
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>Set 1 of the catalog read: one row per column (the column query plus object_id).</summary>
+/// <summary>Set 1 of the catalog read: one row for each column (the column query and object_id).</summary>
 public sealed record ColumnRow(int ObjectId, string Schema, string Table, string Prefix, int Ordinal, string Column, string Type,
     short MaxLength, bool Nullable, bool InKey, long? Rows);
 
-/// <summary>Set 2: pages per table (8 KB each).</summary>
+/// <summary>Set 2: the pages of each table (8 KB each).</summary>
 public sealed record SizeRow(int ObjectId, long? ReservedPages, long? UsedPages);
 
-/// <summary>Set 3: one row per foreign key column pair; actions as sys.foreign_keys has them (0 = no action, 1 = cascade).</summary>
+/// <summary>
+/// Set 3: one row for each foreign key column pair. The actions are the same as in sys.foreign_keys (0 = no action, 1 =
+/// cascade).
+/// </summary>
 public sealed record FkRow(string Name, int ChildId, int ParentId, int Ordinal, int ChildColumn, int ParentColumn,
     bool NotTrusted, bool Disabled, byte DeleteAction, byte UpdateAction);
 
-/// <summary>Set 4: one row per index key column.</summary>
+/// <summary>Set 4: one row for each index key column.</summary>
 public sealed record IndexColumnRow(int ObjectId, int IndexId, string Index, int KeyOrdinal, int ColumnId, bool IsPrimaryKey,
     bool IsUnique, bool HasFilter);
 
-/// <summary>Turns the catalog read's rows into a <see cref="DatabasePicture"/>. Pure.</summary>
+/// <summary>Changes the rows of the catalog read into a <see cref="DatabasePicture"/>. Pure.</summary>
 public static class PictureBuilder
 {
     private const long PageKb = 8;

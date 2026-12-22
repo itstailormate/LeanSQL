@@ -3,17 +3,17 @@ using System.Text.RegularExpressions;
 
 namespace LeanSQL.Services.Plans;
 
-/// <summary>Reads per table, summed over the run's statements (from SET STATISTICS IO).</summary>
+/// <summary>The reads for each table, added for all statements of the run (from SET STATISTICS IO).</summary>
 public sealed record TableReads(string Table, long Scans, long LogicalReads, long PhysicalReads, long ReadAheadReads, long LobLogicalReads);
 
-/// <summary>What SET STATISTICS IO and TIME reported for a run, read from its messages.</summary>
+/// <summary>The data that SET STATISTICS IO and TIME gave for a run, read from its messages.</summary>
 public sealed partial record IoStatistics(IReadOnlyList<TableReads> Tables, long CpuMs, long ElapsedMs, long CompileCpuMs, long CompileElapsedMs)
 {
     public bool IsEmpty => Tables.Count == 0 && CpuMs == 0 && ElapsedMs == 0 && CompileCpuMs == 0 && CompileElapsedMs == 0;
 
     /// <summary>
-    /// Sums the "Table 'X'. Scan count …, logical reads …" and "CPU time = … ms, elapsed time = … ms" messages.
-    /// Worktables and workfiles (tempdb helpers) are kept: a large one is itself worth seeing.
+    /// Adds the "Table 'X'. Scan count …, logical reads …" and "CPU time = … ms, elapsed time = … ms" messages.
+    /// The method keeps worktables and workfiles (tempdb helpers), because a large one is important to see.
     /// </summary>
     public static IoStatistics Parse(IEnumerable<string> messages)
     {

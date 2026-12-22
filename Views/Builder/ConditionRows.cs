@@ -7,68 +7,26 @@ using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 namespace LeanSQL.Views.Builder;
 
 /// <summary>
-/// One editable condition on screen. Edits go straight into the <see cref="Condition"/>, and the
-/// row tells the screen which parts to show, so a change never has to rebuild the list (which used
-/// to recreate the dropdowns while they were opening).
+/// One editable condition on the screen. Edits go directly into the <see cref="Condition"/>. The
+/// row tells the screen which parts to show. Thus, a change never needs a new build of the list. (Before, a new build
+/// made the dropdowns again while they opened.) The type of the row selects its template in XAML.
 /// </summary>
-public abstract class ConditionRowBase : INotifyPropertyChanged
+public abstract class ConditionRow : INotifyPropertyChanged
 {
     private readonly Action _changed;
 
-    protected ConditionRowBase(Condition model, Action changed)
+    protected ConditionRow(Condition model, Action changed)
     {
         Model = model;
         _changed = changed;
     }
 
-    public Condition Model { get; }
+    public Condition Model { get; protected set; }
 
-    public CompareOp Op
-    {
-        get => Model.Op;
-        set
-        {
-            if (Model.Op == value) return;
-            Model.Op = value;
-            OnOpChanged();
-            Changed();
-            Raise(nameof(ValueVisibility));
-            Raise(nameof(Value2Visibility));
-        }
-    }
+    /// <summary>The first condition shows its keyword (ON, WHEN). The later conditions show AND / OR.</summary>
+    public bool IsFirst { get; init; }
 
-    /// <summary>Lets a row react to a new operator before the owner refreshes.</summary>
-    protected virtual void OnOpChanged() { }
-
-    public string Value
-    {
-        get => Model.Value;
-        set { Model.Value = value ?? ""; Changed(); }
-    }
-
-    public string Value2
-    {
-        get => Model.Value2;
-        set { Model.Value2 = value ?? ""; Changed(); }
-    }
-
-    public virtual Visibility ValueVisibility =>
-        IsRaw || Model.Op is CompareOp.IsNull or CompareOp.IsNotNull || Model.UsesSubquery ? Visibility.Collapsed : Visibility.Visible;
-
-    /// <summary>A condition kept as written by an import: edited as SQL instead of with the pickers.</summary>
-    public bool IsRaw => Model.Raw != null;
-    public Visibility RawVisibility => IsRaw ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility PickersVisibility => IsRaw ? Visibility.Collapsed : Visibility.Visible;
-
-    public string Raw
-    {
-        get => Model.Raw ?? "";
-        set { Model.Raw = value ?? ""; Changed(); }
-    }
-
-    public Visibility Value2Visibility => Model.Op == CompareOp.Between ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>AND / OR before this condition, switched by clicking (a dropdown was too wide for the space).</summary>
+    /// <summary>AND / OR before this condition. A click changes it (a dropdown was too wide for the space).</summary>
     public string Connector
     {
         get => Model.Connector;
@@ -77,7 +35,7 @@ public abstract class ConditionRowBase : INotifyPropertyChanged
 
     public void ToggleConnector() => Connector = Connector == "AND" ? "OR" : "AND";
 
-    /// <summary>Tell the owner to refresh its SQL, and the screen that this property changed.</summary>
+    /// <summary>Tells the owner to update its SQL, and tells the screen that this property changed.</summary>
     protected void Changed([CallerMemberName] string? property = null)
     {
         _changed();
@@ -88,98 +46,215 @@ public abstract class ConditionRowBase : INotifyPropertyChanged
     protected void Raise(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
 
-/// <summary>A condition on one column of the block: pick the source first, then one of its columns.</summary>
-public abstract class ColumnConditionRow : ConditionRowBase
+/// <summary>A condition that the user edits as SQL, not with the pickers.</summary>
+public sealed class SqlConditionRow : ConditionRow
 {
-    protected ColumnConditionRow(Condition model, IReadOnlyList<BuilderTable> tables, Action changed) : base(model, changed) =>
-        Tables = tables;
+    private readonly SqlCondition _model;
+
+    public SqlConditionRow(SqlCondition model, Action changed) : base(model, changed) => _model = model;
+
+    public string Sql
+    {
+        get => _model.Sql;
+        set { _model.Sql = value ?? ""; Changed(); }
+    }
+}
+
+/// <summary>A condition with an operator and one or two values.</summary>
+public abstract class ComparisonRow : ConditionRow
+{
+    protected ComparisonRow(Condition model, ColumnCondition? comparison, Action changed) : base(model, changed) => Comparison = comparison;
+
+    /// <summary>
+    /// The comparison that the pickers edit. For a subselect filter, this is not the model: the row keeps it for a change
+    /// back to a comparison. Null only if there is no column to compare (an EXISTS filter on sources without known columns).
+    /// </summary>
+    protected ColumnCondition? Comparison { get; }
+
+    public CompareOp Op
+    {
+        get => Model is SubqueryCondition s ? s.Op : Comparison?.Op ?? CompareOp.Equal;
+        set
+        {
+            if (Op == value) return;
+            if (ChangeOperator(value)) Changed();
+            else Raise(nameof(Op));
+            Raise(nameof(ValueVisibility));
+            Raise(nameof(Value2Visibility));
+        }
+    }
+
+    /// <summary>Puts the new operator in the model. Returns false if the condition cannot have this operator.</summary>
+    protected virtual bool ChangeOperator(CompareOp op)
+    {
+        if (Comparison == null || op.NeedsSubquery()) return false;
+        Comparison.Op = op;
+        return true;
+    }
+
+    public string Value
+    {
+        get => Comparison?.Value ?? "";
+        set
+        {
+            if (Comparison == null) return;
+            Comparison.Value = value ?? "";
+            Changed();
+        }
+    }
+
+    public string Value2
+    {
+        get => Comparison?.Value2 ?? "";
+        set
+        {
+            if (Comparison == null) return;
+            Comparison.Value2 = value ?? "";
+            Changed();
+        }
+    }
+
+    public virtual Visibility ValueVisibility =>
+        Op is CompareOp.IsNull or CompareOp.IsNotNull || Op.NeedsSubquery() ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility Value2Visibility => Op == CompareOp.Between ? Visibility.Visible : Visibility.Collapsed;
+}
+
+/// <summary>A condition on one column of the block. Select the source first, then one of its columns.</summary>
+public abstract class ColumnConditionRow : ComparisonRow
+{
+    protected ColumnConditionRow(Condition model, ColumnCondition? comparison, IReadOnlyList<BuilderTable> tables, Action changed)
+        : base(model, comparison, changed) => Tables = tables;
 
     public IReadOnlyList<BuilderTable> Tables { get; }
 
-    public BuilderTable Table
+    public BuilderTable? Table
     {
-        get => Model.Left.Table;
+        get => Comparison?.Left.Table;
         set
         {
-            // null: the list is being swapped; no columns: an empty CTE or subquery
-            if (value == null || value == Model.Left.Table || value.Columns.Count == 0) return;
-            Model.Left = new ColumnRef(value, value.Columns[0].Name);
+            // null: the list changes now. No columns: an empty CTE or subquery.
+            if (value == null || value == Table || value.Columns.Count == 0) return;
+            PickColumn(new ColumnRef(value, value.Columns[0].Name));
             Changed();
             Raise(nameof(ColumnNames));
             Raise(nameof(Column));
         }
     }
 
-    public IReadOnlyList<string> ColumnNames => Model.Left.Table.Columns.Select(c => c.Name).ToList();
+    public IReadOnlyList<string> ColumnNames => Table?.Columns.Select(c => c.Name).ToList() ?? new List<string>();
 
-    public string Column
+    public string? Column
     {
-        get => Model.Left.Column;
+        get => Comparison?.Left.Column;
         set
         {
-            if (value == null || value == Model.Left.Column) return;
-            Model.Left = new ColumnRef(Model.Left.Table, value);
+            if (value == null || value == Column || Table is not { } table) return;
+            PickColumn(new ColumnRef(table, value));
             Changed();
         }
     }
+
+    protected virtual void PickColumn(ColumnRef column)
+    {
+        if (Comparison != null) Comparison.Left = column;
+    }
 }
 
-/// <summary>A WHERE filter: a value comparison, or IN / EXISTS with a subquery.</summary>
+/// <summary>
+/// A WHERE filter: a value comparison, or IN / EXISTS with a subquery. If the user selects an operator of the other type,
+/// the row replaces the condition in the filter list.
+/// </summary>
 public sealed class FilterRow : ColumnConditionRow
 {
+    private readonly List<Condition> _filters;
     private readonly Func<QueryBlock> _newSubquery;
 
-    public FilterRow(Condition model, IReadOnlyList<BuilderTable> tables, Action changed, Func<QueryBlock> newSubquery)
-        : base(model, tables, changed) => _newSubquery = newSubquery;
+    /// <param name="filters">The list that contains <paramref name="model"/>.</param>
+    public FilterRow(Condition model, List<Condition> filters, IReadOnlyList<BuilderTable> tables, Action changed, Func<QueryBlock> newSubquery)
+        : base(model, ComparisonFor(model, tables), tables, changed)
+    {
+        _filters = filters;
+        _newSubquery = newSubquery;
+    }
+
+    private static ColumnCondition? ComparisonFor(Condition model, IReadOnlyList<BuilderTable> tables)
+    {
+        if (model is ColumnCondition comparison) return comparison;
+        var column = (model as SubqueryCondition)?.Column
+                     ?? tables.SelectMany(t => t.Columns.Select(c => new ColumnRef(t, c.Name))).FirstOrDefault();
+        return column == null ? null : new ColumnCondition { Left = column };
+    }
 
     public IReadOnlyList<OperatorChoice> Operators => global::LeanSQL.Builder.Operators.ForFilters;
 
-    protected override void OnOpChanged()
+    protected override bool ChangeOperator(CompareOp op)
     {
-        if (Model.UsesSubquery) Model.Subquery ??= _newSubquery();
-        else Model.Subquery = null;
+        var exists = op is CompareOp.Exists or CompareOp.NotExists;
+        var place = _filters.IndexOf(Model);
+        if (place < 0 || (Comparison == null && !exists)) return false;
+
+        Condition next;
+        if (op.NeedsSubquery())
+            next = new SubqueryCondition
+            {
+                Column = exists ? null : Comparison!.Left,
+                Not = op is CompareOp.NotInSubquery or CompareOp.NotExists,
+                Subquery = (Model as SubqueryCondition)?.Subquery ?? _newSubquery()
+            };
+        else
+        {
+            Comparison!.Op = op;
+            next = Comparison;
+        }
+        next.Connector = Model.Connector;
+        _filters[place] = Model = next;
         Raise(nameof(SubqueryVisibility));
         Raise(nameof(ColumnVisibility));
+        return true;
     }
 
-    public Visibility SubqueryVisibility => Model.UsesSubquery ? Visibility.Visible : Visibility.Collapsed;
+    protected override void PickColumn(ColumnRef column)
+    {
+        base.PickColumn(column);
+        if (Model is SubqueryCondition { Column: not null } filter) filter.Column = column;
+    }
 
-    /// <summary>EXISTS doesn't compare a column.</summary>
-    public Visibility ColumnVisibility =>
-        IsRaw || Model.Op is CompareOp.Exists or CompareOp.NotExists ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility SubqueryVisibility => Model is SubqueryCondition ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>EXISTS does not compare a column.</summary>
+    public Visibility ColumnVisibility => Model is SubqueryCondition { Column: null } ? Visibility.Collapsed : Visibility.Visible;
 }
 
 /// <summary>A HAVING filter: an aggregate of a column (or the grouped column) compared with a value.</summary>
 public sealed class HavingRow : ColumnConditionRow
 {
-    public HavingRow(Condition model, IReadOnlyList<BuilderTable> tables, Action changed) : base(model, tables, changed) { }
+    private readonly ColumnCondition _model;
+
+    public HavingRow(ColumnCondition model, IReadOnlyList<BuilderTable> tables, Action changed) : base(model, model, tables, changed) =>
+        _model = model;
 
     public IReadOnlyList<OperatorChoice> Operators => global::LeanSQL.Builder.Operators.ForValues;
     public IReadOnlyList<AggregateChoice> Aggregates => global::LeanSQL.Builder.Operators.ForHaving;
 
     public Aggregate Agg
     {
-        get => Model.Agg;
-        set { if (Model.Agg != value) { Model.Agg = value; Changed(); } }
+        get => _model.Agg;
+        set { if (_model.Agg != value) { _model.Agg = value; Changed(); } }
     }
 }
 
-/// <summary>A condition of a CASE column's WHEN leg: a column of the block compared with a value.</summary>
+/// <summary>A condition of a WHEN part of a CASE column: a column of the block compared with a value.</summary>
 public sealed class CaseConditionRow : ColumnConditionRow
 {
-    public CaseConditionRow(Condition model, CaseLeg leg, bool isFirst, IReadOnlyList<BuilderTable> tables, Action changed)
-        : base(model, tables, changed)
-    {
-        Leg = leg;
-        IsFirst = isFirst;
-    }
+    public CaseConditionRow(ColumnCondition model, CaseLeg leg, IReadOnlyList<BuilderTable> tables, Action changed)
+        : base(model, model, tables, changed) => Leg = leg;
 
     public CaseLeg Leg { get; }
-    public bool IsFirst { get; }
     public IReadOnlyList<OperatorChoice> Operators => global::LeanSQL.Builder.Operators.ForValues;
 }
 
-/// <summary>A WHEN leg in the CASE dialog: its conditions and its THEN value.</summary>
+/// <summary>A WHEN part in the CASE dialog: its conditions and its THEN value.</summary>
 public sealed class CaseLegRow
 {
     private readonly Action _changed;
@@ -189,7 +264,7 @@ public sealed class CaseLegRow
         Model = model;
         _changed = changed;
         Title = $"WHEN  ·  leg {index + 1}";
-        Conditions = model.When.Select((c, i) => new CaseConditionRow(c, model, i == 0, tables, changed)).ToList();
+        Conditions = model.When.Select((c, i) => new CaseConditionRow(c, model, tables, changed) { IsFirst = i == 0 }).ToList();
     }
 
     public CaseLeg Model { get; }
@@ -203,51 +278,54 @@ public sealed class CaseLegRow
     }
 }
 
-/// <summary>A condition in the join dialog: column-to-column or column-to-value.</summary>
-public sealed class JoinConditionRow : ConditionRowBase
+/// <summary>A condition in the join dialog: column to column, or column to value.</summary>
+public sealed class JoinConditionRow : ComparisonRow
 {
-    public JoinConditionRow(Condition model, bool isFirst, IReadOnlyList<ColumnRef> columns, Action changed) : base(model, changed)
+    private readonly ColumnCondition _model;
+
+    public JoinConditionRow(ColumnCondition model, IReadOnlyList<ColumnRef> columns, Action changed) : base(model, model, changed)
     {
-        IsFirst = isFirst;
+        _model = model;
         Columns = columns;
     }
 
-    public bool IsFirst { get; }
     public IReadOnlyList<ColumnRef> Columns { get; }
 
     public IReadOnlyList<OperatorChoice> Operators =>
-        Model.ComparesColumns ? global::LeanSQL.Builder.Operators.ForColumns : global::LeanSQL.Builder.Operators.ForValues;
+        _model.ComparesColumns ? global::LeanSQL.Builder.Operators.ForColumns : global::LeanSQL.Builder.Operators.ForValues;
 
     public ColumnRef Left
     {
-        get => Model.Left;
-        set { if (value != null) { Model.Left = value; Changed(); } }
+        get => _model.Left;
+        set { if (value != null) { _model.Left = value; Changed(); } }
     }
 
     public ColumnRef? RightColumn
     {
-        get => Model.RightColumn;
-        set { if (value != null) { Model.RightColumn = value; Changed(); } }
+        get => _model.RightColumn;
+        set { if (value != null) { _model.RightColumn = value; Changed(); } }
     }
 
-    public Visibility ColumnVisibility => Model.ComparesColumns && !IsRaw ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ColumnVisibility => _model.ComparesColumns ? Visibility.Visible : Visibility.Collapsed;
 
-    public override Visibility ValueVisibility => Model.ComparesColumns ? Visibility.Collapsed : base.ValueVisibility;
+    public override Visibility ValueVisibility => _model.ComparesColumns ? Visibility.Collapsed : base.ValueVisibility;
 
-    // COLLATE for a column comparison: "+ COLLATE" shows the box, ✕ clears it.
+    // COLLATE for a column comparison: "+ COLLATE" shows the box, and ✕ clears it.
     private bool _collationShown;
 
     public IReadOnlyList<string> Collations => global::LeanSQL.Builder.Formatting.Collations;
 
     public string Collation
     {
-        get => Model.Collation;
-        set { Model.Collation = value ?? ""; Changed(); }
+        get => _model.Collation;
+        set { _model.Collation = value ?? ""; Changed(); }
     }
 
-    private bool CollationApplies => Model.ComparesColumns && !IsRaw;
-    public Visibility CollationVisibility => CollationApplies && (_collationShown || Model.Collation.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility AddCollationVisibility => CollationApplies && CollationVisibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CollationVisibility =>
+        _model.ComparesColumns && (_collationShown || _model.Collation.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility AddCollationVisibility =>
+        _model.ComparesColumns && CollationVisibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
 
     public void ShowCollation(bool shown)
     {

@@ -5,9 +5,10 @@ public sealed record TreemapItem<T>(T Item, double Weight);
 public sealed record TreemapRect<T>(T Item, double X, double Y, double W, double H);
 
 /// <summary>
-/// Squarified treemap (Bruls, Huizing, van Wijk): each rect's area is proportional to its weight, and rows are laid along
-/// the shorter side, growing while the worst aspect ratio in the row doesn't get worse. Items of weight 0 or less get no rect.
-/// Pure; the two-level picture (groups, then tables inside each group) is two calls.
+/// Squarified treemap (Bruls, Huizing, van Wijk). The area of each rectangle is proportional to its weight. Each row goes along
+/// the shorter side. A row gets more items while the worst aspect ratio in the row does not increase. Items with a
+/// weight of 0 or less get no rectangle.
+/// Pure. The two-level picture (groups, then the tables in each group) is two calls.
 /// </summary>
 public static class Treemap
 {
@@ -19,7 +20,7 @@ public static class Treemap
         var total = list.Sum(i => i.Weight);
         if (total <= 0) return result;
 
-        // Work in area units: each item's area = its share of the whole rectangle.
+        // Use area units. The area of each item = its part of the full rectangle.
         var scale = w * h / total;
         var areas = list.Select(i => i.Weight * scale).ToList();
 
@@ -41,13 +42,13 @@ public static class Treemap
 
             if (end == list.Count)
             {
-                // Last row takes what's left exactly, so rounding can't leave a sliver or spill out.
+                // The last row gets exactly the remaining area. Thus, rounding cannot leave a thin strip or go outside.
                 rowArea = w * h;
             }
 
             if (w >= h)
             {
-                // Column on the left, items stacked top to bottom.
+                // A column on the left, with the items from top to bottom.
                 var colW = rowArea / h;
                 var cy = y;
                 var rowSum = Sum(areas, start, end);
@@ -61,7 +62,7 @@ public static class Treemap
             }
             else
             {
-                // Row along the top, items left to right.
+                // A row along the top, with the items from left to right.
                 var rowH = rowArea / w;
                 var cx = x;
                 var rowSum = Sum(areas, start, end);
@@ -87,7 +88,7 @@ public static class Treemap
         return s;
     }
 
-    /// <summary>The worst aspect ratio of the row [start, end) laid along a side of length <paramref name="side"/>.</summary>
+    /// <summary>The worst aspect ratio of the row [start, end) along a side with the length <paramref name="side"/>.</summary>
     private static double Worst(List<double> areas, int start, int end, double sum, double side)
     {
         double max = double.MinValue, min = double.MaxValue;

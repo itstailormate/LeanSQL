@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Round-trip tests for the query builder's SQL import and generator. Run with: dotnet test (in this folder). -->
+  <!-- Round-trip tests for the SQL import and the SQL generator of the query builder. To run them, use dotnet test (in this folder). -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>

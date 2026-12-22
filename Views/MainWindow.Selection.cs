@@ -7,7 +7,7 @@ using LeanSQL.Services.Organizer;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Several tables of one database, picked with Ctrl+click in the Servers view, for a right-click that adds them all
+/// More than one table of one database, selected with Ctrl+click in the Servers view. A right-click then adds all of them
 /// to Visual Query or to a Table Organizer folder. A plain click goes back to a single selection.
 /// </summary>
 public partial class MainWindow
@@ -16,7 +16,7 @@ public partial class MainWindow
         (node, on) => node.IsMultiSelected = on,
         together: (a, b) => a.Session == b.Session && string.Equals(a.Database, b.Database, StringComparison.OrdinalIgnoreCase));
 
-    /// <returns>True when the click was a Ctrl+click on a table (it toggles that table and is handled).</returns>
+    /// <returns>True if the click was a Ctrl+click on a table (the click toggles that table and is handled).</returns>
     private bool PickWithCtrl(MouseButtonEventArgs e)
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
@@ -29,7 +29,7 @@ public partial class MainWindow
         return true;
     }
 
-    /// <summary>The right-click menu for the picked tables, when the one right-clicked is among them.</summary>
+    /// <summary>The right-click menu for the selected tables, if the right-clicked table is one of them.</summary>
     private bool FillPickedMenu(ContextMenu menu, ExplorerNode node)
     {
         if (!_picked.Contains(node) || _picked.Items.Count < 2) return false;

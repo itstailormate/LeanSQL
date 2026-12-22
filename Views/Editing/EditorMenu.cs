@@ -9,8 +9,8 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// The SQL editor's right-click menu: Cut / Copy / Paste, Comment out (wraps the selection in
-/// /* … */), Remove comment, Beautify and Find / Replace. Read-only editors get Copy and Find only.
+/// The right-click menu of the SQL editor: Cut / Copy / Paste, Comment out (puts the selection in
+/// /* … */), Remove comment, Beautify and Find / Replace. Read-only editors get only Copy and Find.
 /// </summary>
 public static class EditorMenu
 {
@@ -65,7 +65,7 @@ public static class EditorMenu
 
     // ───────────────────────────── comments ─────────────────────────────
 
-    /// <summary>Wraps the selection, from its first character to its last, in /* … */ (T-SQL allows nesting).</summary>
+    /// <summary>Puts the selection, from its first character to its last character, in /* … */ (T-SQL permits nested comments).</summary>
     private static void CommentOut(TextEditor editor)
     {
         var start = editor.SelectionStart;
@@ -74,7 +74,7 @@ public static class EditorMenu
         editor.Select(start, text.Length + 4);
     }
 
-    /// <summary>What "Remove comment" removes: a /* … */ pair, or the -- at the start of the selected lines.</summary>
+    /// <summary>The text that "Remove comment" removes: a /* … */ pair, or the -- at the start of the selected lines.</summary>
     private abstract record Comment;
     private sealed record BlockComment(int Open, int Close) : Comment;
     private sealed record LineComments(int FirstLine, int LastLine) : Comment;
@@ -85,7 +85,7 @@ public static class EditorMenu
         var start = editor.SelectionStart;
         var end = start + editor.SelectionLength;
 
-        // The selection is a /* … */ comment (surrounding spaces allowed).
+        // The selection is a /* … */ comment (spaces around it are permitted).
         var selected = editor.SelectedText;
         var trimmed = selected.Trim();
         if (trimmed.Length >= 4 && trimmed.StartsWith("/*") && trimmed.EndsWith("*/"))
@@ -95,7 +95,7 @@ public static class EditorMenu
             return new BlockComment(open, close);
         }
 
-        // The selection (or the caret) is inside a /* … */ comment.
+        // The selection (or the caret) is in a /* … */ comment.
         var text = doc.Text;
         var before = text[..start];
         var opening = before.LastIndexOf("/*", StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public static class EditorMenu
             if (closing >= 0) return new BlockComment(opening, closing);
         }
 
-        // Every non-empty selected line starts with --.
+        // Each selected line that is not empty starts with --.
         var first = doc.GetLineByOffset(start).LineNumber;
         var last = doc.GetLineByOffset(Math.Max(start, end - (selected.EndsWith('\n') ? 1 : 0))).LineNumber;
         var lines = Enumerable.Range(first, last - first + 1).Select(n => doc.GetText(doc.GetLineByNumber(n))).ToList();

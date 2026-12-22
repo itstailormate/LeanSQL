@@ -4,31 +4,31 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- Only for Windows notifications (Services/Notifier.cs); its global usings are removed below so WPF names stay unambiguous. -->
+    <!-- Use this only for Windows notifications (Services/Notifier.cs). The global usings of this package are removed below, so that the WPF names stay clear. -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LeanSQL</RootNamespace>
     <AssemblyName>LeanSQL</AssemblyName>
     <Version>1.14.0</Version>
-    <!-- Application.ThemeMode (built-in Fluent dark theme) is still flagged experimental in WPF. -->
+    <!-- WPF still marks Application.ThemeMode (the built-in Fluent dark theme) as experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <!-- Don't even look inside Tests\ (its bin and obj hold thousands of files) when building the app. -->
+    <!-- Do not look inside Tests\ when you build the app. Its bin and obj folders contain thousands of files. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>
     <ApplicationIcon>Resources\LeanSQL.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
-    <!-- Microsoft Entra sign-in lives in a separate package since SqlClient 7.0. Keep versions aligned. -->
+    <!-- Since SqlClient 7.0, Microsoft Entra sign-in is in a separate package. Keep the versions the same. -->
     <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
-    <!-- Always Encrypted keys stored in Azure Key Vault (certificate-store keys need nothing extra). -->
+    <!-- Always Encrypted keys in Azure Key Vault. Keys in the certificate store do not need an additional package. -->
     <PackageReference Include="Microsoft.Data.SqlClient.AlwaysEncrypted.AzureKeyVaultProvider" Version="7.1.2" />
-    <!-- Browser-based Entra sign-in (see Services/EntraAuth.cs). Pinned above the transitive minimum. -->
+    <!-- Entra sign-in through the browser (refer to Services/EntraAuth.cs). The version is set higher than the transitive minimum. -->
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
-    <!-- Microsoft's T-SQL parser: opens existing SQL in the query builder (Builder/Import). -->
+    <!-- The Microsoft T-SQL parser. It opens existing SQL in the query builder (Builder/Import). -->
     <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.154.0" />
   </ItemGroup>
 
@@ -37,7 +37,7 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
-  <!-- The test project lives in Tests\ and builds on its own (dotnet test there). -->
+  <!-- The test project is in Tests\. It builds separately (use dotnet test in that folder). -->
   <ItemGroup>
     <InternalsVisibleTo Include="LeanSQL.Tests" />
   </ItemGroup>

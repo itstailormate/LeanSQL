@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The Client statistics board: numbering per query, "SQL changed", the comparison and average rules.</summary>
+/// <summary>The Client statistics board: the numbers for each query, "SQL changed", and the rules for comparisons and averages.</summary>
 public class RunBoardTests
 {
     private static ClientStatistics Stats(double totalMs, RunMode mode = RunMode.Analyzer) =>
@@ -18,7 +18,7 @@ public class RunBoardTests
         int a = RunBoard.NewQueryId(), b = RunBoard.NewQueryId();
         var a1 = RunBoard.Add(a, "Query 1", "SELECT 1", Stats(1000), null);
         var b1 = RunBoard.Add(b, "Query 2", "SELECT 2", Stats(500), null);
-        var a2 = RunBoard.Add(a, "Query 1", "SELECT   1\n", Stats(800), null); // whitespace isn't an edit
+        var a2 = RunBoard.Add(a, "Query 1", "SELECT   1\n", Stats(800), null); // whitespace is not an edit
         var a3 = RunBoard.Add(a, "Query 1", "SELECT 1 WHERE 1 = 1", Stats(400), null);
 
         Assert.Equal((1, 1, 2, 3), (a1.Number, b1.Number, a2.Number, a3.Number));
@@ -76,8 +76,8 @@ public class RunBoardTests
 
     [Theory]
     [InlineData(1000, 1200, 50, true)]   // 17% faster
-    [InlineData(1000, 1050, 50, null)]   // under 10%
-    [InlineData(40, 80, 50, null)]       // too small to matter
+    [InlineData(1000, 1050, 50, null)]   // less than 10%
+    [InlineData(40, 80, 50, null)]       // too small to be important
     [InlineData(1300, 1000, 50, false)]  // slower
     public void Arrows_need_a_real_change(double now, double before, double min, bool? faster) =>
         Assert.Equal(faster, BoardRules.Faster(now, before, min));

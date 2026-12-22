@@ -277,7 +277,7 @@ Right-click a database › **Analyze database…** (opens on the Overview tab) o
 - Double-click the cell, right-click › **Open JSON viewer**, or press **Ctrl+J** to open the full value in a panel beside the results.
 - **Tree view:** types coloured, find, expand all, and **Parse inner** for JSON stored inside a string. Or switch to **indented text**.
 - Step through rows with **◂ ▸**, or turn on *Follow the grid*.
-- For the selected value: its **JSON path**, **Copy JSON_VALUE / JSON_QUERY(…)**, and an **array of objects as a table**.
+- For the selected value: its **JSON path**, **Copy JSON_VALUE / JSON_QUERY(…)**, and an **array of objects as a table**. Nested objects get their own columns (`question.code`, `answer.text`); nested lists stay JSON in one cell.
 
 ## **Performance Analyzer**
 

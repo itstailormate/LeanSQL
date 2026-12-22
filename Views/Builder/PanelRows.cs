@@ -4,14 +4,14 @@ using LeanSQL.Builder;
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>One output column in the right panel: a source column or a calculated expression, its aggregate and alias.</summary>
+/// <summary>One output column in the right panel: a source column or a calculated expression, its aggregate and its alias.</summary>
 public sealed class OutputRow : INotifyPropertyChanged
 {
     private readonly Action _changed;
     private readonly Action _groupingChanged;
 
-    /// <param name="changed">Text edits: refresh the SQL.</param>
-    /// <param name="groupingChanged">A new aggregate can group the whole block: refresh everything.</param>
+    /// <param name="changed">Text edits: update the SQL.</param>
+    /// <param name="groupingChanged">A new aggregate can group the full block: update all items.</param>
     public OutputRow(OutputColumn model, bool grouped, Action changed, Action groupingChanged)
     {
         Model = model;
@@ -55,7 +55,7 @@ public sealed class OutputRow : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
 }
 
-/// <summary>A choice in the sort dropdown: an output column of the result, or (when allowed) a source column.</summary>
+/// <summary>A selection in the sort dropdown: an output column of the result, or (if permitted) a source column.</summary>
 public sealed record SortTarget(string Text, OutputColumn? Output, ColumnRef? Column)
 {
     public override string ToString() => Text;
@@ -90,7 +90,7 @@ public sealed class SortRow : INotifyPropertyChanged
 
     public string Direction => Model.Descending ? "DESC" : "ASC";
 
-    /// <summary>A sort expression kept as written by an import: edited as SQL instead of picked.</summary>
+    /// <summary>A sort expression that an import kept as written. The user edits it as SQL. The user does not select it.</summary>
     public Visibility RawVisibility => Model.Raw != null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PickersVisibility => Model.Raw != null ? Visibility.Collapsed : Visibility.Visible;
 

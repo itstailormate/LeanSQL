@@ -3,9 +3,10 @@ using System.Collections;
 namespace LeanSQL.Services.Plans;
 
 /// <summary>
-/// One run's client statistics. Rows, result sets and times are LeanSQL's own counts (the script alone, not the
-/// analyzer's SET statements); round trips, bytes and packets come from SqlClient (<c>RetrieveStatistics</c>).
-/// No extra query, no permission. <see cref="ServerWait"/> is the time spent waiting for the server's answers.
+/// The client statistics of one run. Rows, result sets and times are the counts of LeanSQL (only the script, not the
+/// SET statements of the analyzer). Round trips, bytes and packets come from SqlClient (<c>RetrieveStatistics</c>).
+/// There is no additional query and no permission is necessary. <see cref="ServerWait"/> is the time of the wait for
+/// the answers of the server.
 /// </summary>
 public sealed record ClientStatistics(
     DateTime At,
@@ -19,10 +20,10 @@ public sealed record ClientStatistics(
     TimeSpan Total,
     TimeSpan ServerWait)
 {
-    /// <summary>Time spent on this side: reading rows off the network and handing them to the grids.</summary>
+    /// <summary>The time on this side: the app reads rows from the network and gives them to the grids.</summary>
     public TimeSpan Client => Total > ServerWait ? Total - ServerWait : TimeSpan.Zero;
 
-    /// <summary>The run's own counts plus SqlClient's network counters (missing keys count as 0).</summary>
+    /// <summary>The counts of the run and the network counters of SqlClient (missing keys count as 0).</summary>
     public static ClientStatistics From(IDictionary stats, DateTime at, RunMode mode, TimeSpan total, TimeSpan serverWait, QueryRunResult run)
     {
         long Get(string key) => stats.Contains(key) && stats[key] is { } v ? Convert.ToInt64(v) : 0;

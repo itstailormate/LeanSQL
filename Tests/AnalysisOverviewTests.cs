@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The Overview tab's numbers: tiles, breakdown, column types, findings, largest tables and the filtered list.</summary>
+/// <summary>The numbers of the Overview tab: tiles, breakdown, column types, findings, largest tables and the filtered list.</summary>
 public class AnalysisOverviewTests
 {
     private static AnalysedColumn C(int ord, string name = "c", string type = "int", short max = 4, bool key = false) =>

@@ -3,14 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace LeanSQL.Services;
 
-/// <param name="Text">Batch text sent to the server.</param>
-/// <param name="StartLine">0-based line in the script where the batch starts (for error line numbers).</param>
-/// <param name="Repeat">GO n repeat count.</param>
+/// <param name="Text">The batch text that the app sends to the server.</param>
+/// <param name="StartLine">The 0-based line in the script where the batch starts (for error line numbers).</param>
+/// <param name="Repeat">The repeat count of GO n.</param>
 public sealed record SqlBatch(string Text, int StartLine, int Repeat);
 
 /// <summary>
-/// Splits a script on GO separator lines, like SSMS. A GO inside a string literal
-/// or a /* block comment */ that spans lines is not treated as a separator.
+/// Splits a script on GO separator lines, the same as SSMS. A GO in a string literal
+/// or in a /* block comment */ on more than one line is not a separator.
 /// </summary>
 public static partial class BatchSplitter
 {
@@ -78,7 +78,7 @@ public static partial class BatchSplitter
             }
             else
             {
-                if (c == '-' && next == '-') return; // rest of line is a comment
+                if (c == '-' && next == '-') return; // the remaining part of the line is a comment
                 if (c == '/' && next == '*') { inBlockComment = true; j++; }
                 else if (c == '\'') inString = true;
             }

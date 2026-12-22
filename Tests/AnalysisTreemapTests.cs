@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The squarified treemap layout behind the Overview's data volume picture.</summary>
+/// <summary>The squarified treemap layout for the data volume picture of the Overview.</summary>
 public class AnalysisTreemapTests
 {
     private static IReadOnlyList<TreemapRect<int>> Lay(double w, double h, params double[] weights) =>

@@ -5,10 +5,13 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The map's mode and centre decisions, including the big-database rule (more than 400 linked tables).</summary>
+/// <summary>
+/// The decisions about the mode and the centre of the map. This includes the rule for large databases (more than 400
+/// linked tables).
+/// </summary>
 public class AnalysisMapPlanTests
 {
-    /// <summary>A chain T1 → T2 → … → Tn, plus a hub that everything references (so it's the most referenced table).</summary>
+    /// <summary>A chain T1 → T2 → … → Tn, and a hub that all tables refer to (thus, it is the table with the most references).</summary>
     private static DatabasePicture Chain(int n)
     {
         var tables = Enumerable.Range(1, n + 1).Select(i => new AnalysedTable(i, "dbo", i == n + 1 ? "Hub" : "T" + i, "T", 0, 0, 0,
@@ -66,7 +69,7 @@ public class AnalysisMapPlanTests
         Assert.Single(plan.Scene.Boxes);
     }
 
-    /// <summary>Three tables and no foreign keys: Orders ← OrderLine and Orders ← Invoice only by guesses.</summary>
+    /// <summary>Three tables and no foreign keys. Orders ← OrderLine and Orders ← Invoice are only guessed links.</summary>
     private static (DatabasePicture, IReadOnlyList<GuessedLink>) NoForeignKeys()
     {
         var p = new DatabasePicture("srv", "db",

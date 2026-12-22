@@ -4,7 +4,7 @@ using static LeanSQL.Services.Organizer.DropAction;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Where a drag over the Table Organizer would land, and what it would do: the rules behind the drop guides.</summary>
+/// <summary>The target of a drag over the Table Organizer, and its result: the rules for the drop guides.</summary>
 public class OrganizerDropTests
 {
     private int _saves;
@@ -15,7 +15,7 @@ public class OrganizerDropTests
     private static OrganizerTable Add(OrganizerStore store, OrganizerFolder folder, OrganizerTable table, string? column = null) =>
         store.AddTables(folder, new[] { new DroppedTable(table, column) })[0];
 
-    // Lab › Billing › Deep;  Other;  Lab holds T1, T2;  Other holds U
+    // Lab › Billing › Deep;  Other;  Lab contains T1, T2;  Other contains U
     private (OrganizerStore Store, OrganizerFolder Lab, OrganizerFolder Billing, OrganizerFolder Deep, OrganizerFolder Other,
         OrganizerTable T1, OrganizerTable T2, OrganizerTable U) Tree()
     {

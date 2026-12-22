@@ -1,0 +1,79 @@
+using System.Globalization;
+using System.Text;
+
+namespace LeanSQL.Builder;
+
+/// <summary>
+/// The values that the user types in the builder, as SQL. "=expr" is SQL, text in quotes stays as typed, NULL is NULL.
+/// All other text is a number or becomes a text literal. Pure.
+/// </summary>
+public static class TypedValue
+{
+    private static readonly HashSet<string> NumericTypes = new(StringComparer.OrdinalIgnoreCase)
+        { "int", "bigint", "smallint", "tinyint", "decimal", "numeric", "float", "real", "money", "smallmoney", "bit" };
+
+    /// <summary>
+    /// A value compared with a column of <paramref name="type"/>. Numbers stay bare only for numeric columns, and for
+    /// counts (<paramref name="numeric"/>).
+    /// </summary>
+    public static string ForColumn(string typed, string type, bool numeric = false) =>
+        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext");
+
+    /// <summary>
+    /// A THEN or ELSE value, or a COALESCE fallback. There is no column type: numbers stay bare, and text is Unicode.
+    /// Empty means NULL.
+    /// </summary>
+    public static string ForResult(string typed) =>
+        typed.Trim().Length == 0 ? "NULL" : ToSql(typed, bareNumbers: true, unicode: true);
+
+    /// <summary>"decimal(18,2)" → true: the values of this column type are bare numbers in SQL.</summary>
+    public static bool IsNumericType(string type) => NumericTypes.Contains(BaseType(type));
+
+    /// <summary>"a, 'b, c', =ISNULL(d, e)" → a | 'b, c' | =ISNULL(d, e). Commas in quotes and in brackets do not split the text.</summary>
+    public static IReadOnlyList<string> SplitList(string list)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        var quoted = false;
+        var depth = 0;
+
+        void Add()
+        {
+            if (current.ToString().Trim() is { Length: > 0 } part) parts.Add(part);
+            current.Clear();
+        }
+
+        foreach (var ch in list)
+        {
+            if (ch == '\'') quoted = !quoted;
+            else if (!quoted && ch is '(' or '[') depth++;
+            else if (!quoted && ch is ')' or ']') depth = Math.Max(0, depth - 1);
+
+            if (ch == ',' && !quoted && depth == 0) Add();
+            else current.Append(ch);
+        }
+        Add();
+        return parts;
+    }
+
+    private static string ToSql(string typed, bool bareNumbers, bool unicode)
+    {
+        var v = typed.Trim();
+        if (v.StartsWith('=')) return v[1..].Trim();
+        if (v.Equals("NULL", StringComparison.OrdinalIgnoreCase)) return "NULL";
+        if (IsQuoted(v) || (bareNumbers && IsNumber(v))) return v;
+        return (unicode ? "N'" : "'") + v.Replace("'", "''") + "'";
+    }
+
+    private static bool IsQuoted(string v)
+    {
+        var literal = v.StartsWith('N') || v.StartsWith('n') ? v[1..] : v;
+        return literal.Length >= 2 && literal[0] == '\'' && literal[^1] == '\'';
+    }
+
+    /// <summary>A number as T-SQL writes it. "1,000" is not one, because a comma has a different meaning in SQL.</summary>
+    private static bool IsNumber(string v) =>
+        decimal.TryParse(v, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _);
+
+    private static string BaseType(string type) => type.Split('(')[0].Trim();
+}

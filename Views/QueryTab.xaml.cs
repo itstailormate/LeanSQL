@@ -11,8 +11,8 @@ using Microsoft.Win32;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// One query window: editor on top, results below (the results panel owns the connection,
-/// kept open like SSMS so temp tables and SET options survive between runs).
+/// One query window: the editor at the top, the results below. The results panel owns the connection.
+/// The connection stays open, the same as in SSMS. Thus, temp tables and SET options stay between runs.
 /// </summary>
 public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 {
@@ -35,11 +35,11 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public int CaretLine => Editor.TextArea.Caret.Line;
     public int CaretColumn => Editor.TextArea.Caret.Column;
 
-    /// <summary>Title, dirty flag, running state, database or status changed.</summary>
+    /// <summary>The title, the dirty flag, the run state, the database or the status changed.</summary>
     public event EventHandler? StateChanged;
     public event EventHandler? CaretMoved;
 
-    /// <param name="text">Initial editor text; does not mark the tab as changed.</param>
+    /// <param name="text">The initial text of the editor. It does not mark the tab as changed.</param>
     public QueryTab(ServerSession session, string? database, string? text = null, string? filePath = null)
     {
         InitializeComponent();
@@ -53,11 +53,11 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 
         SqlEditor.Configure(Editor);
         EditorDrop.Attach(Editor); // tables and columns dragged from the explorer insert their names
-        _ = new SqlCompletion(Editor, session, () => Database); // lives as long as the editor (event handlers)
+        _ = new SqlCompletion(Editor, session, () => Database); // has the same lifetime as the editor (event handlers)
         _smartAssist = new SmartAssist(Editor, session, () => Database);
         _events.OnThemeChanged(OnThemeChanged);
 
-        if (text != null) Editor.Text = text; // before the handler below, so it doesn't count as an edit
+        if (text != null) Editor.Text = text; // before the handler below, so that it does not count as an edit
         Editor.TextChanged += (_, _) =>
         {
             if (IsDirty) return;
@@ -72,7 +72,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── running queries ─────────────────────────────
 
-    /// <summary>Runs the selection, or the whole script when nothing is selected.</summary>
+    /// <summary>Runs the selection, or the full script if there is no selection.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal)
     {
         var hasSelection = Editor.SelectionLength > 0;
@@ -85,7 +85,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public async Task ChangeDatabaseAsync(string database)
     {
         await Results.ChangeDatabaseAsync(database);
-        _smartAssist.Recheck(); // names are checked against the tab's database
+        _smartAssist.Recheck(); // the app checks the names against the database of the tab
     }
 
     private readonly SmartAssist _smartAssist;
@@ -122,7 +122,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         return true;
     }
 
-    /// <summary>Asks to stop a running query and to save changes. Returns false if the user backed out.</summary>
+    /// <summary>Asks to stop a query that runs, and to save changes. Returns false if the user cancelled.</summary>
     public bool ConfirmClose()
     {
         var owner = Window.GetWindow(this);

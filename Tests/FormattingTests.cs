@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Formatting steps: the SQL they write, and how imported SQL maps back into them.</summary>
+/// <summary>Formatting steps: the SQL that they write, and how the import maps SQL back into them.</summary>
 public class FormattingTests
 {
     private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
@@ -58,7 +58,10 @@ public class FormattingTests
     private static Task<IReadOnlyList<BuilderColumn>?> Columns(string database, string schema, string table) =>
         Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null);
 
-    /// <summary>Imports, checks the generated SQL, re-imports it unchanged, and returns the first output column.</summary>
+    /// <summary>
+    /// Imports the SQL, checks the generated SQL, imports it again without a change, and returns the first output
+    /// column.
+    /// </summary>
     private static async Task<OutputColumn> RoundTrip(string select, string expected)
     {
         var result = await SqlImport.ImportAsync(select, "Shop", Columns);
@@ -147,7 +150,7 @@ public class FormattingTests
         var generated = SqlGenerator.Generate(result.Query);
         Assert.Contains("ON o.Tags = c.Name COLLATE SQL_Latin1_General_CP1_CI_AS", Flat(generated));
         var join = Assert.Single(result.Query.Parts[0].Joins);
-        var condition = Assert.Single(join.Conditions);
+        var condition = Assert.IsType<ColumnCondition>(Assert.Single(join.Conditions));
         Assert.Equal("o", join.First.Alias);
         Assert.Equal("Name", condition.RightColumn?.Column);
         Assert.Equal("SQL_Latin1_General_CP1_CI_AS", condition.Collation);
@@ -161,7 +164,7 @@ public class FormattingTests
         var result = await SqlImport.ImportAsync("SELECT o.Id FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.Id", "Shop", Columns);
         result.Query.MoveTo("Shop-fi");
         Assert.Equal("Shop-fi", result.Query.Database);
-        Assert.DoesNotContain("Shop.", SqlGenerator.Generate(result.Query)); // no three-part names: every table moved along
+        Assert.DoesNotContain("Shop.", SqlGenerator.Generate(result.Query)); // no three-part names: all tables moved together
     }
 
     [Fact]
@@ -170,7 +173,7 @@ public class FormattingTests
         var q = new Query();
         var t = new BuilderTable { Database = "Shop", Schema = "dbo", Name = "Orders", Alias = "o", Columns = Catalog["dbo.Orders"] };
         q.Parts[0].Tables.Add(t);
-        q.Parts[0].Filters.Add(new Condition { Left = new ColumnRef(t, "Id"), Raw = "  " });
+        q.Parts[0].Filters.Add(new SqlCondition { Sql = "  " });
         Assert.Contains("WHERE 1 = 1", Flat(SqlGenerator.Generate(q)));
     }
 }

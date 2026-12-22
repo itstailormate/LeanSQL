@@ -16,14 +16,14 @@ using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 
 namespace LeanSQL.Views;
 
-/// <summary>A request to open the builder's SQL in a query tab.</summary>
+/// <summary>A request to open the SQL of the builder in a query tab.</summary>
 public sealed record QueryRequest(string Sql, string? Database);
 
 /// <summary>
-/// The visual query builder. The <see cref="Query"/> is the single source of truth: CTEs and the
-/// parts of the result are shown as chips in the strip, the selected block is drawn on the canvas
-/// (sources, joins) and in the right panel (columns, WHERE, HAVING, ORDER BY), and the flow view
-/// shows the whole statement step by step. Everything on screen is redrawn from the model.
+/// The visual query builder. The <see cref="Query"/> is the only source of data. The strip shows the CTEs and the
+/// parts of the result as chips. The canvas draws the selected block
+/// (sources, joins), and the right panel shows its columns, WHERE, HAVING and ORDER BY. The flow view
+/// shows the full statement step by step. The app draws all items on the screen again from the model.
 /// </summary>
 public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 {
@@ -38,15 +38,15 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     private readonly string _title;
     private QueryBlock _block;
     private Refresh _pending;
-    private string? _notice; // shown once by the next redraw (e.g. "2 joins added from foreign keys")
+    private string? _notice; // the next redraw shows it one time (for example "2 joins added from foreign keys")
     private bool _redrawQueued;
     private readonly DispatcherTimer _rawColumnsTimer;
 
     /// <summary>
-    /// What needs redrawing. Sql: an edit inside a row (a value, an alias, a dropdown), so only the
-    /// SQL and the flow change. Structure: the model changed shape, so boxes, panels and the strip
-    /// are rebuilt too. Both are applied together on the next dispatcher pass, never while the
-    /// control that caused them is still handling its event.
+    /// The items to draw again. Sql: an edit in a row (a value, an alias, a dropdown). Thus, only the
+    /// SQL and the flow change. Structure: the shape of the model changed. Thus, the app also builds the boxes, panels and the strip again.
+    /// The app applies the two together on the next dispatcher pass. It never applies them while the
+    /// control that caused them still handles its event.
     /// </summary>
     [Flags]
     private enum Refresh { None = 0, Sql = 1, Structure = 2 }
@@ -56,19 +56,22 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     public string Title => _title;
     public string HeaderToolTip => _query.Database is { } db ? $"{Session.Server} · {db}" : Session.Server;
 
-    // Running here (Execute, previews): the results panel below the SQL does the work.
-    /// <summary>The query's database (its first table's), else where results last ran.</summary>
+    // Runs here (Execute, previews): the results panel below the SQL does the work.
+    /// <summary>
+    /// The database of the query (the database of its first table). If there is no table, the database of the last
+    /// results.
+    /// </summary>
     public string Database => _query.Database ?? Results.Database;
     private ResultsPanel Results => ResultsArea.Results;
     ResultsPanel IRunnableTab.Results => Results;
 
-    /// <summary>Running state or counters changed (the header itself never changes).</summary>
+    /// <summary>The run state or the counters changed (the header itself never changes).</summary>
     public event EventHandler? StateChanged;
 
     /// <summary>"Open in new query": the main window opens a query tab with the SQL.</summary>
     public event EventHandler<QueryRequest>? QueryRequested;
 
-    /// <param name="query">An imported query to open; a new, empty one when null.</param>
+    /// <param name="query">An imported query to open. If null, the method makes a new, empty query.</param>
     public QueryBuilderTab(ServerSession session, Query? query = null)
     {
         InitializeComponent();
@@ -113,7 +116,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Results.Attach(session, _query.Database ?? session.DefaultDatabase);
         Results.StateChanged += (_, _) =>
         {
-            // One query at a time: Execute and the previews wait while it runs; the border shows how it went.
+            // One query at a time. Execute and the previews wait while it runs. The border shows the result.
             ExecuteButton.IsEnabled = PreviewButton.IsEnabled = PreviewStepButton.IsEnabled = !Results.IsRunning;
             ExecuteFrame.State = Results.RunState;
             StateChanged?.Invoke(this, EventArgs.Empty);
@@ -123,7 +126,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Results.ErrorLineActivated += (_, line) => GoToSqlLine(line);
 
         _query.Changed += (_, _) => Invalidate(Refresh.Structure);
-        CanvasMode.IsChecked = true; // Mode_Checked draws everything
+        CanvasMode.IsChecked = true; // Mode_Checked draws all items
     }
 
     private void OnThemeChanged(object? sender, EventArgs e)
@@ -136,10 +139,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── adding sources ─────────────────────────────
 
-    /// <summary>Adds a table at <paramref name="at"/> (or the next free spot) and joins it on any real foreign keys.</summary>
+    /// <summary>Adds a table at <paramref name="at"/> (or at the next free position), and joins it on all real foreign keys.</summary>
     public async Task AddTableAsync(string database, string schema, string name, Point? at = null)
     {
-        var block = _block; // the user may switch blocks while the columns load
+        var block = _block; // the user can change the block while the columns load
         List<Metadata.ColumnInfo> columns;
         try
         {
@@ -153,7 +156,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
         var position = at ?? NextFreeSpot(block);
         var table = block.AddTable(database, schema, name,
-            ToBuilderColumns(columns),
+            BuilderCatalog.ToBuilder(columns),
             position.X, position.Y);
 
         await JoinOnForeignKeysAsync(block, table);
@@ -168,12 +171,12 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         return new Point(40 + n % 4 * (TableBox.BoxWidth + 50), 30 + n / 4 * 320 + n % 4 * 16);
     }
 
-    /// <summary>Real foreign keys between the new table and tables already in the block become INNER joins.</summary>
+    /// <summary>Real foreign keys between the new table and the tables already in the block become INNER joins.</summary>
     private async Task JoinOnForeignKeysAsync(QueryBlock block, BuilderTable table)
     {
         List<Metadata.ForeignKey> keys;
         try { keys = await Metadata.GetForeignKeysAsync(Session, table.Database, table.Schema, table.Name); }
-        catch (SqlException) { return; } // suggestions are a bonus; never block adding the table
+        catch (SqlException) { return; } // suggestions are optional: never stop the addition of the table
 
         var added = 0;
         foreach (var fk in keys)
@@ -190,11 +193,11 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 First = from,
                 Second = to,
                 Kind = JoinKind.Inner,
-                Conditions = fk.Columns.Select(c => new Condition
+                Conditions = fk.Columns.Select(c => new ColumnCondition
                 {
                     Left = new ColumnRef(from, c.From),
                     RightColumn = new ColumnRef(to, c.To)
-                }).ToList()
+                }).ToList<Condition>()
             });
             added++;
         }
@@ -214,7 +217,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             ClearCanvas();
             CanvasScroller.ScrollToHome();
         }
-        if (IsFlow) CanvasMode.IsChecked = true; // Mode_Checked redraws
+        if (IsFlow) CanvasMode.IsChecked = true; // Mode_Checked draws again
         else Invalidate(Refresh.Structure);
     }
 
@@ -282,7 +285,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         if (what.HasFlag(Refresh.Structure))
         {
             RenderStructure();
-            StateChanged?.Invoke(this, EventArgs.Empty); // the database may have changed with the tables
+            StateChanged?.Invoke(this, EventArgs.Empty); // the database can change with the tables
         }
         RenderSql();
     }
@@ -291,7 +294,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (!_query.AllBlocks().Contains(_block))
         {
-            _block = _query.Parts[0]; // the block shown was removed
+            _block = _query.Parts[0]; // the visible block was removed
             ClearCanvas();
         }
         ApplyLayout();
@@ -304,8 +307,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     }
 
     /// <summary>
-    /// What is visible: the flow, or the canvas of the selected block, or (for a SELECT kept as
-    /// written by an import) its SQL in an editor.
+    /// The visible item: the flow, or the canvas of the selected block, or (for a SELECT that an import kept as
+    /// written) its SQL in an editor.
     /// </summary>
     private void ApplyLayout()
     {
@@ -367,7 +370,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Hint.Visibility = Visibility.Visible;
     }
 
-    /// <summary>One box per source of the block: adds boxes for new sources, removes boxes of removed ones.</summary>
+    /// <summary>One box for each source of the block. Adds boxes for new sources, and removes the boxes of removed sources.</summary>
     private void SyncBoxes()
     {
         foreach (var gone in _boxes.Keys.Where(t => !_block.Tables.Contains(t)).ToList())
@@ -401,7 +404,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void LoadOptions()
     {
-        DistinctBox.IsChecked = _block.Distinct; // programmatic changes don't raise Click
+        DistinctBox.IsChecked = _block.Distinct; // changes from code do not raise Click
         TopValueBox.Text = _block.TopValue;    // TopValue_Changed ignores it: nothing changed
         TopBox.IsChecked = _block.UseTop;
         PercentBox.IsChecked = _block.TopPercent;
@@ -477,10 +480,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (_query.IsEmpty) return;
         var step = _flow.Selected;
-        _ = RunHereAsync(SqlGenerator.PreviewUpTo(_query, step.Stage, step.Block));
+        _ = RunHereAsync(SqlGenerator.PreviewUpTo(_query, step.Stage, step.Block), RunMode.Preview);
     }
 
-    /// <summary>The canvas keeps room beyond the farthest box, so it behaves like an open plane.</summary>
+    /// <summary>The canvas keeps space after the box that is farthest away. Thus, it operates like an open plane.</summary>
     private void GrowSurface()
     {
         const double room = 1500;
@@ -492,7 +495,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── join lines ─────────────────────────────
 
-    /// <summary>Join lines need the boxes laid out first, so they're drawn once layout has run.</summary>
+    /// <summary>Join lines need the layout of the boxes first. Thus, the app draws them after the layout.</summary>
     private void ScheduleRedraw()
     {
         if (_redrawQueued) return;
@@ -508,12 +511,12 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── joins ─────────────────────────────
 
-    /// <summary>A column was dropped on another source's column: add a condition to their join (or start one).</summary>
+    /// <summary>The user dropped a column on a column of a different source. Add a condition to their join (or start a join).</summary>
     private void LinkColumns(ColumnRef dragged, ColumnRef target)
     {
         var existing = _block.JoinBetween(dragged.Table, target.Table);
         var draft = existing?.Clone() ?? new Join { First = dragged.Table, Second = target.Table };
-        draft.Conditions.Add(new Condition { Left = target, RightColumn = dragged });
+        draft.Conditions.Add(new ColumnCondition { Left = target, RightColumn = dragged });
         ShowJoinDialog(draft, existing);
     }
 
@@ -555,7 +558,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void Surface_DragOver(object sender, DragEventArgs e)
     {
-        if (e.Data.GetDataPresent(typeof(ColumnRef))) return; // a column drag; boxes handle those
+        if (e.Data.GetDataPresent(typeof(ColumnRef))) return; // a column drag: the boxes handle it
         e.Effects = DraggedTable(e) != null || (DraggedCte(e) is { } cte && _query.CtesUsableIn(_block).Contains(cte))
             ? DragDropEffects.Copy
             : DragDropEffects.None;
@@ -589,8 +592,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     }
 
     /// <summary>
-    /// While a SELECT kept as written is edited, its column list follows the text (half a second after
-    /// typing stops), so the boxes, strip and flow of the blocks that use it stay in step.
+    /// While the user edits a SELECT that is kept as written, its column list follows the text (half a second after
+    /// the typing stops). Thus, the boxes, strip and flow of the blocks that use it stay correct.
     /// </summary>
     private void UpdateRawColumns()
     {
@@ -610,7 +613,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         try
         {
             var database = _query.Database ?? Session.Profile.Database ?? "master";
-            notes = await SqlImport.RebuildAsync(_query, block, database, (db, schema, table) => CatalogColumnsAsync(Session, db, schema, table));
+            notes = await SqlImport.RebuildAsync(_query, block, database, BuilderCatalog.ColumnsOf(Session));
         }
         catch (ImportException ex)
         {
@@ -631,14 +634,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 "These parts are kept as written:\n\n" + string.Join("\n", notes.Select(n => "• " + n)));
     }
 
-    /// <summary>A table's columns for an import, or null when they can't be read (the import then uses the ones the query names).</summary>
-    /// <remarks>Goes through the shared catalog cache, like autocomplete and SmartAssist (empty there means unreadable).</remarks>
-    public static async Task<IReadOnlyList<BuilderColumn>?> CatalogColumnsAsync(ServerSession session, string database, string schema, string table) =>
-        await SqlCatalog.ColumnsAsync(session, database, schema, table) is { Count: > 0 } columns ? ToBuilderColumns(columns) : null;
-
-    private static List<BuilderColumn> ToBuilderColumns(IEnumerable<Metadata.ColumnInfo> columns) =>
-        columns.Select(c => new BuilderColumn { Name = c.Name, Type = c.Type, IsPrimaryKey = c.IsPrimaryKey, IsForeignKey = c.IsForeignKey }).ToList();
-
     private void RawToVisual_Click(object sender, RoutedEventArgs e)
     {
         if (!ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Question, $"Build {_query.Label(_block)} visually?",
@@ -653,13 +648,9 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── SQL actions ─────────────────────────────
 
-    private void CopySql_Click(object sender, RoutedEventArgs e)
-    {
-        try { Clipboard.SetText(UserSql()); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
-    }
+    private void CopySql_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(UserSql());
 
-    private void Preview_Click(object sender, RoutedEventArgs e) => _ = RunHereAsync(UserSql(previewTop: 100));
+    private void Preview_Click(object sender, RoutedEventArgs e) => _ = RunHereAsync(UserSql(), RunMode.Preview);
     private async void ExecuteButton_Run(object? sender, RunMode mode) => await ExecuteAsync(mode);
 
     private void OpenInQuery_Click(object sender, RoutedEventArgs e)
@@ -667,13 +658,13 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         if (!_query.IsEmpty) QueryRequested?.Invoke(this, new QueryRequest(UserSql(), _query.Database));
     }
 
-    /// <summary>The SQL as the builder hands it out: signed, with the layout line unless it's turned off in Settings.</summary>
-    private string UserSql(int? previewTop = null) =>
-        SqlGenerator.Generate(_query, previewTop, signed: true, layout: App.Settings.BuilderLayoutComment);
+    /// <summary>The SQL as the builder gives it: signed, with the layout line, but not if Settings turns it off.</summary>
+    private string UserSql() =>
+        SqlGenerator.Generate(_query, signed: true, layout: App.Settings.BuilderLayoutComment);
 
     // ───────────────────────────── running here ─────────────────────────────
 
-    /// <summary>Runs the whole query (F5 / ▶ Execute); the results show below the SQL.</summary>
+    /// <summary>Runs the full query (F5 / ▶ Execute). The results show below the SQL.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal) => RunHereAsync(UserSql(), mode);
 
 
@@ -684,7 +675,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         return Task.CompletedTask;
     }
 
-    /// <summary>Runs in the query's database (the first table's), so the SQL means what the canvas shows.</summary>
+    /// <summary>
+    /// Runs in the database of the query (the database of the first table). Thus, the SQL has the meaning that the
+    /// canvas shows.
+    /// </summary>
     private Task RunHereAsync(string sql, RunMode mode = RunMode.Normal) =>
         _query.IsEmpty ? Task.CompletedTask : Results.RunAsync(sql, database: _query.Database, mode: mode);
 
@@ -700,10 +694,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void SqlHeading_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => _sqlPane.Toggle();
 
-    /// <summary>Ctrl+R: fold or unfold the results (once there are any).</summary>
+    /// <summary>Ctrl+R: fold or unfold the results (if there are results).</summary>
     public void ToggleResults() => ResultsArea.Toggle();
 
-    // The right panel folds to a slim strip at the window's edge.
+    // The right panel folds to a thin strip at the edge of the window.
     private void FoldSidePanel(bool folded)
     {
         RightPanel.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
@@ -714,7 +708,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void SidePanelStrip_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => FoldSidePanel(false);
 
-    /// <summary>An error's line, in the SQL shown below the canvas.</summary>
+    /// <summary>The line of an error, in the SQL below the canvas.</summary>
     private void GoToSqlLine(int line)
     {
         line = Math.Clamp(line, 1, SqlView.Document.LineCount);
@@ -728,7 +722,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private string? _filePath;
 
-    /// <summary>Saves the builder's SQL (with its Created-with and layout lines) to a .sql file.</summary>
+    /// <summary>Saves the SQL of the builder (with its Created-with and layout lines) to a .sql file.</summary>
     public bool Save(bool saveAs)
     {
         var owner = Window.GetWindow(this);

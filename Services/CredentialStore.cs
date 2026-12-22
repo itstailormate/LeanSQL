@@ -6,7 +6,7 @@ namespace LeanSQL.Services;
 
 /// <summary>
 /// Saves favourite passwords in Windows Credential Manager (generic credentials).
-/// Windows encrypts them for the current user; they never touch our own files.
+/// Windows encrypts them for the current user. They are never in our own files.
 /// </summary>
 public static class CredentialStore
 {

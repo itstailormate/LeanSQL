@@ -4,13 +4,13 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace LeanSQL.Builder.Import;
 
 /// <summary>
-/// Maps one parsed SELECT statement onto a <see cref="Query"/>. Every fallback keeps the original
-/// text, so the generated SQL means the same as the imported SQL:
+/// Maps one parsed SELECT statement onto a <see cref="Query"/>. Each fallback keeps the original
+/// text. Thus, the generated SQL has the same meaning as the imported SQL:
 /// <list type="bullet">
-/// <item>a condition the builder can't show becomes a "kept as written" condition;</item>
-/// <item>a column it can't show becomes a calculated column (its expression as written);</item>
-/// <item>a SELECT it can't show at all (APPLY, a CTE with UNION, GROUP BY ROLLUP, …) is kept whole;</item>
-/// <item>OFFSET / FOR / OPTION after the ORDER BY are kept as written after it.</item>
+/// <item>a condition that the builder cannot show becomes a "kept as written" condition;</item>
+/// <item>a column that the builder cannot show becomes a calculated column (its expression as written);</item>
+/// <item>a SELECT that the builder cannot show (APPLY, a CTE with UNION, GROUP BY ROLLUP, …) stays as one full item;</item>
+/// <item>OFFSET / FOR / OPTION after the ORDER BY stay as written after it.</item>
 /// </list>
 /// </summary>
 internal sealed partial class QueryImporter
@@ -24,7 +24,8 @@ internal sealed partial class QueryImporter
     private readonly Dictionary<QueryBlock, Scope> _scopes = new();
     private readonly Dictionary<OutputColumn, string> _outputKeys = new();
 
-    /// <param name="query">The query to add to (rebuilding one block); a new one when null.</param>
+    /// <param name="query">The query that gets the new items (when the app builds one block again). If null, the method
+    /// makes a new query.</param>
     public QueryImporter(string sql, string database, IReadOnlyDictionary<string, IReadOnlyList<BuilderColumn>?> catalog, Query? query = null)
     {
         _sql = sql;
@@ -33,7 +34,7 @@ internal sealed partial class QueryImporter
         _query = query ?? new Query { DefaultDatabase = database };
     }
 
-    /// <summary>Thrown inside a SELECT that has to be kept whole; caught by <see cref="Fill"/>.</summary>
+    /// <summary>The method throws this in a SELECT that must stay as one full item. <see cref="Fill"/> catches it.</summary>
     private sealed class KeepWhole(string reason) : Exception(reason);
 
     public ImportResult Run(SelectStatement statement)
@@ -55,7 +56,7 @@ internal sealed partial class QueryImporter
         {
             var block = i == 0 ? _query.Parts[0] : _query.AddPart();
             if (i > 0) _query.SetOps[i - 1] = parts[i].Op;
-            var statementLevel = parts.Count == 1; // a single SELECT carries the statement's ORDER BY itself
+            var statementLevel = parts.Count == 1; // a single SELECT holds the ORDER BY of the statement
             if (parts[i].Expression is QuerySpecification spec) Fill(block, spec, statementLevel);
             else Keep(block, parts[i].Expression, "it is a bracketed combination of SELECTs", statementLevel);
         }
@@ -65,7 +66,7 @@ internal sealed partial class QueryImporter
         return new ImportResult(_query, _notes);
     }
 
-    /// <summary>Fills one block (kept as written until now) from its edited SELECT, in the existing query.</summary>
+    /// <summary>Fills one block (until now kept as written) from its edited SELECT, in the existing query.</summary>
     public IReadOnlyList<string> Rebuild(QueryBlock block, SelectStatement statement)
     {
         if (statement.WithCtesAndXmlNamespaces != null || statement.Into != null || statement.OptimizerHints.Count > 0)
@@ -93,7 +94,7 @@ internal sealed partial class QueryImporter
         else Keep(block, cte.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
     }
 
-    /// <summary>A UNION chain, left to right: (first, _), (second, its operator), …</summary>
+    /// <summary>A UNION chain, from left to right: (first, _), (second, its operator), …</summary>
     private static void Flatten(QueryExpression e, List<(QueryExpression, SetOperator)> parts)
     {
         if (e is BinaryQueryExpression b)
@@ -111,7 +112,10 @@ internal sealed partial class QueryImporter
 
     // ───────────────────────────── one SELECT ─────────────────────────────
 
-    /// <summary>Fills <paramref name="block"/> from a SELECT, or keeps the SELECT whole if any part of it can't be shown.</summary>
+    /// <summary>
+    /// Fills <paramref name="block"/> from a SELECT. If the builder cannot show a part of the SELECT, the method keeps
+    /// the full SELECT.
+    /// </summary>
     private void Fill(QueryBlock block, QuerySpecification spec, bool statementLevel)
     {
         var notesBefore = _notes.Count;
@@ -121,7 +125,7 @@ internal sealed partial class QueryImporter
         }
         catch (KeepWhole keep)
         {
-            _notes.RemoveRange(notesBefore, _notes.Count - notesBefore); // notes about the parts just discarded
+            _notes.RemoveRange(notesBefore, _notes.Count - notesBefore); // notes about the parts that the method removed
             Reset(block);
             Keep(block, spec, keep.Message, statementLevel);
         }
@@ -159,8 +163,8 @@ internal sealed partial class QueryImporter
     }
 
     /// <summary>
-    /// The builder groups by every column that isn't aggregated. That has to be exactly what the
-    /// SQL's GROUP BY says; a GROUP BY without aggregates is the same as DISTINCT.
+    /// The builder groups by all columns that do not have an aggregate. This must be exactly the same as the
+    /// GROUP BY of the SQL. A GROUP BY without aggregates is the same as DISTINCT.
     /// </summary>
     private void CheckGrouping(Scope scope, QuerySpecification spec, HashSet<string> derived)
     {
@@ -193,13 +197,13 @@ internal sealed partial class QueryImporter
         block.Distinct = block.UseTop = block.TopPercent = block.TopWithTies = false;
     }
 
-    /// <summary>Keeps a SELECT (or a combination of them) whole, as written.</summary>
+    /// <summary>Keeps a SELECT (or a combination of SELECTs) as one full item, as written.</summary>
     private void Keep(QueryBlock block, QueryExpression e, string reason, bool statementLevel = false)
     {
         var end = e.StartOffset + e.FragmentLength;
         if (statementLevel)
             foreach (TSqlFragment? clause in new TSqlFragment?[] { e.OrderByClause, e.OffsetClause, e.ForClause })
-                if (clause != null) end = Math.Min(end, clause.StartOffset); // these belong to the statement
+                if (clause != null) end = Math.Min(end, clause.StartOffset); // these items are part of the statement
 
         block.RawSql = _sql[e.StartOffset..end].Trim();
         block.RawReason = reason;
@@ -207,7 +211,7 @@ internal sealed partial class QueryImporter
         _notes.Add($"{_query.Label(block)}: kept as written, because {reason}.");
     }
 
-    /// <summary>The column names a SELECT returns, if every one has a name and none is *.</summary>
+    /// <summary>The column names that a SELECT returns, if each column has a name and no column is *.</summary>
     internal static IReadOnlyList<BuilderColumn>? NamesOf(QueryExpression e)
     {
         while (true)
@@ -258,7 +262,10 @@ internal sealed partial class QueryImporter
         }
     }
 
-    /// <summary>An ORDER BY item as an output column (by position, name or expression) or, where allowed, a source column.</summary>
+    /// <summary>
+    /// An ORDER BY item as an output column (by position, name or expression). If permitted, it can also be a source
+    /// column.
+    /// </summary>
     private (OutputColumn?, ColumnRef?) SortTarget(Scope scope, ScalarExpression e)
     {
         var outputs = scope.Block.Outputs;
@@ -298,14 +305,14 @@ internal sealed partial class QueryImporter
 
     private string Text(TSqlFragment f) => _sql.Substring(f.StartOffset, f.FragmentLength);
 
-    /// <summary>"(100)" → "100": TOP is written with its own brackets.</summary>
+    /// <summary>"(100)" → "100". The SQL writes TOP with its own brackets.</summary>
     private static string Unbracket(string text)
     {
         text = text.Trim();
         return text.Length >= 2 && text[0] == '(' && text[^1] == ')' ? text[1..^1].Trim() : text;
     }
 
-    /// <summary>What an expression groups by: a resolved column, or its SQL with spacing and brackets ignored.</summary>
+    /// <summary>The item that an expression groups by: a resolved column, or its SQL. Spaces and brackets have no effect.</summary>
     private string Key(Scope scope, ScalarExpression e) =>
         scope.Column(e) is { } column ? ColumnKey(column) : SqlKey(e);
 
@@ -347,7 +354,7 @@ internal sealed partial class QueryImporter
         }
     }
 
-    /// <summary>The sources of one SELECT by alias, for resolving column references.</summary>
+    /// <summary>The sources of one SELECT by alias. Use them to resolve column references.</summary>
     private sealed class Scope(QueryBlock block)
     {
         private readonly Dictionary<string, BuilderTable> _byAlias = new(StringComparer.OrdinalIgnoreCase);
@@ -359,9 +366,9 @@ internal sealed partial class QueryImporter
         public BuilderTable? Table(string alias) => _byAlias.GetValueOrDefault(alias);
 
         /// <summary>
-        /// A column reference as a column of a source: by alias, or the only source that has it.
-        /// A column with COLLATE isn't the plain column (the COLLATE must be kept), unless the caller
-        /// has taken the COLLATE as a formatting step (<paramref name="ignoreCollation"/>).
+        /// A column reference as a column of a source: by alias, or by the only source that has the column.
+        /// A column with COLLATE is not the plain column (the COLLATE must stay). But if the caller
+        /// made the COLLATE into a formatting step (<paramref name="ignoreCollation"/>), it is the plain column.
         /// </summary>
         public ColumnRef? Column(ScalarExpression e, bool ignoreCollation = false)
         {

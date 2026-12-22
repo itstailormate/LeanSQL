@@ -50,10 +50,10 @@ public partial class MainWindow : Window
     private List<(TabItem Item, IDocumentTab Doc)> AllTabs() =>
         Tabs.Items.OfType<TabItem>().Where(i => i.Content is IDocumentTab).Select(i => (i, (IDocumentTab)i.Content)).ToList();
 
-    /// <summary>The server a new query or opened file should use: current tab, then explorer selection, then any.</summary>
+    /// <summary>The server for a new query or an opened file: the current tab, then the explorer selection, then any server.</summary>
     private ServerSession? PreferredSession => ActiveDocument?.Session ?? SelectedNode?.Session ?? _sessions.FirstOrDefault();
 
-    /// <summary>The database to start a new query in for <paramref name="session"/>.</summary>
+    /// <summary>The database where a new query for <paramref name="session"/> starts.</summary>
     private string? PreferredDatabase(ServerSession session) =>
         ActiveTab is { } tab && tab.Session == session ? tab.Database : SelectedNode?.Database;
 
@@ -67,11 +67,12 @@ public partial class MainWindow : Window
     private void Connect_Click(object sender, RoutedEventArgs e) => Connect();
 
     /// <summary>
-    /// Shows the connect dialog; on success adds the server to the explorer and opens a query. A server that
-    /// is already connected as the same login is never connected twice: the open connection is refreshed.
+    /// Shows the connect dialog. If the connection is successful, it adds the server to the explorer and opens a query.
+    /// The app never connects
+    /// a server two times with the same login. It refreshes the open connection.
     /// </summary>
-    /// <param name="server">Fills in the dialog (a matching favourite is picked); also means "don't open a query tab".</param>
-    /// <returns>The new or reused session, or null if the dialog was cancelled.</returns>
+    /// <param name="server">Fills in the dialog (and selects a matching favourite). It also means "do not open a query tab".</param>
+    /// <returns>The new session or the session used again, or null if the user cancelled the dialog.</returns>
     private ServerSession? Connect(string? server = null)
     {
         var dlg = new ConnectWindow(_favourites, _sessions, server) { Owner = this };
@@ -86,7 +87,7 @@ public partial class MainWindow : Window
         var node = ExplorerBuilder.Server(session);
         node.ApplyFilter(FilterBox.Text.Trim());
         _roots.Add(node);
-        node.IsExpanded = true;                                            // server children are created synchronously
+        node.IsExpanded = true;                                            // the app creates the server children synchronously
         if (node.Children.FirstOrDefault() is { } databases) databases.IsExpanded = true;
         RefreshOrganizerStates();
 
@@ -94,7 +95,10 @@ public partial class MainWindow : Window
         return session;
     }
 
-    /// <summary>Checks the open connection still works, reloads its databases and explorer tree, and says so.</summary>
+    /// <summary>
+    /// Checks that the open connection still operates, loads its databases and explorer tree again, and tells the
+    /// result.
+    /// </summary>
     private async Task RefreshConnectionAsync(ServerSession session)
     {
         var root = _roots.FirstOrDefault(r => r.Session == session);
@@ -163,13 +167,13 @@ public partial class MainWindow : Window
         return tab;
     }
 
-    /// <summary>The Visual Query the user is on, when it's for this server; otherwise a new one.</summary>
+    /// <summary>The current Visual Query of the user, if it is for this server. If not, a new one.</summary>
     private QueryBuilderTab BuilderFor(ServerSession session) =>
         ActiveDocument as QueryBuilderTab is { } active && active.Session == session ? active : OpenBuilder(session);
 
     /// <summary>
-    /// Every "add to Visual Query" (Servers view, Ctrl+click picks, the Table Organizer): the tables, all of one server,
-    /// go one after another into <see cref="BuilderFor"/> that server.
+    /// All "add to Visual Query" actions (Servers view, Ctrl+click selections, the Table Organizer). The tables, all from one server,
+    /// go one after the other into <see cref="BuilderFor"/> that server.
     /// </summary>
     private async Task AddToVisualQueryAsync(IReadOnlyList<ExplorerNode> tables)
     {
@@ -179,8 +183,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Starts work the UI doesn't wait for, and shows its failure instead of losing it (a discarded task's exception
-    /// goes nowhere).
+    /// Starts work that the UI does not wait for. If the work fails, the method shows the failure. (The exception of a discarded task
+    /// is lost.)
     /// </summary>
     private async void Surface(Task work)
     {
@@ -195,7 +199,7 @@ public partial class MainWindow : Window
         AddDocument(tab);
     }
 
-    /// <summary>A login, user or role in its own tab (one tab per principal: an open one is brought to the front).</summary>
+    /// <summary>A login, user or role in its own tab. There is one tab for each principal: an open tab comes to the front.</summary>
     private void OpenSecurity(ExplorerNode principal)
     {
         var tab = new SecurityTab(principal);
@@ -249,8 +253,8 @@ public partial class MainWindow : Window
         if (doc is IRunnableTab runnable)
         {
             runnable.Results.RunFinished += (_, _) => NotifyFinished(runnable, item);
-            runnable.Results.QueryRequested += (_, sql) => OpenTab(runnable.Session, runnable.Database, sql); // e.g. a missing index from the plan
-            runnable.Results.BoardName = () => runnable.Title; // its runs' name on the Client statistics board
+            runnable.Results.QueryRequested += (_, sql) => OpenTab(runnable.Session, runnable.Database, sql); // for example, a missing index from the plan
+            runnable.Results.BoardName = () => runnable.Title; // the name of its runs on the Client statistics board
         }
 
         RefreshHeader();
@@ -260,8 +264,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// "Query finished" as a Windows notification, per Settings: by default only when you're looking at
-    /// something else (another app, or another tab). Clicking it brings the tab to the front.
+    /// "Query finished" as a Windows notification, as set in Settings. By default, only if you look at
+    /// a different item (a different app, or a different tab). A click on it brings the tab to the front.
     /// </summary>
     private void NotifyFinished(IRunnableTab tab, TabItem item)
     {
@@ -279,7 +283,7 @@ public partial class MainWindow : Window
         });
     }
 
-    /// <summary>Closes a tab unless the user backs out. Returns whether it was closed.</summary>
+    /// <summary>Closes a tab, but not if the user cancels. Returns true if the tab closed.</summary>
     private bool CloseTab(TabItem item)
     {
         if (item.Content is not IDocumentTab doc || !doc.ConfirmClose()) return false;
@@ -297,11 +301,11 @@ public partial class MainWindow : Window
 
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        // SelectionChanged bubbles up from grids and result tabs inside each query; ignore those.
+        // SelectionChanged bubbles up from grids and result tabs in each query. Ignore these events.
         if (ReferenceEquals(e.OriginalSource, Tabs)) UpdateChrome();
     }
 
-    /// <summary>Syncs toolbar and status bar with the active tab.</summary>
+    /// <summary>Makes the toolbar and the status bar agree with the active tab.</summary>
     private void UpdateChrome()
     {
         var tab = ActiveTab;
@@ -321,7 +325,7 @@ public partial class MainWindow : Window
 
         if (runnable == null)
         {
-            // No tab, or a tab that doesn't run SQL, such as a table analysis.
+            // No tab, or a tab that does not run SQL (for example, a table analysis).
             var doc = ActiveDocument;
             Title = doc == null ? "LeanSQL" : $"{doc.Header} — {doc.Session.Server} — LeanSQL";
             StatusText.Text = _sessions.Count == 0 ? "Not connected" : "Ready";
@@ -369,8 +373,7 @@ public partial class MainWindow : Window
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            result = await SqlImport.ImportAsync(tab.BuilderSource(), tab.Database,
-                (database, schema, table) => QueryBuilderTab.CatalogColumnsAsync(tab.Session, database, schema, table));
+            result = await SqlImport.ImportAsync(tab.BuilderSource(), tab.Database, BuilderCatalog.ColumnsOf(tab.Session));
         }
         catch (ImportException ex)
         {
@@ -417,7 +420,7 @@ public partial class MainWindow : Window
         SyncThemeSwitch();
     }
 
-    /// <summary>The switch is on in light mode, and its label names the mode a click switches to.</summary>
+    /// <summary>The switch is on in light mode. Its label shows the mode that a click changes to.</summary>
     private void SyncThemeSwitch()
     {
         var light = Theme.Current == ThemeKind.Light;
@@ -447,7 +450,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The window's commands, by their (re-bindable) shortcuts; editor and grid commands live with those.</summary>
+    /// <summary>
+    /// The commands of the window, by their shortcuts (you can change them). Editor and grid commands are in those
+    /// classes.
+    /// </summary>
     private Dictionary<AppCommand, Action> WindowCommands()
     {
         var commands = OtherWindowCommands();
@@ -482,7 +488,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Toolbar tooltips name the current shortcuts (they can be changed in Settings).</summary>
+    /// <summary>Toolbar tooltips show the current shortcuts (you can change them in Settings).</summary>
     private void ShowShortcuts()
     {
         CancelButton.ToolTip = KeyBindings.Tip("Cancel the running query", AppCommand.Cancel);
@@ -499,8 +505,8 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        // Each tab closes as soon as it's answered (like Disconnect): "Keep open" on one stops the closing there, and the
-        // tabs already answered (Don't save, Close) are gone rather than all coming back.
+        // Each tab closes immediately after the user answers (the same as Disconnect). "Keep open" on one tab stops the close at that tab.
+        // The tabs that the user already answered (Don't save, Close) stay closed. They do not come back.
         foreach (var (item, _) in AllTabs())
         {
             Tabs.SelectedItem = item;
@@ -524,12 +530,12 @@ public partial class MainWindow : Window
         if (SelectedNode is { } node) await node.RefreshAsync();
     }
 
-    // Tables and views can be dragged onto a Visual Query canvas or the editor; tables and columns into the Table Organizer.
+    // You can drag tables and views onto a Visual Query canvas or the editor. You can drag tables and columns into the Table Organizer.
     private Point? _explorerPress;
 
     private void Explorer_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (PickWithCtrl(e)) { e.Handled = true; _explorerPress = null; return; } // Ctrl+click: pick several tables
+        if (PickWithCtrl(e)) { e.Handled = true; _explorerPress = null; return; } // Ctrl+click: select more than one table
         _explorerPress = e.GetPosition(Explorer);
     }
 
@@ -547,7 +553,7 @@ public partial class MainWindow : Window
 
     private void Explorer_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // Right-click selects the item under the mouse, so the context menu acts on it.
+        // A right-click selects the item below the mouse. Thus, the context menu operates on it.
         if (VisualTree.ContainerAt(e.OriginalSource) is { } item)
         {
             item.IsSelected = true;
@@ -560,7 +566,7 @@ public partial class MainWindow : Window
         var menu = Explorer.ContextMenu!;
         menu.Items.Clear();
         if (SelectedNode is not { } node) { e.Handled = true; return; }
-        if (FillPickedMenu(menu, node)) return; // several tables picked with Ctrl+click
+        if (FillPickedMenu(menu, node)) return; // more than one table selected with Ctrl+click
 
         void Add(string header, Action action)
         {
@@ -569,7 +575,7 @@ public partial class MainWindow : Window
             menu.Items.Add(mi);
         }
 
-        // Columns are referenced by bare name; everything else schema-qualified.
+        // Columns use the bare name. All other items use the schema-qualified name.
         var reference = node.Kind == NodeKind.Column ? Metadata.Quote(node.Name) : node.QualifiedName;
 
         switch (node.Kind)
@@ -622,15 +628,9 @@ public partial class MainWindow : Window
         {
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             Add("Insert name into query", () => ActiveTab?.InsertText(reference));
-            Add("Copy name", () => CopyName(reference));
+            Add("Copy name", () => ClipboardText.Copy(reference));
         }
 
         if (menu.Items.Count == 0) e.Handled = true;
-    }
-
-    private static void CopyName(string name)
-    {
-        try { Clipboard.SetText(name); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
     }
 }

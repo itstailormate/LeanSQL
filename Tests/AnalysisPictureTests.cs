@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The database analysis window's catalog read and the picture built from its rows.</summary>
+/// <summary>The catalog read of the database analysis window, and the picture that the app builds from its rows.</summary>
 public class AnalysisPictureTests
 {
     private static ColumnRow Col(int id, string table, int ordinal, string column = "c", string type = "int", short max = 4,
@@ -37,7 +37,7 @@ public class AnalysisPictureTests
     [Fact]
     public void CatalogSql_Keys_OnlyKeyColumnsOfLiveIndexes()
     {
-        // INCLUDE / partitioning columns (key_ordinal 0), disabled and hypothetical indexes don't make a column a key.
+        // INCLUDE and partitioning columns (key_ordinal 0), disabled indexes and hypothetical indexes do not make a column a key.
         var first = CatalogSql.Read[..CatalogSql.Read.IndexOf(';')];
         Assert.Contains("ic.key_ordinal > 0", first);
         Assert.Contains("i.is_hypothetical = 0", first);
@@ -47,7 +47,8 @@ public class AnalysisPictureTests
     [Fact]
     public void CatalogSql_ReadAndOpenQuery_ShareTheColumnQuery()
     {
-        // One copy of the mapping query: the read's first statement is Open query's, plus object_id and minus the ORDER BY.
+        // One copy of the mapping query. The first statement of the read is the statement of Open query, with
+        // object_id added and without the ORDER BY.
         var first = CatalogSql.Read[..CatalogSql.Read.IndexOf(';')];
         var open = CatalogSql.OpenQuery[CatalogSql.OpenQuery.IndexOf("SELECT", StringComparison.Ordinal)..CatalogSql.OpenQuery.IndexOf("ORDER BY", StringComparison.Ordinal)];
         static string Squash(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -85,7 +86,7 @@ public class AnalysisPictureTests
         Assert.Equal(0, p.Table(1)!.Rows);
         Assert.Equal(0, p.Table(1)!.UsedKb);
         Assert.Equal(0, p.Table(1)!.ReservedKb);
-        Assert.Equal(0, p.Table(2)!.UsedKb); // no size row at all
+        Assert.Equal(0, p.Table(2)!.UsedKb); // no size row
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public class AnalysisPictureTests
     {
         var p = Build([Col(1, "A", 1), Col(2, "B", 1)], fks:
         [
-            // Rows arrive out of order; the flags live on the foreign key, so every row of it repeats them.
+            // The rows come in a random sequence. The flags are on the foreign key, thus each row of the key has them.
             new FkRow("FK_A_B", 1, 2, 2, 20, 200, true, false, 1, 0),
             new FkRow("FK_A_B", 1, 2, 1, 10, 100, true, false, 1, 0),
         ]);

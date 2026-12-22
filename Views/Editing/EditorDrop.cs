@@ -6,8 +6,8 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// Tables, views and columns dragged from the object explorer (Servers or Table Organizer) onto a query editor
-/// insert their name where they are dropped. Other drops (text, files) keep AvalonEdit's own behaviour.
+/// If you drag tables, views and columns from the object explorer (Servers or Table Organizer) onto a query editor,
+/// the editor inserts their name at the drop position. Other drops (text, files) keep the usual AvalonEdit behaviour.
 /// </summary>
 public static class EditorDrop
 {
@@ -33,7 +33,10 @@ public static class EditorDrop
         };
     }
 
-    /// <summary>What a drop inserts: [schema].[table] for a table or view, [column] for a column, nothing otherwise.</summary>
+    /// <summary>
+    /// The text that a drop inserts: [schema].[table] for a table or view, [column] for a column. For other items,
+    /// nothing.
+    /// </summary>
     public static string? TextFor(ExplorerNode node) => node.Kind switch
     {
         NodeKind.Table or NodeKind.View => node.QualifiedName,

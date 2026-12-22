@@ -8,13 +8,13 @@ using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>A card in the flow view: a step of one block, or of the whole result (Block null).</summary>
+/// <summary>A card in the flow view: a step of one block, or of the full result (Block is null).</summary>
 public sealed record FlowStep(FlowStage Stage, QueryBlock? Block);
 
 /// <summary>
-/// Draws a <see cref="Query"/> as a flow, left to right in the order SQL Server evaluates it:
+/// Draws a <see cref="Query"/> as a flow, from left to right, in the sequence that SQL Server uses to evaluate it:
 /// CTEs, then for each UNION part a lane of sources → filter → grouping → columns, then
-/// combine, sort and the result. Click a card to select it, double-click to edit its block.
+/// combine, sort and the result. Click a card to select it. Double-click a card to edit its block.
 /// </summary>
 public sealed class FlowDiagram
 {
@@ -26,7 +26,7 @@ public sealed class FlowDiagram
     private const double PadY = 8;
     private const double LeftMargin = 30;
     private const double FirstRow = 52;
-    private const double ArrowRow = 19; // arrows between cards of a lane leave and arrive at this height
+    private const double ArrowRow = 19; // arrows between cards of a lane go out and come in at this height
 
     private enum Look { Plain, Cte, Subquery, Result }
 
@@ -70,7 +70,7 @@ public sealed class FlowDiagram
             bottom = rect.Bottom + 20;
         }
 
-        // One lane per part of the result.
+        // One lane for each part of the result.
         var laneTop = FirstRow;
         var columnCards = new List<Rect>();
         var laneLeft = X(FlowStage.Sources) - 16;
@@ -94,7 +94,7 @@ public sealed class FlowDiagram
             {
                 var filter = AddCard(new FlowStep(FlowStage.Filter, part), X(FlowStage.Filter), top, "WHERE", FilterLines(q, part), Look.Plain);
                 chain.Add(filter);
-                laneBottom = Math.Max(laneBottom, Below(q, part.Filters.Where(f => f.UsesSubquery && f.Subquery != null).Select(f => f.Subquery!), filter));
+                laneBottom = Math.Max(laneBottom, Below(q, part.Filters.OfType<SubqueryCondition>().Select(f => f.Subquery), filter));
             }
 
             if (part.IsGrouped)
@@ -147,7 +147,7 @@ public sealed class FlowDiagram
         Highlight();
     }
 
-    /// <summary>Subquery cards hung under <paramref name="owner"/>; returns the lowest edge.</summary>
+    /// <summary>Subquery cards below <paramref name="owner"/>. Returns the lowest edge.</summary>
     private double Below(Query q, IEnumerable<QueryBlock> subqueries, Rect owner)
     {
         var y = owner.Bottom + 26;
@@ -233,11 +233,9 @@ public sealed class FlowDiagram
     private static List<string> FilterLines(Query q, QueryBlock b) =>
         b.Filters.Select((c, i) => (i == 0 ? "" : c.Connector + " ") + Summary(q, c)).ToList();
 
-    /// <summary>A condition on one line: the generator's own SQL, with subqueries shown as a card below.</summary>
+    /// <summary>A condition on one line: the SQL of the generator, with subqueries shown as a card below.</summary>
     private static string Summary(Query q, Condition c) =>
-        !c.UsesSubquery ? SqlGenerator.ConditionText(q, c)
-        : c.Op is CompareOp.Exists or CompareOp.NotExists ? $"{SqlGenerator.OperatorText(c.Op)} (subselect ↓)"
-        : $"{SqlGenerator.Column(c.Left)} {SqlGenerator.OperatorText(c.Op)} (subselect ↓)";
+        c is SubqueryCondition s ? $"{SqlGenerator.SubqueryHead(s)} (subselect ↓)" : SqlGenerator.ConditionText(q, c);
 
     private static List<string> GroupLines(Query q, QueryBlock b) =>
         SqlGenerator.GroupText(q, b) is { Length: > 0 } text ? text.Split('\n').ToList() : new List<string> { "(grouped)" };
@@ -424,7 +422,7 @@ public sealed class FlowDiagram
         line.SetResourceReference(Shape.StrokeProperty, brushKey);
         if (dashed) line.StrokeDashArray = new DoubleCollection { 4, 3 };
 
-        // Arrow head, pointing along the curve's last direction.
+        // The arrow head points in the last direction of the curve.
         var dir = end - c2;
         if (dir.Length < 0.01) dir = end - a;
         dir.Normalize();

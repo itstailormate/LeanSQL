@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The explorer's table node can be built from names alone (the Table Organizer does this).</summary>
+/// <summary>The app can build the table node of the explorer from names only (the Table Organizer does this).</summary>
 public class ExplorerTableNodeTests
 {
     [Fact]
@@ -25,7 +25,7 @@ public class ExplorerTableNodeTests
     [Fact]
     public async Task EnsureLoaded_WhileLoading_WaitsForTheSameLoad()
     {
-        // Show in Servers view opens nodes that may already be loading (e.g. Databases right after connecting).
+        // Show in Servers view opens nodes that can already be in a load (for example, Databases immediately after a connection).
         var session = new ServerSession(new ConnectionProfile { Server = "sqlserver01" }, null);
         var gate = new TaskCompletionSource<IEnumerable<ExplorerNode>>();
         var calls = 0;
@@ -58,7 +58,7 @@ public class ExplorerTableNodeTests
     [Fact]
     public void OfflineDatabase_IsOffline()
     {
-        // Database analysis is offered only on online databases.
+        // The app shows database analysis only for online databases.
         var session = new ServerSession(new ConnectionProfile { Server = "sqlserver01" }, null);
         Assert.True(ExplorerBuilder.Database(session, new Metadata.DatabaseInfo("Old", false, "RESTORING")).IsOffline);
         Assert.False(ExplorerBuilder.Database(session, new Metadata.DatabaseInfo("SalesDb", false, "ONLINE")).IsOffline);

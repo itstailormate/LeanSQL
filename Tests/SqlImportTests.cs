@@ -6,8 +6,8 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>
-/// SQL → builder → SQL. Each case checks the generated SQL (whitespace ignored), and every case
-/// also checks the round trip is stable: importing the generated SQL again gives the same SQL.
+/// SQL → builder → SQL. Each case checks the generated SQL (whitespace is ignored). Each case
+/// also checks that the round trip is stable: a new import of the generated SQL gives the same SQL.
 /// </summary>
 public class SqlImportTests
 {
@@ -30,7 +30,7 @@ public class SqlImportTests
 
     private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
 
-    /// <summary>The generated SQL is <paramref name="expected"/>, and importing it again changes nothing.</summary>
+    /// <summary>The generated SQL is <paramref name="expected"/>, and a new import of it changes nothing.</summary>
     private static async Task<ImportResult> AssertRoundTrip(string sql, string expected)
     {
         var (result, generated) = await Import(sql);
@@ -111,9 +111,8 @@ public class SqlImportTests
         var result = await AssertRoundTrip(
             "SELECT o.Id FROM dbo.Orders o WHERE o.CustomerId IN (SELECT c.Id FROM dbo.Customers c WHERE c.Active = 1)",
             "SELECT o.Id FROM dbo.Orders AS o WHERE o.CustomerId IN ( SELECT c.Id FROM dbo.Customers AS c WHERE c.Active = 1 );");
-        var filter = Assert.Single(result.Query.Parts[0].Filters);
+        var filter = Assert.IsType<SubqueryCondition>(Assert.Single(result.Query.Parts[0].Filters));
         Assert.Equal(CompareOp.InSubquery, filter.Op);
-        Assert.NotNull(filter.Subquery);
     }
 
     [Fact]
@@ -133,9 +132,9 @@ public class SqlImportTests
             "SELECT o.Id FROM dbo.Orders AS o WHERE (o.Total > 10 OR o.Total < 1) AND YEAR(o.Created) = 2025 AND o.CustomerId = 3;");
         var filters = result.Query.Parts[0].Filters;
         Assert.Equal(3, filters.Count);
-        Assert.NotNull(filters[0].Raw);
-        Assert.NotNull(filters[1].Raw);
-        Assert.Null(filters[2].Raw);
+        Assert.IsType<SqlCondition>(filters[0]);
+        Assert.IsType<SqlCondition>(filters[1]);
+        Assert.IsType<ColumnCondition>(filters[2]);
     }
 
     [Fact]
@@ -192,7 +191,7 @@ public class SqlImportTests
     {
         var (first, _) = await Import("SELECT o.Id, c.Name FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.CustomerId");
         var tables = first.Query.Parts[0].Tables;
-        Assert.True(tables[1].X > tables[0].X); // the joined table sits in the next column
+        Assert.True(tables[1].X > tables[0].X); // the joined table is in the next column
 
         tables[1].X = 700;
         tables[1].Y = 500;

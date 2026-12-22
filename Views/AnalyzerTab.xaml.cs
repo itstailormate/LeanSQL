@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Views;
 
-/// <summary>"Analyze table": catalog facts, columns, indexes and foreign keys, plus on-demand profiling.</summary>
+/// <summary>"Analyze table": catalog facts, columns, indexes and foreign keys, and also profiling on request.</summary>
 public partial class AnalyzerTab : UserControl, IDocumentTab
 {
     private readonly string _database;
@@ -20,10 +20,10 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     public string Header => $"Analyze: {_schema}.{_table}";
     public string HeaderToolTip => $"{Session.Server} · {_database}";
 
-    /// <summary>The header never changes; nothing to raise.</summary>
+    /// <summary>The header never changes. There is nothing to raise.</summary>
     public event EventHandler? StateChanged { add { } remove { } }
 
-    /// <summary>The user asked for a query (e.g. "Select top 1000 rows"); the main window opens it.</summary>
+    /// <summary>The user asked for a query (for example "Select top 1000 rows"). The main window opens it.</summary>
     public event EventHandler<string>? QueryRequested;
 
     public AnalyzerTab(ServerSession session, string database, string schema, string table)
@@ -37,19 +37,19 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
         SubtitleText.Text = $"{database} · {session.Server}";
         Loaded += async (_, _) =>
         {
-            if (_loadedOnce) return; // Loaded fires again every time the tab is re-selected
+            if (_loadedOnce) return; // Loaded occurs again each time that the user selects the tab again
             _loadedOnce = true;
             await LoadAsync();
         };
     }
 
-    /// <summary>Rows to read for profiling / top values; null = whole table.</summary>
+    /// <summary>The number of rows to read for profiling and top values. Null = the full table.</summary>
     private int? SampleRows =>
         ScopeBox.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out var n) && n > 0 ? n : null;
 
     private string ScopeText => SampleRows is { } n ? $"first {n:N0} rows" : "whole table";
 
-    /// <summary>Cancels whatever runs now and returns a token for the next piece of work.</summary>
+    /// <summary>Cancels the current work and returns a token for the next work.</summary>
     private CancellationToken Restart()
     {
         _cts?.Cancel();
@@ -68,7 +68,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             Show(await TableAnalysis.LoadAsync(Session, _database, _schema, _table, ct));
             StatusLine.Text = "Row count and sizes come from catalog statistics (instant, no table scan).";
         }
-        catch (Exception) when (ct.IsCancellationRequested) { /* superseded */ }
+        catch (Exception) when (ct.IsCancellationRequested) { /* replaced by a newer request */ }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
             StatusLine.Text = "Couldn't analyze this table: " + ex.Message;
@@ -206,7 +206,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             TopValuesList.ItemsSource = await TableAnalysis.TopValuesAsync(Session, _database, _schema, _table, column, SampleRows, 10, ct);
             TopValuesNote.Text = $"Counts over the {ScopeText}.";
         }
-        catch (Exception) when (ct.IsCancellationRequested) { /* superseded */ }
+        catch (Exception) when (ct.IsCancellationRequested) { /* replaced by a newer request */ }
         catch (SqlException ex)
         {
             TopValuesNote.Text = "Couldn't count values: " + ex.Message;

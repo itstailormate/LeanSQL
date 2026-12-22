@@ -9,7 +9,7 @@ namespace LeanSQL.Views.Builder;
 
 public enum JoinDialogResult { Cancel, Apply, Remove }
 
-/// <summary>Edits one join: its type and its conditions. Works on a copy; the caller applies it.</summary>
+/// <summary>Edits one join: its type and its conditions. It operates on a copy. The caller applies it.</summary>
 public partial class JoinDialog : Window
 {
     private readonly Query _query;
@@ -37,7 +37,7 @@ public partial class JoinDialog : Window
         UpdateHelpAndPreview();
     }
 
-    /// <summary>Shows the dialog; on Apply, <paramref name="join"/> holds the edited join.</summary>
+    /// <summary>Shows the dialog. On Apply, <paramref name="join"/> contains the edited join.</summary>
     public static JoinDialogResult Show(Window? owner, Query query, Join join, bool canRemove)
     {
         var dlg = new JoinDialog(query, join, canRemove);
@@ -47,7 +47,7 @@ public partial class JoinDialog : Window
         return dlg._result;
     }
 
-    /// <summary>Columns of the two joined tables: the only ones an ON clause may use here.</summary>
+    /// <summary>The columns of the two joined tables. An ON clause can use only these columns here.</summary>
     private IReadOnlyList<ColumnRef> JoinColumns =>
         new[] { _join.First, _join.Second }.Distinct()
             .SelectMany(t => t.Columns.Select(c => new ColumnRef(t, c.Name))).ToList();
@@ -56,7 +56,12 @@ public partial class JoinDialog : Window
     {
         var columns = JoinColumns;
         ConditionsList.ItemsSource = _join.Conditions
-            .Select((c, i) => new JoinConditionRow(c, i == 0, columns, SchedulePreview))
+            .Select<Condition, ConditionRow>((c, i) => c switch
+            {
+                SqlCondition sql => new SqlConditionRow(sql, UpdateHelpAndPreview) { IsFirst = i == 0 },
+                ColumnCondition comparison => new JoinConditionRow(comparison, columns, UpdateHelpAndPreview) { IsFirst = i == 0 },
+                _ => throw new InvalidOperationException("An ON clause has no subselect conditions.")
+            })
             .ToList();
     }
 
@@ -68,7 +73,7 @@ public partial class JoinDialog : Window
 
     private void UpdateHelpAndPreview()
     {
-        if (Preview == null) return; // radio buttons fire Checked during InitializeComponent
+        if (Preview == null) return; // radio buttons raise Checked during InitializeComponent
         _join.Kind = SelectedKind;
         KindHelp.Text = _join.Kind switch
         {
@@ -82,17 +87,15 @@ public partial class JoinDialog : Window
         ErrorText.Visibility = Visibility.Collapsed;
     }
 
-    private void SchedulePreview() => UpdateHelpAndPreview();
-
     private void Kind_Checked(object sender, RoutedEventArgs e) => UpdateHelpAndPreview();
 
     private void Connector_Click(object sender, RoutedEventArgs e) =>
-        ((sender as FrameworkElement)?.DataContext as JoinConditionRow)?.ToggleConnector();
+        ((sender as FrameworkElement)?.DataContext as ConditionRow)?.ToggleConnector();
 
     private void AddColumnCondition_Click(object sender, RoutedEventArgs e)
     {
         if (_join.First.Columns.Count == 0 || _join.Second.Columns.Count == 0) return;
-        _join.Conditions.Add(new Condition
+        _join.Conditions.Add(new ColumnCondition
         {
             Left = new ColumnRef(_join.Second, _join.Second.Columns[0].Name),
             RightColumn = new ColumnRef(_join.First, _join.First.Columns[0].Name)
@@ -104,7 +107,7 @@ public partial class JoinDialog : Window
     private void AddValueCondition_Click(object sender, RoutedEventArgs e)
     {
         if (_join.Second.Columns.Count == 0) return;
-        _join.Conditions.Add(new Condition { Left = new ColumnRef(_join.Second, _join.Second.Columns[0].Name) });
+        _join.Conditions.Add(new ColumnCondition { Left = new ColumnRef(_join.Second, _join.Second.Columns[0].Name) });
         RenderRows();
         UpdateHelpAndPreview();
     }
@@ -117,7 +120,7 @@ public partial class JoinDialog : Window
 
     private void RemoveCondition_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is not JoinConditionRow row) return;
+        if ((sender as FrameworkElement)?.DataContext is not ConditionRow row) return;
         _join.Conditions.Remove(row.Model);
         RenderRows();
         UpdateHelpAndPreview();

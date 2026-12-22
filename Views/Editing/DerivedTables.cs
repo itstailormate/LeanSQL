@@ -4,19 +4,19 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Views.Editing;
 
-/// <summary>A CTE (WITH name AS (…)) or a subselect in FROM / JOIN ((SELECT …) AS alias), and the SELECT inside it.</summary>
+/// <summary>A CTE (WITH name AS (…)) or a subselect in FROM / JOIN ((SELECT …) AS alias), and the SELECT in it.</summary>
 public sealed record DerivedTable(string Name, bool IsCte, string Body, IReadOnlyList<string>? ListedColumns)
 {
     public string KindText => IsCte ? "CTE" : "subselect";
 }
 
-/// <summary>One item of a SELECT list: a named column, or a * (optionally alias.*).</summary>
+/// <summary>One item of a SELECT list: a named column, or a * (alias.* is optional).</summary>
 public sealed record SelectItem(string? Name, bool IsStar, string? Qualifier);
 
 /// <summary>
-/// Finds the CTEs and FROM subselects in a script, for autocomplete. Text-based (brackets matched,
-/// strings and comments skipped), so it works while the outer query is still half typed; only each
-/// body is parsed, and a body that doesn't parse yet simply has no columns. Pure.
+/// Finds the CTEs and FROM subselects in a script, for autocomplete. It uses the text (it matches brackets, and
+/// skips strings and comments). Thus, it operates while the outer query is only partly typed. It parses only each
+/// body. If a body does not parse, it has no columns. Pure.
 /// </summary>
 public static partial class DerivedTables
 {
@@ -41,9 +41,9 @@ public static partial class DerivedTables
                 var body = text[(open + 1)..(close < 0 ? text.Length : close)];
                 var name = Unquote(match.Groups["name"].Value);
                 found.TryAdd(name, new DerivedTable(name, true, body, Listed(match.Groups["cols"])));
-                if (close < 0) break; // still being typed
+                if (close < 0) break; // the user still types it
 
-                match = NextCte().Match(text, close + 1); // ", next AS (" right after the body
+                match = NextCte().Match(text, close + 1); // ", next AS (" immediately after the body
             }
         }
     }
@@ -57,19 +57,19 @@ public static partial class DerivedTables
             var close = CloseOf(text, open);
             if (close < 0) continue;
             var body = text[(open + 1)..close];
-            if (!SelectBody().IsMatch(body)) continue; // e.g. FROM (a JOIN b …)
+            if (!SelectBody().IsMatch(body)) continue; // for example FROM (a JOIN b …)
 
             var alias = AliasAfter().Match(text, close + 1);
             if (!alias.Success) continue;
             var name = Unquote(alias.Groups["alias"].Value);
-            if (SqlWords.Keywords.Contains(name)) continue; // FROM (SELECT …) WHERE: no alias yet
+            if (SqlWords.Keywords.Contains(name)) continue; // FROM (SELECT …) WHERE: no alias at this time
             found.TryAdd(name, new DerivedTable(name, false, body, Listed(alias.Groups["cols"])));
         }
     }
 
     /// <summary>
-    /// The SELECT list of a body (the first part of a UNION): names as they come out, * items kept for
-    /// the caller to expand. Columns without a name are skipped. Null when the body doesn't parse.
+    /// The SELECT list of a body (the first part of a UNION): the names as they come out. The method keeps * items, and
+    /// the caller expands them. It skips columns without a name. Returns null if the body does not parse.
     /// </summary>
     public static IReadOnlyList<SelectItem>? SelectItems(string body)
     {
@@ -106,7 +106,10 @@ public static partial class DerivedTables
         return items;
     }
 
-    /// <summary>The ")" matching the "(" at <paramref name="open"/>, skipping strings, [names] and comments; -1 if not closed yet.</summary>
+    /// <summary>
+    /// The ")" that matches the "(" at <paramref name="open"/>. It skips strings, [names] and comments. Returns -1 if
+    /// the bracket is not closed.
+    /// </summary>
     public static int CloseOf(string text, int open)
     {
         var depth = 0;

@@ -7,10 +7,10 @@ using LeanSQL.Services;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// A frame around an Execute button showing the run: a moving dashed yellow line while the query runs
-/// (before any rows arrive, too), then solid green (or red after errors) for a few seconds.
-/// It wraps the button in the layout and draws itself, so it shows wherever the button is
-/// (an adorner could be clipped or dropped when its tab was switched away and back).
+/// A frame around an Execute button that shows the run. A dashed yellow line moves while the query runs
+/// (also before rows come). Then the line is solid green (or red after errors) for some seconds.
+/// The frame wraps the button in the layout and draws itself. Thus, it shows at all positions of the button.
+/// (An adorner can be clipped or removed when the user changes to a different tab and back.)
 /// </summary>
 public sealed class RunFrame : Border
 {

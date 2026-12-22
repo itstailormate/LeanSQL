@@ -9,9 +9,9 @@ using Path = System.Windows.Shapes.Path;
 namespace LeanSQL.Views.Builder;
 
 /// <summary>
-/// The join lines on the Visual Query canvas: a curve per join between its two tables' boxes (solid accent
-/// for INNER, dashed for outer joins), a kind chip at the middle, dots at the ends, and a hover outline that
-/// also highlights both boxes. Clicking a line or its chip asks to edit that join.
+/// The join lines on the Visual Query canvas: a curve for each join between the boxes of its two tables (solid accent
+/// for INNER, dashed for outer joins), a type chip at the middle, dots at the ends, and a hover outline that
+/// also gives a highlight to the two boxes. A click on a line or its chip asks to edit that join.
 /// </summary>
 public sealed class JoinLines
 {
@@ -25,14 +25,14 @@ public sealed class JoinLines
         _edit = edit;
     }
 
-    /// <summary>Removes every drawn line.</summary>
+    /// <summary>Removes all drawn lines.</summary>
     public void Clear()
     {
         foreach (var visual in _visuals) _surface.Children.Remove(visual);
         _visuals.Clear();
     }
 
-    /// <summary>Replaces the drawn lines with one per join whose two tables have a box.</summary>
+    /// <summary>Replaces the drawn lines with one line for each join whose two tables have a box.</summary>
     public void Draw(IEnumerable<Join> joins, IReadOnlyDictionary<BuilderTable, TableBox> boxes)
     {
         Clear();
@@ -42,7 +42,7 @@ public sealed class JoinLines
             if (!boxes.TryGetValue(join.First, out var firstBox) || !boxes.TryGetValue(join.Second, out var secondBox)) continue;
 
             // Attach the line to the first column-to-column condition, if there is one.
-            var link = join.Conditions.FirstOrDefault(c => c.ComparesColumns);
+            var link = join.Conditions.OfType<ColumnCondition>().FirstOrDefault(c => c.ComparesColumns);
             string? ColumnOf(BuilderTable t) =>
                 link == null ? null : link.Left.Table == t ? link.Left.Column : link.RightColumn!.Table == t ? link.RightColumn.Column : null;
 
@@ -59,8 +59,8 @@ public sealed class JoinLines
             line.SetResourceReference(Shape.StrokeProperty, inner ? "Lean.AccentBrush" : "Lean.SubtleTextBrush");
             if (!inner) line.StrokeDashArray = new DoubleCollection { 4, 3 };
 
-            // Hover outline: a thin accent border around the line with ~4 px of space on each side
-            // (an accent band with a background-coloured band inside it), so the line itself stays as it is.
+            // Hover outline: a thin accent border around the line with approximately 4 px of space on each side
+            // (an accent band with a band in the background colour in it). Thus, the line itself does not change.
             var outline = new Path { Data = geometry, StrokeThickness = 12, IsHitTestVisible = false, Visibility = Visibility.Hidden };
             outline.SetResourceReference(Shape.StrokeProperty, "Lean.AccentBrush");
             var gap = new Path { Data = geometry, StrokeThickness = 10, IsHitTestVisible = false, Visibility = Visibility.Hidden };
@@ -72,7 +72,7 @@ public sealed class JoinLines
                 secondBox.SetHighlight(on);
             }
 
-            // A wide invisible twin of the line, so it's easy to click.
+            // A wide invisible copy of the line. Thus, it is easy to click.
             var hit = new Path { Data = geometry, StrokeThickness = 12, Stroke = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Edit join" };
             hit.MouseLeftButtonUp += (_, _) => _edit(join);
             hit.MouseEnter += (_, _) => Hover(true);
@@ -94,13 +94,13 @@ public sealed class JoinLines
             chip.MouseEnter += (_, _) => Hover(true);
             chip.MouseLeave += (_, _) => Hover(false);
 
-            // Midpoint of the curve: B(0.5) = (p1 + 3·c1 + 3·c2 + p2) / 8
+            // The middle point of the curve: B(0.5) = (p1 + 3·c1 + 3·c2 + p2) / 8
             var mid = new Point((p1.X + 3 * c1.X + 3 * c2.X + p2.X) / 8, (p1.Y + 3 * c1.Y + 3 * c2.Y + p2.Y) / 8);
             chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(chip, mid.X - chip.DesiredSize.Width / 2);
             Canvas.SetTop(chip, mid.Y - chip.DesiredSize.Height / 2);
 
-            foreach (var visual in new UIElement[] { outline, gap, line, hit }) Panel.SetZIndex(visual, 0); // drawn in this order
+            foreach (var visual in new UIElement[] { outline, gap, line, hit }) Panel.SetZIndex(visual, 0); // drawn in this sequence
             Panel.SetZIndex(chip, 2);
             foreach (var visual in new UIElement[] { outline, gap, line, hit, chip })
             {

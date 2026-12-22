@@ -4,8 +4,9 @@ using System.Text.Json;
 namespace LeanSQL.Services.Organizer;
 
 /// <summary>
-/// The Table Organizer's folders, kept in %APPDATA%\LeanSQL\organizer.json (names only). Every edit saves at once.
-/// A damaged file is kept as organizer.json.bad, so starting empty never overwrites the user's folders unseen.
+/// The folders of the Table Organizer, kept in %APPDATA%\LeanSQL\organizer.json (only names). Each edit saves immediately.
+/// If the file is damaged, the app keeps it as organizer.json.bad. Thus, an empty start never overwrites the folders of
+/// the user without a warning.
 /// </summary>
 public sealed class OrganizerStore
 {
@@ -16,7 +17,7 @@ public sealed class OrganizerStore
 
     public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f)) { }
 
-    /// <summary>For tests: where the file comes from and goes to.</summary>
+    /// <summary>For tests: the location of the file for reads and writes.</summary>
     public OrganizerStore(Func<OrganizerFile> load, Action<OrganizerFile> save)
     {
         try
@@ -25,24 +26,28 @@ public sealed class OrganizerStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Locked (antivirus, OneDrive) or no access: start empty, and never save that over the real file.
+            // The file is locked (antivirus, OneDrive) or there is no access. Start empty, and never save this empty
+            // state over the real file.
             _file = new OrganizerFile();
             LoadFailed = true;
         }
         _save = save;
     }
 
-    /// <summary>organizer.json couldn't be read: edits work for this session but aren't saved, so the file survives.</summary>
+    /// <summary>
+    /// The app could not read organizer.json. Edits operate for this session, but the app does not save them. Thus, the
+    /// file stays safe.
+    /// </summary>
     public bool LoadFailed { get; }
 
     public IReadOnlyList<OrganizerFolder> Folders => _file.Folders;
 
-    /// <summary>Raised after every edit, once it has been saved.</summary>
+    /// <summary>Occurs after each edit, when the edit is saved.</summary>
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Reads organizer.json from <paramref name="folder"/>. A file that isn't valid JSON is copied to organizer.json.bad
-    /// and an empty organizer returned. IO errors (and a failed .bad copy) are thrown, so the store knows not to save.
+    /// Reads organizer.json from <paramref name="folder"/>. If the file is not valid JSON, the method copies it to organizer.json.bad
+    /// and returns an empty organizer. IO errors (and a failed .bad copy) throw exceptions. Thus, the store knows that it must not save.
     /// </summary>
     internal static OrganizerFile LoadFrom(string folder)
     {
@@ -60,7 +65,7 @@ public sealed class OrganizerStore
         }
     }
 
-    /// <summary>A hand-edited file can hold null lists or entries; the tree must never see them.</summary>
+    /// <summary>A file that a person edited can contain null lists or null entries. The tree must never see them.</summary>
     private static OrganizerFile Normalize(OrganizerFile? file)
     {
         file ??= new OrganizerFile();
@@ -101,7 +106,7 @@ public sealed class OrganizerStore
         Commit();
     }
 
-    /// <param name="hex">"#RRGGBB" ("#" optional) or null for the default colour.</param>
+    /// <param name="hex">"#RRGGBB" ("#" is optional), or null for the default colour.</param>
     public void SetColor(OrganizerFolder folder, string? hex)
     {
         string? color = null;
@@ -122,8 +127,8 @@ public sealed class OrganizerStore
     }
 
     /// <summary>
-    /// Moves a folder under another (null = top level), at <paramref name="index"/> among its new siblings as they are
-    /// shown before the move (-1 = last). Refused when the target is the folder itself or inside it, or nothing changes.
+    /// Moves a folder into a different folder (null = top level), at <paramref name="index"/> among its new siblings, as they show
+    /// before the move (-1 = last). The method refuses the move if the target is the folder itself or in it, or if nothing changes.
     /// </summary>
     public bool MoveFolder(OrganizerFolder folder, OrganizerFolder? newParent, int index = -1)
     {
@@ -136,8 +141,9 @@ public sealed class OrganizerStore
     }
 
     /// <summary>
-    /// Tables (or columns) brought in from the Servers view, into one folder: each is merged with the same table
-    /// already there. One edit, saved once. Returns the folder's item for each, in the order given.
+    /// Tables (or columns) from the Servers view, into one folder. The method merges each one with the same table
+    /// if it is already in the folder. This is one edit, saved one time. Returns the item in the folder for each one,
+    /// in the given sequence.
     /// </summary>
     public IReadOnlyList<OrganizerTable> AddTables(OrganizerFolder folder, IReadOnlyList<DroppedTable> tables)
     {
@@ -147,14 +153,15 @@ public sealed class OrganizerStore
     }
 
     /// <summary>
-    /// Several tables (each with its folder) to one place in <paramref name="to"/>, in the order given, saved once.
-    /// <paramref name="index"/> is the place as shown before the move (-1 = last); a table that's already in
-    /// <paramref name="to"/> (another item for the same table) is merged into that item instead.
+    /// Moves more than one table (each with its folder) to one position in <paramref name="to"/>, in the given sequence, saved one time.
+    /// <paramref name="index"/> is the position as shown before the move (-1 = last). If a table is already in
+    /// <paramref name="to"/> (as a different item for the same table), the method merges it into that item.
     /// </summary>
     public void MoveTables(IReadOnlyList<TableInFolder> tables, OrganizerFolder to, int index = -1)
     {
         var moving = tables.Select(t => t.Table).ToHashSet();
-        // The item the moved tables go in front of; it stays put while the others move. None: the end.
+        // The moved tables go in front of this item. It does not move while the other items move. If there is no item,
+        // the tables go to the end.
         var anchor = index < 0 ? null : to.Tables.Skip(index).FirstOrDefault(t => !moving.Contains(t));
         var insert = new List<OrganizerTable>();
         var changed = false;
@@ -171,7 +178,10 @@ public sealed class OrganizerStore
         if (changed) Commit();
     }
 
-    /// <summary>Takes an item out of one list and puts it at a place in another (or the same) list. False when nothing changes.</summary>
+    /// <summary>
+    /// Removes an item from one list and puts it at a position in a different list (or the same list). Returns false if
+    /// nothing changes.
+    /// </summary>
     private static bool Place<T>(List<T> from, List<T> to, T item, int index)
     {
         var old = from.IndexOf(item);
@@ -187,7 +197,7 @@ public sealed class OrganizerStore
         return true;
     }
 
-    /// <summary>Several tables at once (each with its folder); saved once.</summary>
+    /// <summary>Removes more than one table at a time (each with its folder). Saved one time.</summary>
     public void RemoveTables(IReadOnlyList<TableInFolder> tables)
     {
         var changed = false;
@@ -195,7 +205,7 @@ public sealed class OrganizerStore
         if (changed) Commit();
     }
 
-    /// <summary>The folder a folder is in; null at the top level.</summary>
+    /// <summary>The parent folder of a folder. Null at the top level.</summary>
     public OrganizerFolder? ParentOf(OrganizerFolder folder) => FindParent(_file.Folders, null, folder);
 
     private static OrganizerFolder? FindParent(List<OrganizerFolder> list, OrganizerFolder? owner, OrganizerFolder target)

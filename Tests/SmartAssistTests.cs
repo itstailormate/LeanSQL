@@ -4,7 +4,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>SmartAssist: what gets underlined, and (just as much) what never does.</summary>
+/// <summary>SmartAssist: the items that it underlines, and (equally important) the items that it never underlines.</summary>
 public class SmartAssistTests
 {
     private static readonly List<Metadata.ObjectInfo> Objects = new()
@@ -32,7 +32,7 @@ public class SmartAssistTests
         var issues = await Check("SELECT s.SampleId, s.Recieved FROM dbo.Sampels s;");
         var table = Assert.Single(issues, i => i.Kind == IssueKind.UnknownObject);
         Assert.Equal("dbo.Samples", table.Suggestion);
-        Assert.DoesNotContain(issues, i => i.Kind == IssueKind.UnknownColumn); // the table is unknown, so its columns can't be checked
+        Assert.DoesNotContain(issues, i => i.Kind == IssueKind.UnknownColumn); // the table is unknown, so the app cannot check its columns
 
         issues = await Check("SELECT s.SampleId, s.Recieved FROM dbo.Samples s;");
         var column = Assert.Single(issues);

@@ -2,8 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:LeanSQL.Views">
-    <!-- The results under a query editor or a Visual Query canvas: a heading that folds the area
-         (with the run's status, so it reads while folded), a grip on its top edge, and the results. -->
+    <!-- The results below a query editor or a Visual Query canvas: a heading that folds the area
+         (with the run status, so that you can read it while the area is folded), a grip on its top edge, and the results. -->
     <DockPanel>
         <Grid DockPanel.Dock="Top">
             <Border Padding="12,7" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource Lean.LineBrush}" Background="{DynamicResource Lean.PanelBg}">

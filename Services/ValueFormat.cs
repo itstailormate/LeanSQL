@@ -3,12 +3,12 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
 
-/// <summary>How LeanSQL turns a database value into text: invariant culture (dots, ISO dates), like SSMS.</summary>
+/// <summary>How LeanSQL changes a database value into text: invariant culture (dots, ISO dates), the same as SSMS.</summary>
 public static class ValueFormat
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
-    // ── The rules: one place says how each type reads, used by both ways of reading below. ──
+    // ── The rules: this one location sets the text of each type. The two read methods below use it. ──
 
     private static string Text(DateTime dt) => dt.ToString("yyyy-MM-dd HH:mm:ss.fff", Invariant);
     private static string Text(DateTimeOffset dto) => dto.ToString("yyyy-MM-dd HH:mm:ss.fffffff zzz", Invariant);
@@ -21,7 +21,7 @@ public static class ValueFormat
     /// <summary>A value of any type as text.</summary>
     private static string? Text(object v) => v switch
     {
-        string s => s, // full length; ResultSet shortens only what the grid shows
+        string s => s, // full length. ResultSet makes shorter only the values that the grid shows.
         DateTime dt => Text(dt),
         DateTimeOffset dto => Text(dto),
         TimeSpan ts => Text(ts),
@@ -34,7 +34,7 @@ public static class ValueFormat
 
     // ── Reading ──
 
-    /// <summary>Column <paramref name="i"/> of the current row as text; null for SQL NULL. Never throws.</summary>
+    /// <summary>Column <paramref name="i"/> of the current row as text. Null for SQL NULL. This method never throws an exception.</summary>
     public static string? Of(SqlDataReader reader, int i)
     {
         try
@@ -48,8 +48,8 @@ public static class ValueFormat
     }
 
     /// <summary>
-    /// A reader for column <paramref name="i"/>, picked once per result set from its type: the common types are
-    /// read with typed getters, which skip boxing every value. Same text as <see cref="Of"/> (same rules above).
+    /// A reader for column <paramref name="i"/>. The app selects it one time for each result set, from the column type. The usual types use
+    /// typed getters, which do not box each value. The text is the same as from <see cref="Of"/> (the rules above are the same).
     /// </summary>
     public static Func<SqlDataReader, int, string?> For(SqlDataReader reader, int i)
     {
@@ -72,11 +72,12 @@ public static class ValueFormat
         };
     }
 
-    /// <summary>Typed reads for the common column types; anything else goes through <see cref="Of"/>.</summary>
+    /// <summary>Typed reads for the usual column types. All other types use <see cref="Of"/>.</summary>
     /// <summary>
-    /// The typed getter for a column's .NET type, or null when it has none: then the general reader (<see cref="Of"/>) is
-    /// used. The type itself can be null: SqlClient reports no type for geography, geometry and hierarchyid when
-    /// Microsoft.SqlServer.Types isn't there (LeanSQL doesn't ship it).
+    /// The typed getter for the .NET type of a column. Null if there is no typed getter. Then the app uses the general
+    /// reader (<see cref="Of"/>).
+    /// The type itself can be null: SqlClient gives no type for geography, geometry and hierarchyid if
+    /// Microsoft.SqlServer.Types is not installed (LeanSQL does not include it).
     /// </summary>
     internal static Func<SqlDataReader, int, string>? TypedReader(Type? type) =>
         type != null && Typed.TryGetValue(type, out var read) ? read : null;
@@ -97,8 +98,8 @@ public static class ValueFormat
     };
 
     /// <summary>
-    /// When the plain read fails: a decimal(38) beyond .NET's decimal range still reads as SqlDecimal;
-    /// CLR types (geography, hierarchyid…) that need extra assemblies come out as their raw bytes.
+    /// Use this if the plain read fails. A decimal(38) that is out of the .NET decimal range is read as SqlDecimal.
+    /// CLR types (geography, hierarchyid…) that need additional assemblies come out as their raw bytes.
     /// </summary>
     private static string Fallback(SqlDataReader reader, int i)
     {
@@ -106,7 +107,7 @@ public static class ValueFormat
         {
             if (reader.GetFieldType(i) == typeof(decimal)) return reader.GetSqlDecimal(i).ToString();
         }
-        catch { /* not a decimal after all */ }
+        catch { /* the value is not a decimal */ }
         try { return Hex(reader.GetSqlBytes(i).Value); }
         catch { return $"<{reader.GetDataTypeName(i)}>"; }
     }

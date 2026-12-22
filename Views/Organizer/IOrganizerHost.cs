@@ -3,15 +3,18 @@ using LeanSQL.Services.Organizer;
 
 namespace LeanSQL.Views.Organizer;
 
-/// <summary>What the Table Organizer asks of the main window, which owns the sessions, tabs and the Servers view.</summary>
+/// <summary>
+/// The functions that the Table Organizer needs from the main window. The main window owns the sessions, tabs and the
+/// Servers view.
+/// </summary>
 public interface IOrganizerHost
 {
-    /// <summary>The explorer's table node when the table's server is connected, else null (a drag then carries no table).</summary>
+    /// <summary>The table node of the explorer if the server of the table is connected. If not, null (then a drag has no table).</summary>
     ExplorerNode? NodeFor(OrganizerTable table);
 
     void SelectTop(OrganizerTable table);
 
-    /// <summary>Tables in Visual Query, one per connected server. <paramref name="what"/> names them in dialogs.</summary>
+    /// <summary>Tables in Visual Query, one for each connected server. <paramref name="what"/> gives their name in dialogs.</summary>
     void OpenInVisualQuery(string what, IReadOnlyList<OrganizerTable> tables);
 
     void ShowInServers(OrganizerTable table);

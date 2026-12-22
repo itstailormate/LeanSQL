@@ -9,8 +9,8 @@ namespace LeanSQL.Views.Builder;
 
 /// <summary>
 /// The strip above the builder canvas: CTE chips (WITH), the parts of the result with their set
-/// operators, and every subselect. Click a chip to open its block, drag a CTE chip onto a canvas
-/// to use it, right-click for rename / remove.
+/// operators, and all subselects. Click a chip to open its block. Drag a CTE chip onto a canvas
+/// to use it. Right-click to rename or remove.
 /// </summary>
 public sealed class BlockStrip
 {
@@ -24,7 +24,7 @@ public sealed class BlockStrip
     public event EventHandler<QueryBlock>? RenameRequested;
     public event EventHandler<QueryBlock>? RemoveRequested;
 
-    /// <summary>"+ Subselect": add one to the block being edited (the owner places it on the canvas).</summary>
+    /// <summary>"+ Subselect": adds one to the block that the user edits (the owner puts it on the canvas).</summary>
     public event EventHandler? AddSubselectRequested;
 
     public void Render(Query query, QueryBlock current)

@@ -6,10 +6,13 @@ namespace LeanSQL.Views;
 
 public enum DialogKind { Question, Info, Warning, Error }
 
-/// <summary>Which button closed a <see cref="ThemedDialog"/>. Closing the window counts as Cancel.</summary>
+/// <summary>The button that closed a <see cref="ThemedDialog"/>. A close of the window counts as Cancel.</summary>
 public enum DialogChoice { Primary, Secondary, Cancel }
 
-/// <summary>LeanSQL's replacement for MessageBox: same palette as the rest of the app, plain-English buttons.</summary>
+/// <summary>
+/// The LeanSQL replacement for MessageBox: the same palette as the other parts of the app, with buttons in plain
+/// English.
+/// </summary>
 public partial class ThemedDialog : Window
 {
     private DialogChoice _choice = DialogChoice.Cancel;
@@ -34,7 +37,7 @@ public partial class ThemedDialog : Window
         BadgeGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
     }
 
-    /// <summary>Buttons are laid out left to right; the primary one goes last (right) and answers Enter.</summary>
+    /// <summary>The buttons go from left to right. The primary button is last (right) and answers Enter.</summary>
     private void AddButton(string label, DialogChoice choice, bool isPrimary, bool isCancel)
     {
         var button = new Button
@@ -55,7 +58,7 @@ public partial class ThemedDialog : Window
 
     // ───────────────────────────── API ─────────────────────────────
 
-    /// <summary>Up to three answers, e.g. Save / Don't save / Cancel.</summary>
+    /// <summary>A maximum of three answers, for example Save / Don't save / Cancel.</summary>
     public static DialogChoice Ask(Window? owner, DialogKind kind, string heading, string message,
         string primary, string? secondary = null, string cancel = "Cancel")
     {
@@ -66,15 +69,16 @@ public partial class ThemedDialog : Window
         return dlg.ShowFor(owner);
     }
 
-    /// <summary>A yes/no question; true when the primary button was chosen.</summary>
+    /// <summary>A yes/no question. Returns true if the user selected the primary button.</summary>
     public static bool Confirm(Window? owner, DialogKind kind, string heading, string message,
         string confirm, string cancel = "Cancel") =>
         Ask(owner, kind, heading, message, confirm, null, cancel) == DialogChoice.Primary;
 
     /// <summary>
-    /// A yes/no question where the safe answer is the highlighted one: <paramref name="keep"/> is the accent button on the
-    /// right and answers Enter and Esc; <paramref name="confirm"/> is a plain button. True when <paramref name="confirm"/>
-    /// was chosen. For "Close / Keep open"-style questions, where the blue button mustn't be the one that loses work.
+    /// A yes/no question where the safe answer is the highlighted answer. <paramref name="keep"/> is the accent button on the
+    /// right, and answers Enter and Esc. <paramref name="confirm"/> is a plain button. Returns true if the user
+    /// selected <paramref name="confirm"/>.
+    /// Use this for "Close / Keep open" questions, where the blue button must not be the button that loses work.
     /// </summary>
     public static bool ConfirmKeeping(Window? owner, DialogKind kind, string heading, string message, string confirm, string keep)
     {
@@ -84,7 +88,7 @@ public partial class ThemedDialog : Window
         return dlg.ShowFor(owner) == DialogChoice.Primary;
     }
 
-    /// <summary>Asks for a line of text; null if cancelled.</summary>
+    /// <summary>Asks for a line of text. Returns null if the user cancelled.</summary>
     public static string? AskText(Window? owner, string heading, string message, string initial)
     {
         var dlg = new ThemedDialog(DialogKind.Question, heading, message);

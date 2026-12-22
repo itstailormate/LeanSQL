@@ -10,8 +10,8 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Json;
 
 /// <summary>
-/// The JSON viewer beside the results: one cell's full value as a tree (or indented text), stepping
-/// through the column's rows or following the grid. Selecting a value shows its SQL JSON path, ready-made
+/// The JSON viewer next to the results. It shows the full value of one cell as a tree (or as indented text). You can step
+/// through the rows of the column, or follow the grid. If you select a value, the viewer shows its SQL JSON path, prepared
 /// JSON_VALUE / JSON_QUERY calls, and an array of objects as a table.
 /// </summary>
 public partial class JsonPanel : UserControl
@@ -23,7 +23,7 @@ public partial class JsonPanel : UserControl
     private JsonNode? _root;
     private List<JsonNode> _matches = new();
     private int _match = -1;
-    private bool _textForced; // switched to Text because the value isn't JSON, not by the user
+    private bool _textForced; // changed to Text because the value is not JSON (the user did not change it)
 
     public JsonPanel()
     {
@@ -34,7 +34,10 @@ public partial class JsonPanel : UserControl
     /// <summary>✕: the host hides the panel.</summary>
     public event EventHandler? CloseRequested;
 
-    /// <summary>Shows a cell of <paramref name="grid"/>: row index into its rows, column index into the result's columns.</summary>
+    /// <summary>
+    /// Shows a cell of <paramref name="grid"/>: the row index in its rows, and the column index in the columns of the
+    /// result.
+    /// </summary>
     public void Show(ResultGrid grid, int row, int column)
     {
         if (!ReferenceEquals(_grid, grid))
@@ -48,7 +51,7 @@ public partial class JsonPanel : UserControl
         Load();
     }
 
-    /// <summary>The results it showed are gone (a new run): forget them.</summary>
+    /// <summary>The results that it showed are gone (a new run). Remove them.</summary>
     public void Detach()
     {
         if (_grid != null) _grid.CurrentCellChanged -= Grid_CurrentCellChanged;
@@ -99,12 +102,12 @@ public partial class JsonPanel : UserControl
             var (values, depth) = Measure(doc.RootElement);
             SetStatus("Lean.GoodBrush", $"Valid JSON · {values:N0} values · depth {depth}");
             TreeMode.IsEnabled = true;
-            if (_textForced) TreeMode.IsChecked = true; // back to the tree after a row that wasn't JSON
+            if (_textForced) TreeMode.IsChecked = true; // back to the tree after a row that was not JSON
             _textForced = false;
         }
         catch (JsonException ex)
         {
-            // Not JSON (or cut short): show the text as it is, with the caret where parsing stopped.
+            // Not JSON (or cut short): show the text without a change, with the caret where the parse stopped.
             TextView.Text = text;
             _textOf = null;
             TreeMode.IsEnabled = false;
@@ -123,8 +126,8 @@ public partial class JsonPanel : UserControl
     }
 
     /// <summary>
-    /// The indented text is written only when Text view is showing (or gets shown): stepping through rows
-    /// in Tree view then doesn't format and lay out every value twice.
+    /// The app writes the indented text only if Text view shows (or starts to show). Thus, if you step through rows
+    /// in Tree view, the app does not format and lay out each value two times.
     /// </summary>
     private void ShowTextIfVisible()
     {
@@ -136,7 +139,7 @@ public partial class JsonPanel : UserControl
         }
     }
 
-    private JsonNode? _textOf; // the root TextView currently shows
+    private JsonNode? _textOf; // the root that TextView shows now
 
     private void SetStatus(string brush, string text)
     {
@@ -299,39 +302,23 @@ public partial class JsonPanel : UserControl
         return $"{function}({column}, '{node.Path.Replace("'", "''")}')";
     }
 
-    /// <summary>An array whose items are objects, as a table: one column per key (from the first 200 items).</summary>
+    /// <summary>An array whose items are objects, as a table (<see cref="JsonTable"/>).</summary>
     private void ShowArray(JsonNode node)
     {
-        var items = node.Kind == JsonValueKind.Array ? node.Element.EnumerateArray().ToList() : new List<JsonElement>();
-        if (items.Count == 0 || items.Any(i => i.ValueKind != JsonValueKind.Object))
-        {
-            ArrayGrid.Visibility = Visibility.Collapsed;
-            ArrayGrid.ItemsSource = null;
-            return;
-        }
-
-        var keys = new List<string>();
-        foreach (var item in items.Take(200))
-            foreach (var property in item.EnumerateObject())
-                if (!keys.Contains(property.Name)) keys.Add(property.Name);
-
+        var table = JsonTable.From(node.Element);
+        ArrayGrid.ItemsSource = null;
         ArrayGrid.Columns.Clear();
-        for (var i = 0; i < keys.Count; i++)
+        ArrayGrid.Visibility = table == null ? Visibility.Collapsed : Visibility.Visible;
+        if (table == null) return;
+
+        for (var i = 0; i < table.Columns.Count; i++)
             ArrayGrid.Columns.Add(new DataGridTextColumn
             {
-                Header = new TextBlock { Text = keys[i] },
+                Header = new TextBlock { Text = table.Columns[i] },
                 Binding = new Binding($"[{i}]") { Mode = BindingMode.OneTime, TargetNullValue = "" }
             });
-        ArrayGrid.ItemsSource = items.Select(item => keys.Select(k => item.TryGetProperty(k, out var v) ? Cell(v) : null).ToArray()).ToList();
-        ArrayGrid.Visibility = Visibility.Visible;
+        ArrayGrid.ItemsSource = table.Rows;
     }
-
-    private static string? Cell(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String => value.GetString(),
-        JsonValueKind.Null => null,
-        _ => value.GetRawText()
-    };
 
     // ───────────────────────────── copying ─────────────────────────────
 
@@ -341,7 +328,7 @@ public partial class JsonPanel : UserControl
         void Add(string header, Func<string?> text)
         {
             var item = new MenuItem { Header = header };
-            item.Click += (_, _) => SetClipboard(text());
+            item.Click += (_, _) => ClipboardText.Copy(text());
             menu.Items.Add(item);
         }
         Add("Copy JSON, indented", () => _root?.ToJson(indented: true) ?? TextView.Text);
@@ -350,15 +337,8 @@ public partial class JsonPanel : UserControl
         menu.IsOpen = true;
     }
 
-    private void CopyPath_Click(object sender, RoutedEventArgs e) => SetClipboard(Selected?.Path);
-    private void CopySql_Click(object sender, RoutedEventArgs e) => SetClipboard(Selected is { } node ? SqlFor(node) : null);
+    private void CopyPath_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(Selected?.Path);
+    private void CopySql_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(Selected is { } node ? SqlFor(node) : null);
     private void CopyNode_Click(object sender, RoutedEventArgs e) =>
-        SetClipboard(Selected is { Kind: JsonValueKind.String } s ? s.Element.GetString() : Selected?.ToJson(indented: true));
-
-    private static void SetClipboard(string? text)
-    {
-        if (text == null) return;
-        try { Clipboard.SetText(text); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
-    }
+        ClipboardText.Copy(Selected is { Kind: JsonValueKind.String } s ? s.Element.GetString() : Selected?.ToJson(indented: true));
 }

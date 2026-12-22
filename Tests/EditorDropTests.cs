@@ -6,7 +6,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Dropping a table or column on the query editor inserts its name, quoted for SQL.</summary>
+/// <summary>If you drop a table or column on the query editor, the editor inserts its name, quoted for SQL.</summary>
 public class EditorDropTests
 {
     private static readonly ServerSession Session = new(new ConnectionProfile { Server = "sqlserver01" }, null);

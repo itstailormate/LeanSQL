@@ -1,6 +1,6 @@
 namespace LeanSQL.Services.Plans;
 
-/// <summary>The "worth a look" list: the few things in a plan that usually explain a slow query.</summary>
+/// <summary>The "worth a look" list: the few items in a plan that usually explain a slow query.</summary>
 public static class PlanFindings
 {
     public static List<PlanFinding> For(PlanStatement statement)

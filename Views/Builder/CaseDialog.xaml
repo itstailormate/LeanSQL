@@ -56,7 +56,7 @@
                                                         <ColumnDefinition Width="34" />
                                                     </Grid.ColumnDefinitions>
 
-                                                    <!-- First condition reads "WHEN", later ones choose AND / OR -->
+                                                    <!-- The first condition shows "WHEN". The later conditions select AND / OR. -->
                                                     <TextBlock Text="WHEN" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
                                                                Foreground="{DynamicResource Syntax.Keyword}">
                                                         <TextBlock.Style>

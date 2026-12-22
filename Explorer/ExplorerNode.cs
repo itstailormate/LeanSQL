@@ -8,8 +8,8 @@ namespace LeanSQL.Explorer;
 public enum NodeKind { Server, Folder, Database, Table, View, Procedure, Function, Column, Login, ServerRole, User, DatabaseRole, Info }
 
 /// <summary>
-/// One row in the object explorer. Children are loaded the first time the node is expanded.
-/// Plain model: colours and fonts are chosen in MainWindow.xaml from Kind / IsKey / IsError.
+/// One row in the object explorer. The app loads the children when the user expands the node for the first time.
+/// This is only a model. MainWindow.xaml selects the colours and fonts from Kind, IsKey and IsError.
 /// </summary>
 public sealed class ExplorerNode : INotifyPropertyChanged
 {
@@ -32,19 +32,19 @@ public sealed class ExplorerNode : INotifyPropertyChanged
     public string Name { get; }
     public string Detail { get; init; } = "";
 
-    /// <summary>A database that isn't ONLINE (restoring, offline, …): no children, and no database analysis.</summary>
+    /// <summary>A database that is not ONLINE (restoring, offline, …). It has no children and no database analysis.</summary>
     public bool IsOffline { get; init; }
     public ServerSession Session { get; }
     public string? Database { get; init; }
     public string? Schema { get; init; }
     public string? ObjectName { get; init; }
-    /// <summary>On a column: the schema and name of its table (so a dragged column knows where it came from).</summary>
+    /// <summary>On a column: the schema and the name of its table. Thus, a column that the user drags knows its source.</summary>
     public string? TableSchema { get; init; }
     public string? TableName { get; init; }
     public bool IsKey { get; init; }
     public bool IsError { get; init; }
 
-    /// <summary>A login, user or role: opens in the security tab.</summary>
+    /// <summary>A login, user or role. It opens in the security tab.</summary>
     public bool IsPrincipal => Kind is NodeKind.Login or NodeKind.ServerRole or NodeKind.User or NodeKind.DatabaseRole;
     public ObservableCollection<ExplorerNode> Children { get; } = new();
 
@@ -84,7 +84,7 @@ public sealed class ExplorerNode : INotifyPropertyChanged
         set { if (_isSelected != value) { _isSelected = value; OnChanged(); } }
     }
 
-    /// <summary>Picked with Ctrl+click, together with other tables of the same database (MainWindow.Selection.cs).</summary>
+    /// <summary>Selected with Ctrl+click, together with other tables of the same database (MainWindow.Selection.cs).</summary>
     public bool IsMultiSelected
     {
         get => _isMultiSelected;
@@ -97,7 +97,7 @@ public sealed class ExplorerNode : INotifyPropertyChanged
         private set { if (_isVisible != value) { _isVisible = value; OnChanged(); } }
     }
 
-    /// <summary>Loads the children once. While a load is running, callers get that same load to wait on.</summary>
+    /// <summary>Loads the children one time. If a load runs, the callers get that same load and wait for it.</summary>
     public Task EnsureLoadedAsync()
     {
         if (_loader == null || _loaded) return Task.CompletedTask;
@@ -113,7 +113,7 @@ public sealed class ExplorerNode : INotifyPropertyChanged
             Children.Clear();
             foreach (var item in items) Children.Add(item);
             if (items.Count == 0) Children.Add(Info(Session, "(none)"));
-            ApplyFilter(_filter); // children loaded after the user typed a filter must respect it
+            ApplyFilter(_filter); // children that load after the user typed a filter must obey the filter
         }
         catch (Exception ex)
         {
@@ -129,14 +129,14 @@ public sealed class ExplorerNode : INotifyPropertyChanged
     public async Task RefreshAsync()
     {
         if (_loader == null) return;
-        SqlCatalog.Forget(Session); // autocomplete and SmartAssist see the refreshed names too
+        SqlCatalog.Forget(Session); // autocomplete and SmartAssist also see the new names
         _loaded = false;
         Children.Clear();
         Children.Add(Placeholder(Session));
         if (IsExpanded) await EnsureLoadedAsync();
     }
 
-    /// <summary>Shows only objects (tables, views, procedures, functions) whose name contains the filter.</summary>
+    /// <summary>Shows only the objects (tables, views, procedures, functions) whose name contains the filter.</summary>
     public void ApplyFilter(string filter)
     {
         _filter = filter;

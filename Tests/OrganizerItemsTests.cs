@@ -7,7 +7,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>What the Table Organizer tree shows for folders and tables, and how the filter keeps the path to a match.</summary>
+/// <summary>The folders and tables that the Table Organizer tree shows, and how the filter keeps the path to a match.</summary>
 public class OrganizerItemsTests
 {
     private static OrganizerTable T(string schema, string table, string db = "SalesDb", params string[] columns) =>
@@ -97,7 +97,7 @@ public class OrganizerItemsTests
         Assert.Equal("Value", column.Column);
 
         Assert.Null(OrganizerRules.FromExplorer(new ExplorerNode(NodeKind.View, "dbo.V", Session) { Database = "SalesDb", Schema = "dbo", ObjectName = "V" }));
-        Assert.Null(OrganizerRules.FromExplorer(new ExplorerNode(NodeKind.Column, "X", Session) { Database = "SalesDb" })); // a view's column
+        Assert.Null(OrganizerRules.FromExplorer(new ExplorerNode(NodeKind.Column, "X", Session) { Database = "SalesDb" })); // a column of a view
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class OrganizerItemsTests
 
         OrganizerItems.ApplyFilter(new[] { root }, "invoice");
         Assert.True(root.IsExpanded && billingItem.IsExpanded);
-        Assert.Empty(expanded); // not saved as the user's own choice
+        Assert.Empty(expanded); // not saved as a selection of the user
 
         OrganizerItems.ApplyFilter(new[] { root }, "");
         Assert.False(root.IsExpanded || billingItem.IsExpanded);
@@ -143,11 +143,11 @@ public class OrganizerItemsTests
         var billing = new OrganizerFolder { Name = "Billing", Tables = { T("bill", "Invoice") } };
         var lab = new OrganizerFolder { Name = "Lab results", Folders = { billing } };
         var root = Build(lab)[0];
-        root.IsExpanded = true;                      // the user's own
+        root.IsExpanded = true;                      // the selection of the user
         var billingItem = (FolderItem)root.Children[0];
 
         OrganizerItems.ApplyFilter(new[] { root }, "invoice");
-        billingItem.IsExpanded = false;              // closed by the user while filtering
+        billingItem.IsExpanded = false;              // the user closed it while a filter was on
         Assert.False(billingItem.IsExpanded);
 
         OrganizerItems.ApplyFilter(new[] { root }, "");

@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Colours are placeholders ($Name); Theme.cs fills them from the Syntax.* brushes of the active palette. -->
+<!-- The colours are placeholders ($Name). Theme.cs fills them from the Syntax.* brushes of the active palette. -->
 <SyntaxDefinition name="TSQL" extensions=".sql" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
   <Color name="Comment" foreground="$Comment" fontStyle="italic" />
   <Color name="String" foreground="$String" />
@@ -13,7 +13,7 @@
     <Span color="Comment" begin="--" />
     <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
     <Span color="String" multiline="true" begin="N?'" end="'" />
-    <!-- [bracketed identifiers] are never keywords -->
+    <!-- [identifiers in brackets] are never keywords -->
     <Span begin="\[" end="\]" />
 
     <Keywords color="Function">

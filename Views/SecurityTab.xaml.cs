@@ -7,8 +7,8 @@ using Microsoft.Data.SqlClient;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// One login, user or role: which roles it is in, who is in it (for a role), and what it can actually do.
-/// Ticking and unticking builds a change script; nothing changes on the server until that script is run.
+/// One login, user or role: the roles that it is in, the members (for a role), and its actual permissions.
+/// A tick or an untick builds a change script. Nothing changes on the server until that script runs.
 /// </summary>
 public partial class SecurityTab : UserControl, IDocumentTab
 {
@@ -17,7 +17,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
     private readonly string? _database;
     private readonly SecurityScope _scope;
 
-    // As loaded from the server, and as ticked now.
+    // The values from the server, and the current ticks.
     private HashSet<string> _memberOf = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _members = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _memberOfNow = new(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +50,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
     public string Header => $"{(IsRole ? "Role" : KindText)}: {_name}";
     public string HeaderToolTip => $"{Session.Server}{(_database != null ? " · " + _database : "")}";
 
-    /// <summary>The header never changes; nothing to raise.</summary>
+    /// <summary>The header never changes. There is nothing to raise.</summary>
     public event EventHandler? StateChanged { add { } remove { } }
 
     /// <summary>"Open in query tab": the main window opens the change script in a query tab.</summary>
@@ -67,7 +67,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
         DetailText.Text = $"{KindText} · {HeaderToolTip}";
         try
         {
-            // Four independent lookups: start them all, then wait once (one round trip's wait instead of four).
+            // Four independent lookups: start all of them, then wait one time (the wait of one round trip, not of four).
             var server = _scope == SecurityScope.Server;
             var people = server ? SecurityCatalog.GetLoginsAsync(Session) : SecurityCatalog.GetUsersAsync(Session, _database!);
             var roles = server ? SecurityCatalog.GetServerRolesAsync(Session) : SecurityCatalog.GetDatabaseRolesAsync(Session, _database!);
@@ -144,7 +144,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
         MembersHeading.Text = $"MEMBERS ({_membersNow.Count})";
     }
 
-    /// <summary>A checkbox that adds or removes a name from a set, and refreshes the script.</summary>
+    /// <summary>A checkbox that adds or removes a name from a set, and updates the script.</summary>
     private CheckBox Toggle(string name, HashSet<string> set)
     {
         var box = new CheckBox { Content = name, IsChecked = set.Contains(name), MinWidth = 0, Margin = new Thickness(0, 0, 18, 8) };

@@ -5,23 +5,23 @@ using System.IO;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// One result set, filled by the query thread while the grid shows it.
+/// One result set. The query thread fills it while the grid shows it.
 ///
-/// Rows flow like this: the query thread calls <see cref="Add"/>; the first rows (up to the
-/// limit in Settings) wait in a hand-off queue until the UI moves them into <see cref="Rows"/>
-/// with <see cref="Publish"/>; rows past the limit go straight to a temp file. Cell values
-/// longer than <see cref="PreviewChars"/> are kept whole in a second temp file and shown
-/// shortened in the grid. <see cref="FullRow"/> and <see cref="AllRows"/> always return
-/// complete values, so copies and exports are never cut short.
+/// The rows move as follows. The query thread calls <see cref="Add"/>. The first rows (to the
+/// limit in Settings) wait in a hand-off queue. Then the UI moves them into <see cref="Rows"/>
+/// with <see cref="Publish"/>. The rows after the limit go directly to a temp file. If a cell value is
+/// longer than <see cref="PreviewChars"/>, a second temp file keeps the full value, and the grid shows
+/// a shorter value. <see cref="FullRow"/> and <see cref="AllRows"/> always return
+/// full values. Thus, copies and exports always contain the full values.
 /// </summary>
 public sealed class ResultSet : IDisposable
 {
-    /// <summary>Longer values are shortened in the grid only.</summary>
+    /// <summary>Only the grid shows longer values in a shorter form.</summary>
     public const int PreviewChars = 1_000;
 
     private readonly ConcurrentQueue<string?[]> _incoming = new();
     private readonly Dictionary<long, long> _longValues = new();   // row * columns + column → offset in _longStore
-    private readonly HashSet<int> _rowsWithLongValues = new();      // guarded by _longValues
+    private readonly HashSet<int> _rowsWithLongValues = new();      // _longValues is the lock for this
     private TempStore? _overflow;
     private TempStore? _longStore;
     private int _keptRows;
@@ -31,28 +31,28 @@ public sealed class ResultSet : IDisposable
 
     public required string[] Columns { get; init; }
 
-    /// <summary>Rows shown in the grid. UI thread only.</summary>
+    /// <summary>The rows that the grid shows. Use only on the UI thread.</summary>
     public ObservableCollection<string?[]> Rows { get; } = new();
 
-    /// <summary>All rows received so far (in memory and on disk).</summary>
+    /// <summary>All rows received until now (in memory and on disk).</summary>
     public long TotalRows => Interlocked.Read(ref _totalRows);
 
-    /// <summary>Rows that are (or will be) in <see cref="Rows"/>.</summary>
+    /// <summary>The rows that are in <see cref="Rows"/> now or will be in it later.</summary>
     public int KeptRows => Volatile.Read(ref _keptRows);
 
     public bool Truncated => TotalRows > KeptRows;
 
-    /// <summary>The server has sent the last row (or the query stopped).</summary>
+    /// <summary>The server sent the last row (or the query stopped).</summary>
     public bool IsComplete => _complete;
 
-    /// <summary>Rows past the in-memory limit could not be written to disk, so exports miss them.</summary>
+    /// <summary>The app could not write the rows after the memory limit to the disk. Thus, exports do not have them.</summary>
     public bool OverflowFailed { get; private set; }
 
     // ───────────────────────────── query thread ─────────────────────────────
 
     internal void Add(string?[] row, int keepInMemory)
     {
-        if (_disposed) throw new ObjectDisposedException(nameof(ResultSet)); // the tab was closed mid-query
+        if (_disposed) throw new ObjectDisposedException(nameof(ResultSet)); // the user closed the tab during the query
         if (KeptRows < keepInMemory)
         {
             var index = KeptRows;
@@ -86,7 +86,7 @@ public sealed class ResultSet : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return value; // no disk space: keep it whole in memory rather than lose part of it
+            return value; // no disk space: keep the full value in memory, so that no part of it is lost
         }
     }
 
@@ -113,7 +113,10 @@ public sealed class ResultSet : IDisposable
 
     // ───────────────────────────── UI thread ─────────────────────────────
 
-    /// <summary>Moves up to <paramref name="max"/> waiting rows into <see cref="Rows"/>; returns how many moved.</summary>
+    /// <summary>
+    /// Moves a maximum of <paramref name="max"/> waiting rows into <see cref="Rows"/>. Returns the number of rows that
+    /// moved.
+    /// </summary>
     public int Publish(int max)
     {
         var moved = 0;
@@ -125,7 +128,7 @@ public sealed class ResultSet : IDisposable
         return moved;
     }
 
-    /// <summary>Row <paramref name="index"/> of <see cref="Rows"/> with every value at full length.</summary>
+    /// <summary>Row <paramref name="index"/> of <see cref="Rows"/>, with all values at full length.</summary>
     public string?[] FullRow(int index)
     {
         var row = Rows[index];
@@ -145,7 +148,10 @@ public sealed class ResultSet : IDisposable
         return full;
     }
 
-    /// <summary>One value of row <paramref name="index"/> of <see cref="Rows"/> at full length (reads only that value from disk).</summary>
+    /// <summary>
+    /// One value of row <paramref name="index"/> of <see cref="Rows"/> at full length. It reads only that value from
+    /// the disk.
+    /// </summary>
     public string? FullValue(int index, int column)
     {
         long offset;
@@ -156,10 +162,13 @@ public sealed class ResultSet : IDisposable
         return _longStore!.Read(offset, r => r.ReadString());
     }
 
-    /// <summary>A grid value that is only the start of a longer one (the full value is on disk).</summary>
+    /// <summary>A grid value that is only the start of a longer value. The full value is on the disk.</summary>
     public static bool IsPreview(string? value) => value is { Length: PreviewChars + 1 } && value[^1] == '…';
 
-    /// <summary>Every row at full length: the grid's rows, then the ones past the limit. Use once complete.</summary>
+    /// <summary>
+    /// All rows at full length: the rows of the grid, then the rows after the limit. Use this only when the result set
+    /// is complete.
+    /// </summary>
     public IEnumerable<string?[]> AllRows()
     {
         for (var i = 0; i < Rows.Count; i++) yield return FullRow(i);
@@ -185,9 +194,9 @@ public sealed class ResultSet : IDisposable
 }
 
 /// <summary>
-/// Shares identical cell values within a column, so a value repeated on every row
-/// (a status, a department, a date) is stored once. Columns where most values are
-/// unique (IDs, timestamps) stop pooling after <see cref="MaxEntries"/> distinct values.
+/// Shares cell values that are the same in a column. Thus, a value that occurs on each row
+/// (a status, a department, a date) is stored one time. If most values of a column are
+/// unique (IDs, timestamps), the pool stops after <see cref="MaxEntries"/> different values.
 /// </summary>
 internal sealed class StringPool
 {
@@ -202,7 +211,7 @@ internal sealed class StringPool
         if (_values.TryGetValue(value, out var shared)) return shared;
         if (_values.Count >= MaxEntries)
         {
-            _values = null; // mostly unique: pooling would only cost memory
+            _values = null; // most values are unique: a pool only uses more memory
             return value;
         }
         _values.Add(value, value);

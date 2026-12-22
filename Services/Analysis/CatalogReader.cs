@@ -2,7 +2,10 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>Runs <see cref="CatalogSql.Read"/> on a connection opened in the database (never USE: Azure SQL Database).</summary>
+/// <summary>
+/// Runs <see cref="CatalogSql.Read"/> on a connection opened in the database. Never use USE, because Azure SQL Database
+/// does not accept it.
+/// </summary>
 public static class CatalogReader
 {
     public static async Task<DatabasePicture> ReadAsync(ServerSession session, string database, CancellationToken ct)

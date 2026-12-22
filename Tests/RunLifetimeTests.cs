@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>A run can always be cancelled, and cancelling never throws: before, during or after the run.</summary>
+/// <summary>You can always cancel a run, and a cancel never throws an exception: before, during or after the run.</summary>
 public class RunLifetimeTests
 {
     [Fact]
@@ -18,7 +18,7 @@ public class RunLifetimeTests
     [Fact]
     public void Cancel_AfterTheRunEnded_DoesNothing()
     {
-        // The bug: the token source was disposed but still held, so Cancel (and closing the tab) threw.
+        // The bug: the app disposed the token source but still kept it. Thus, Cancel (and the close of the tab) threw an exception.
         var run = new RunLifetime();
         run.Begin();
         run.End();

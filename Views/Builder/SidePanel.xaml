@@ -1,8 +1,9 @@
 <UserControl x:Class="LeanSQL.Views.Builder.SidePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:LeanSQL.Views.Builder">
     <UserControl.Resources>
-        <!-- A section's heading: click anywhere on it to hide or show the section. -->
+        <!-- The heading of a section: click on it to hide or show the section. -->
         <Style x:Key="SectionHeader" TargetType="Border">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Cursor" Value="Hand" />
@@ -16,7 +17,7 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- The heading's chevron: pointing down when open, right when hidden (rotated from code). -->
+        <!-- The chevron of the heading: it points down when open and right when hidden (the code turns it). -->
         <Style x:Key="Chevron" TargetType="Path">
             <Setter Property="Data" Value="M 0,0 L 4,4 L 8,0" />
             <Setter Property="Width" Value="8" />
@@ -45,13 +46,25 @@
         <ItemsPanelTemplate x:Key="LongList">
             <VirtualizingStackPanel />
         </ItemsPanelTemplate>
+        <!-- A condition as SQL, in WHERE and in HAVING. The type of the row selects the template. -->
+        <DataTemplate DataType="{x:Type local:SqlConditionRow}">
+            <Border Margin="0,0,0,8" Padding="8" CornerRadius="6" Background="{DynamicResource Lean.RaisedBg}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove filter"
+                            VerticalAlignment="Top" Click="ConditionRemove_Click" />
+                    <TextBox FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
+                             Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="A condition written as SQL, used as it is (from “+ SQL condition”, or kept as written from imported SQL)." />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <DockPanel>
-        <!-- Customizing (what the query returns and filters) / Formatting (how each column's value is shaped) -->
+        <!-- Customizing (what the query returns and filters) / Formatting (the shape of the value of each column) -->
         <Border DockPanel.Dock="Top" Padding="8,10,14,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Lean.LineBrush}">
             <DockPanel>
-            <!-- Fold the panel to a strip at the window's edge -->
+            <!-- Fold the panel to a strip at the edge of the window -->
             <Button DockPanel.Dock="Left" Click="Fold_Click" ToolTip="Hide the panel" Margin="0,0,6,0" Padding="6" Cursor="Hand"
                     VerticalAlignment="Center">
                 <Button.Template>
@@ -87,7 +100,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid Margin="14,12,14,20">
                 <StackPanel x:Name="CustomizingView">
-                    <Border Style="{StaticResource SectionHeader}" Tag="outputs" MouseLeftButtonUp="SectionHeader_Click">
+                    <Border x:Name="OutputsHeader" Style="{StaticResource SectionHeader}">
                         <DockPanel>
                             <Path x:Name="OutputsChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
                             <TextBlock x:Name="OutputsTitle" Text="OUTPUT COLUMNS (0)" Style="{StaticResource PanelHeading}" />
@@ -146,7 +159,7 @@
 
                     <Rectangle Style="{StaticResource Divider}" />
 
-                    <Border Style="{StaticResource SectionHeader}" Tag="filters" MouseLeftButtonUp="SectionHeader_Click">
+                    <Border x:Name="FiltersHeader" Style="{StaticResource SectionHeader}">
                         <DockPanel>
                             <Path x:Name="FiltersChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
                             <TextBlock x:Name="FiltersTitle" Text="FILTERS (WHERE)" Style="{StaticResource PanelHeading}" />
@@ -154,13 +167,13 @@
                     </Border>
                     <StackPanel x:Name="FiltersBody">
                             <ItemsControl x:Name="FiltersList" Margin="0,8,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
+                                <ItemsControl.Resources>
+                                    <DataTemplate DataType="{x:Type local:FilterRow}">
                                         <Border Margin="0,0,0,8" Padding="8" CornerRadius="6" Background="{DynamicResource Lean.RaisedBg}">
                                             <StackPanel>
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove filter"
-                                                            Click="FilterRemove_Click" />
+                                                            Click="ConditionRemove_Click" />
                                                     <ComboBox ItemsSource="{Binding Tables}" SelectedItem="{Binding Table}" FontSize="12"
                                                               Visibility="{Binding ColumnVisibility}" ToolTip="Source to filter" />
                                                 </DockPanel>
@@ -168,13 +181,10 @@
                                                           FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding ColumnVisibility}"
                                                           ToolTip="Column to filter on" />
                                                 <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Operators}" DisplayMemberPath="Text"
-                                                          SelectedValuePath="Op" SelectedValue="{Binding Op}" Visibility="{Binding PickersVisibility}" />
+                                                          SelectedValuePath="Op" SelectedValue="{Binding Op}" />
                                                 <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding ValueVisibility}"
                                                          ToolTip="Typed as a value and quoted for you. IN: a comma list. Start with = for a SQL expression, e.g. =GETDATE()" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
-                                                         Text="{Binding Raw, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding RawVisibility}"
-                                                         ToolTip="A condition written as SQL, used as it is (from “+ SQL condition”, or kept as written from imported SQL)." />
                                                 <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding Value2Visibility}" ToolTip="Upper bound (BETWEEN … AND this)" />
                                                 <Button Margin="0,6,0,0" Content="SUB · Open subselect ▸" Style="{StaticResource SmallButton}"
@@ -183,7 +193,7 @@
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
+                                </ItemsControl.Resources>
                             </ItemsControl>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="AddFilterButton" Content="+ Add filter" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
@@ -197,7 +207,7 @@
 
                     <Rectangle Style="{StaticResource Divider}" />
 
-                    <Border Style="{StaticResource SectionHeader}" Tag="having" MouseLeftButtonUp="SectionHeader_Click">
+                    <Border x:Name="HavingHeader" Style="{StaticResource SectionHeader}">
                         <DockPanel>
                             <Path x:Name="HavingChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
                             <TextBlock x:Name="HavingTitle" Text="GROUP FILTERS (HAVING)" Style="{StaticResource PanelHeading}" />
@@ -205,26 +215,21 @@
                     </Border>
                     <StackPanel x:Name="HavingBody">
                             <ItemsControl x:Name="HavingList" Margin="0,8,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
+                                <ItemsControl.Resources>
+                                    <DataTemplate DataType="{x:Type local:HavingRow}">
                                         <Border Margin="0,0,0,8" Padding="8" CornerRadius="6" Background="{DynamicResource Lean.RaisedBg}">
                                             <StackPanel>
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove group filter"
-                                                            Click="HavingRemove_Click" />
+                                                            Click="ConditionRemove_Click" />
                                                     <ComboBox DockPanel.Dock="Left" Width="110" Margin="0,0,6,0" FontSize="12" ItemsSource="{Binding Aggregates}"
-                                                              DisplayMemberPath="Text" SelectedValuePath="Agg" SelectedValue="{Binding Agg}"
-                                                              Visibility="{Binding PickersVisibility}" />
-                                                    <ComboBox ItemsSource="{Binding Tables}" SelectedItem="{Binding Table}" FontSize="12" ToolTip="Source"
-                                                              Visibility="{Binding PickersVisibility}" />
+                                                              DisplayMemberPath="Text" SelectedValuePath="Agg" SelectedValue="{Binding Agg}" />
+                                                    <ComboBox ItemsSource="{Binding Tables}" SelectedItem="{Binding Table}" FontSize="12" ToolTip="Source" />
                                                 </DockPanel>
                                                 <ComboBox Margin="0,6,0,0" ItemsSource="{Binding ColumnNames}" SelectedItem="{Binding Column}"
-                                                          FontFamily="{StaticResource CodeFont}" FontSize="12" ToolTip="Column" Visibility="{Binding PickersVisibility}" />
+                                                          FontFamily="{StaticResource CodeFont}" FontSize="12" ToolTip="Column" />
                                                 <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Operators}" DisplayMemberPath="Text"
-                                                          SelectedValuePath="Op" SelectedValue="{Binding Op}" Visibility="{Binding PickersVisibility}" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
-                                                         Text="{Binding Raw, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding RawVisibility}"
-                                                         ToolTip="A condition written as SQL, used as it is (from “+ SQL condition”, or kept as written from imported SQL)." />
+                                                          SelectedValuePath="Op" SelectedValue="{Binding Op}" />
                                                 <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding ValueVisibility}" />
                                                 <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
@@ -232,7 +237,7 @@
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
+                                </ItemsControl.Resources>
                             </ItemsControl>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="AddHavingButton" Content="+ Add group filter" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
@@ -246,7 +251,7 @@
 
                     <Rectangle Style="{StaticResource Divider}" />
 
-                    <Border Style="{StaticResource SectionHeader}" Tag="sort" MouseLeftButtonUp="SectionHeader_Click">
+                    <Border x:Name="SortHeader" Style="{StaticResource SectionHeader}">
                         <DockPanel>
                             <Path x:Name="SortChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
                             <TextBlock x:Name="SortTitle" Text="SORT (ORDER BY)" Style="{StaticResource PanelHeading}" />

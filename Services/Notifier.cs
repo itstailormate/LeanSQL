@@ -4,9 +4,9 @@ using WinForms = System.Windows.Forms;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Windows notifications ("Query 3 finished"). Uses a tray icon's balloon, which Windows 10 and 11 show as
-/// a regular notification (and keep in the notification centre), so no packaging or extra library is needed.
-/// The tray icon only exists while a notification is up.
+/// Windows notifications ("Query 3 finished"). This class uses the balloon of a tray icon. Windows 10 and 11 show it as
+/// a usual notification (and keep it in the notification centre). Thus, no packaging or additional library is necessary.
+/// The tray icon is there only while a notification shows.
 /// </summary>
 public static class Notifier
 {
@@ -24,7 +24,7 @@ public static class Notifier
         }
         catch (Exception)
         {
-            // Notifications are a nicety: never let them break a finished query.
+            // Notifications are not important. Do not let them cause a failure of a completed query.
         }
     }
 
@@ -46,7 +46,7 @@ public static class Notifier
             icon.Visible = false;
             _onClick?.Invoke();
         };
-        System.Windows.Application.Current.Exit += (_, _) => icon.Dispose(); // no ghost icon after closing
+        System.Windows.Application.Current.Exit += (_, _) => icon.Dispose(); // no old icon stays after the close
         return icon;
     }
 }

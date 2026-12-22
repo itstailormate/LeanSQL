@@ -8,10 +8,10 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// Autocomplete in a query tab's editor. The list opens once per word: after its second letter, right
-/// after "alias." (that table's columns) or "schema." (that schema's tables), or with its shortcut (Ctrl+Space); then it
-/// filters as you type and closes at a space or punctuation. Esc closes it for the rest of the word.
-/// ↑ ↓ PgUp PgDn move, Tab or Enter insert. A function is inserted with its brackets, the caret inside.
+/// Autocomplete in the editor of a query tab. The list opens one time for each word: after the second letter of the word, immediately
+/// after "alias." (the columns of that table) or "schema." (the tables of that schema), or with its shortcut (Ctrl+Space). Then it
+/// filters while you type, and it closes at a space or a punctuation mark. Esc closes it for the remaining part of the word.
+/// ↑ ↓ PgUp PgDn move the selection. Tab or Enter inserts the entry. A function gets its brackets, with the caret between them.
 /// </summary>
 public sealed class SqlCompletion
 {
@@ -20,10 +20,10 @@ public sealed class SqlCompletion
     private readonly Func<string> _database;
     private readonly CompletionPopup _popup;
 
-    private List<CompletionEntry>? _entries; // what the open list offers, before filtering
-    private int _start = -1;                // where the word being completed starts; -1 when closed
-    private int _dismissedStart = -1;       // the word whose list was closed with Esc
-    private int _request;                   // the latest open: an older, slower catalog load is dropped
+    private List<CompletionEntry>? _entries; // the entries of the open list, before the filter
+    private int _start = -1;                // the start position of the word that the list completes. -1 if the list is closed.
+    private int _dismissedStart = -1;       // the word whose list the user closed with Esc
+    private int _request;                   // the latest open: the app discards an older, slower catalog load
 
     public SqlCompletion(TextEditor editor, ServerSession session, Func<string> database)
     {
@@ -52,7 +52,7 @@ public sealed class SqlCompletion
     {
         if (e.Text.Length != 1 || !App.Settings.Autocomplete) return; // off in Settings: only its shortcut opens it
         var ch = e.Text[0];
-        if (!IsWordChar(ch)) _dismissedStart = -1; // that word is done
+        if (!IsWordChar(ch)) _dismissedStart = -1; // that word is complete
         if (ch == '.')
         {
             Close();
@@ -75,18 +75,19 @@ public sealed class SqlCompletion
 
         var request = ++_request;
         _start = start;
-        // Scanning the script for tables, aliases and CTEs is regex work over the whole text: off the UI thread.
+        // A scan of the script for tables, aliases and CTEs uses regex on the full text. Thus, do it on a different
+        // thread, not on the UI thread.
         var text = doc.Text;
         var database = _database();
         var entries = await Task.Run(() => CompletionSource.EntriesAsync(_session, database, text, qualifier));
-        if (request != _request || _start != start) return; // closed or reopened meanwhile
+        if (request != _request || _start != start) return; // closed or opened again during the scan
         _entries = entries;
         Refilter();
     }
 
     // ───────────────────────────── while open ─────────────────────────────
 
-    /// <summary>Filters by the word typed so far; closes once the caret leaves the word.</summary>
+    /// <summary>Filters by the typed part of the word. Closes when the caret goes out of the word.</summary>
     private void Refilter()
     {
         if (_start < 0) return;
@@ -97,7 +98,7 @@ public sealed class SqlCompletion
             Close();
             return;
         }
-        if (_entries == null) return; // still loading
+        if (_entries == null) return; // the load continues
 
         var matches = CompletionSource.Filter(_entries, doc.GetText(_start, caret - _start).TrimStart('['));
         var view = _editor.TextArea.TextView;
@@ -145,15 +146,15 @@ public sealed class SqlCompletion
     }
 
     /// <summary>
-    /// Replaces the word with the entry. A function gets its brackets with the caret between them (after
-    /// them when it takes no arguments), unless a bracket already follows.
+    /// Replaces the word with the entry. A function gets its brackets, with the caret between them (after
+    /// them if the function has no arguments). But if a bracket already follows, the method adds no brackets.
     /// </summary>
     private void Insert(CompletionEntry entry)
     {
         var doc = _editor.Document;
         var start = _start;
         var end = _editor.CaretOffset;
-        while (end < doc.TextLength && IsWordChar(doc.GetCharAt(end))) end++; // the rest of the word, when editing inside it
+        while (end < doc.TextLength && IsWordChar(doc.GetCharAt(end))) end++; // the remaining part of the word, if the user edits in the middle of it
         Close();
         if (start < 0 || end < start) return;
 
@@ -195,7 +196,7 @@ public sealed class SqlCompletion
         return start == end ? null : doc.GetText(start, end - start);
     }
 
-    /// <summary>A quick check that the caret isn't in a -- comment or a 'string' on its line.</summary>
+    /// <summary>A quick check that the caret is not in a -- comment or in a 'string' on its line.</summary>
     private static bool InStringOrComment(TextDocument doc, int caret)
     {
         var line = doc.GetLineByOffset(caret);

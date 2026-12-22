@@ -12,10 +12,10 @@ using LeanSQL.Services;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// SmartAssist in a query editor: half a second after typing stops, the script is checked
-/// (<see cref="SmartAssistCheck"/>) and mistakes get a wavy underline: red for a table or column that
-/// doesn't exist, yellow for a syntax error. Hovering one explains it and offers the likely fix
-/// ("Use dbo.Samples") or Ignore (for that name, in this editor). Turned on and off in Settings.
+/// SmartAssist in a query editor. Half a second after the typing stops, the app checks the script
+/// (<see cref="SmartAssistCheck"/>), and mistakes get a wavy underline: red for a table or column that
+/// does not exist, yellow for a syntax error. If the mouse is on a mistake, a popup explains it and gives the probable fix
+/// ("Use dbo.Samples") or Ignore (for that name, in this editor). Settings switches it on and off.
 /// </summary>
 public sealed class SmartAssist
 {
@@ -66,7 +66,7 @@ public sealed class SmartAssist
         };
     }
 
-    /// <summary>Checks again now (e.g. after the database changed).</summary>
+    /// <summary>Does the check again now (for example, after a database change).</summary>
     public void Recheck()
     {
         _timer.Stop();
@@ -75,12 +75,12 @@ public sealed class SmartAssist
 
     private void OnSettingsSaved(object? sender, EventArgs e) => Recheck();
 
-    // The catalog event comes from whichever thread finished a run or refresh.
+    // The catalog event comes from the thread that completed a run or a refresh.
     private void OnCatalogChanged(object? sender, EventArgs e) => _editor.Dispatcher.InvokeAsync(Recheck);
 
     private Subscriptions? _events;
 
-    /// <summary>Static events would keep a closed tab alive: listen only while the editor is on screen.</summary>
+    /// <summary>Static events keep a closed tab in memory. Thus, listen only while the editor is on the screen.</summary>
     private void Subscribe()
     {
         Unsubscribe();
@@ -112,9 +112,9 @@ public sealed class SmartAssist
         }
         catch (Exception)
         {
-            return; // a check that fails says nothing; the next edit tries again
+            return; // a check that fails tells nothing. The next edit tries again.
         }
-        if (run != _run || text != _editor.Text) return; // typed meanwhile: a newer check follows
+        if (run != _run || text != _editor.Text) return; // the user typed during the check: a newer check follows
         Show(issues);
     }
 
@@ -142,7 +142,7 @@ public sealed class SmartAssist
         e.Handled = true;
     }
 
-    /// <summary>The message, the likely fix and the buttons.</summary>
+    /// <summary>The message, the probable fix and the buttons.</summary>
     private FrameworkElement Explain(Issue issue)
     {
         var panel = new StackPanel { MaxWidth = 380 };
@@ -195,7 +195,7 @@ public sealed class SmartAssist
 
     // ───────────────────────────── drawing ─────────────────────────────
 
-    /// <summary>Wavy lines under each issue's text.</summary>
+    /// <summary>Wavy lines below the text of each issue.</summary>
     private sealed class Underlines : IBackgroundRenderer
     {
         public IReadOnlyList<Issue> Issues { get; set; } = Array.Empty<Issue>();

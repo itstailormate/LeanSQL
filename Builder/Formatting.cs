@@ -3,8 +3,8 @@ namespace LeanSQL.Builder;
 public enum FormatKind { Convert, TryConvert, Cast, TryCast, Coalesce, Time, Collate }
 
 /// <summary>
-/// Time steps. The plain units give numbers (DATEPART); SO… gives the first date of the period
-/// and EO… its last date. Weeks are ISO weeks: Monday to Sunday, whatever the server's DATEFIRST.
+/// Time steps. The plain units give numbers (DATEPART). SO… gives the first date of the period,
+/// and EO… gives the last date. Weeks are ISO weeks (Monday to Sunday). The DATEFIRST setting of the server has no effect.
 /// </summary>
 public enum TimeUnit
 {
@@ -13,18 +13,21 @@ public enum TimeUnit
     EoDay, EoWeek, EoMonth, EoQuarter, EoYear
 }
 
-/// <summary>One formatting step of an output column; steps wrap each other in order (the first wraps the value).</summary>
+/// <summary>One formatting step of an output column. Each step wraps the step before it. The first step wraps the value.</summary>
 public sealed class FormatStep
 {
     public FormatKind Kind { get; set; }
 
-    /// <summary>CONVERT / CAST target type, e.g. nvarchar(50), date, decimal(18,2).</summary>
+    /// <summary>The target type for CONVERT or CAST, for example nvarchar(50), date, decimal(18,2).</summary>
     public string Type { get; set; } = "nvarchar(50)";
 
-    /// <summary>CONVERT style number (e.g. 23 for yyyy-mm-dd); empty for none.</summary>
+    /// <summary>The CONVERT style number (for example, 23 for yyyy-mm-dd). Empty if there is no style.</summary>
     public string Style { get; set; } = "";
 
-    /// <summary>COALESCE fallbacks, a comma list typed like CASE values: text is quoted for you, numbers and NULL stay, =expr for SQL.</summary>
+    /// <summary>
+    /// COALESCE fallbacks. Type a comma list, the same as for CASE values. The app puts text in quotes. Numbers and
+    /// NULL do not change. Use =expr for SQL.
+    /// </summary>
     public string Fallbacks { get; set; } = "";
 
     public TimeUnit Unit { get; set; } = TimeUnit.Year;
@@ -34,10 +37,10 @@ public sealed class FormatStep
     public FormatStep Clone() => (FormatStep)MemberwiseClone();
 }
 
-/// <summary>The SQL of formatting steps, and how they read in the UI. Pure.</summary>
+/// <summary>The SQL of the formatting steps, and the text that the UI shows for them. This class has no side effects.</summary>
 public static class Formatting
 {
-    /// <summary>Wraps <paramref name="value"/> in each step, first to last.</summary>
+    /// <summary>Wraps <paramref name="value"/> in each step, from the first step to the last step.</summary>
     public static string Apply(IEnumerable<FormatStep> steps, string value) =>
         steps.Aggregate(value, (inner, step) => Wrap(step, inner));
 
@@ -58,11 +61,11 @@ public static class Formatting
 
     private static IEnumerable<string> FallbackValues(string list)
     {
-        var values = Split(list).Select(SqlGenerator.ResultValue).ToList();
+        var values = TypedValue.SplitList(list).Select(TypedValue.ForResult).ToList();
         return values.Count > 0 ? values : new[] { "NULL" };
     }
 
-    /// <summary>The SQL of a time step. Day 0 (1900-01-01) is a Monday, which anchors ISO weeks.</summary>
+    /// <summary>The SQL of a time step. Day 0 (1900-01-01) is a Monday. ISO weeks use this day as their start point.</summary>
     public static string Time(TimeUnit unit, string x) => unit switch
     {
         TimeUnit.Second => $"DATEPART(SECOND, {x})",
@@ -84,7 +87,10 @@ public static class Formatting
         _ => $"DATEFROMPARTS(YEAR({x}), 12, 31)"
     };
 
-    /// <summary>The type a column has after its steps (so a block reading it quotes values right).</summary>
+    /// <summary>
+    /// The type of a column after its steps. A block that reads the column uses this type to put values in quotes
+    /// correctly.
+    /// </summary>
     public static string ResultType(IEnumerable<FormatStep> steps, string type) =>
         steps.Aggregate(type, (current, step) => step.Kind switch
         {
@@ -93,7 +99,7 @@ public static class Formatting
             _ => current
         });
 
-    /// <summary>"YEAR", "SOMONTH", "CONVERT nvarchar(4)": a step in a few characters.</summary>
+    /// <summary>A step in a small number of characters, for example "YEAR", "SOMONTH", "CONVERT nvarchar(4)".</summary>
     public static string Summary(FormatStep step) => step.Kind switch
     {
         FormatKind.Convert => $"CONVERT {step.Type}" + (step.Style.Trim().Length > 0 ? $" ·{step.Style.Trim()}" : ""),
@@ -107,7 +113,7 @@ public static class Formatting
 
     public static string UnitName(TimeUnit unit) => unit.ToString().ToUpperInvariant();
 
-    /// <summary>The time steps as offered in the dropdown.</summary>
+    /// <summary>The time steps that the dropdown shows.</summary>
     public static IReadOnlyList<(TimeUnit Unit, string Text)> Units { get; } = new (TimeUnit, string)[]
     {
         (TimeUnit.Second, "SECOND · number"), (TimeUnit.Minute, "MINUTE · number"), (TimeUnit.Hour, "HOUR · number"),
@@ -119,7 +125,7 @@ public static class Formatting
         (TimeUnit.EoQuarter, "EOQUARTER · last day"), (TimeUnit.EoYear, "EOYEAR · 31 December")
     };
 
-    /// <summary>Common target types for CONVERT and CAST (any other can be typed).</summary>
+    /// <summary>Usual target types for CONVERT and CAST. You can type a different type.</summary>
     public static IReadOnlyList<string> Types { get; } = new[]
     {
         "nvarchar(50)", "nvarchar(max)", "varchar(50)", "nchar(10)", "int", "bigint", "smallint", "tinyint", "bit",
@@ -135,33 +141,11 @@ public static class Formatting
         ("1", "1 · money with commas")
     };
 
-    /// <summary>Common collations; the server's full list is offered in the dropdown too.</summary>
+    /// <summary>Usual collations. The dropdown also shows the full list from the server.</summary>
     public static IReadOnlyList<string> Collations { get; } = new[]
     {
         "Latin1_General_CI_AS", "Latin1_General_CS_AS", "Latin1_General_BIN2", "SQL_Latin1_General_CP1_CI_AS",
         "SQL_Latin1_General_CP1_CS_AS", "Latin1_General_100_CI_AS_SC_UTF8", "Danish_Norwegian_CI_AS", "Hungarian_CI_AS",
         "German_PhoneBook_CI_AS", "Finnish_Swedish_CI_AS"
     };
-
-    /// <summary>"a, 'b, c', =ISNULL(d, e)" → a | 'b, c' | =ISNULL(d, e) (commas inside quotes and brackets stay).</summary>
-    internal static IEnumerable<string> Split(string list)
-    {
-        var current = new System.Text.StringBuilder();
-        var quoted = false;
-        var depth = 0;
-        foreach (var ch in list)
-        {
-            if (ch == '\'') quoted = !quoted;
-            else if (!quoted && ch == '(') depth++;
-            else if (!quoted && ch == ')') depth--;
-            if (ch == ',' && !quoted && depth == 0)
-            {
-                if (current.ToString().Trim().Length > 0) yield return current.ToString().Trim();
-                current.Clear();
-                continue;
-            }
-            current.Append(ch);
-        }
-        if (current.ToString().Trim().Length > 0) yield return current.ToString().Trim();
-    }
 }

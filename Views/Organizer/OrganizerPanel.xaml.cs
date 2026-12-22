@@ -9,9 +9,9 @@ using LeanSQL.Services.Organizer;
 namespace LeanSQL.Views.Organizer;
 
 /// <summary>
-/// The Table Organizer view of the object explorer: the user's folders of tables. Edits go straight to the
-/// <see cref="OrganizerStore"/>; anything that needs a server, a tab or the Servers view goes to the <see cref="IOrganizerHost"/>.
-/// Drag and drop is in OrganizerPanel.DragDrop.cs.
+/// The Table Organizer view of the object explorer: the folders of tables of the user. Edits go directly to the
+/// <see cref="OrganizerStore"/>. All requests that need a server, a tab or the Servers view go to the <see cref="IOrganizerHost"/>.
+/// OrganizerPanel.DragDrop.cs contains the drag and drop.
 /// </summary>
 public partial class OrganizerPanel : UserControl
 {
@@ -19,13 +19,13 @@ public partial class OrganizerPanel : UserControl
     private OrganizerStore? _store;
     private IOrganizerHost? _host;
 
-    // The view's own state, kept by the stored folders and tables (which outlive the rows rebuilt after every edit).
+    // The state of the view, kept by the stored folders and tables. (They stay after the app builds the rows again after each edit.)
     private readonly HashSet<Guid> _expanded = new();
     private IReadOnlyDictionary<OrganizerTable, ItemState> _states = new Dictionary<OrganizerTable, ItemState>();
     private readonly PickSet<OrganizerTable> _picked;
     private string _filter = "";
 
-    // The current rows, by what they show.
+    // The current rows, by the item that they show.
     private readonly Dictionary<OrganizerFolder, FolderItem> _folderRows = new();
     private readonly Dictionary<OrganizerTable, TableItem> _tableRows = new();
 
@@ -36,7 +36,7 @@ public partial class OrganizerPanel : UserControl
         InitializeComponent();
         Tree.ItemsSource = _roots;
         _picked = new PickSet<OrganizerTable>((t, on) => { if (_tableRows.TryGetValue(t, out var row)) row.IsPicked = on; });
-        // Lives as long as the main window, so this handler is never removed.
+        // It has the same lifetime as the main window. Thus, the app never removes this handler.
         new Subscriptions().OnThemeChanged((_, _) => { foreach (var f in _folderRows.Values) f.RefreshColor(Theme.Current); });
     }
 
@@ -54,14 +54,14 @@ public partial class OrganizerPanel : UserControl
         OrganizerItems.ApplyFilter(_roots, _filter);
     }
 
-    /// <summary>Not connected / not found, worked out by the host from the open sessions and the catalog.</summary>
+    /// <summary>The "not connected" or "not found" state. The host calculates it from the open sessions and the catalog.</summary>
     public void SetStates(IReadOnlyDictionary<OrganizerTable, ItemState> states)
     {
         _states = states;
         foreach (var (table, row) in _tableRows) row.State = states.GetValueOrDefault(table, ItemState.Ok);
     }
 
-    /// <summary>Opens the folder and the folders around it, so an item added to it from elsewhere is in view.</summary>
+    /// <summary>Opens the folder and the folders around it. Thus, an item added to it from a different location is visible.</summary>
     public void Reveal(OrganizerFolder folder)
     {
         for (OrganizerFolder? f = folder; f != null; f = _store?.ParentOf(f))
@@ -71,7 +71,10 @@ public partial class OrganizerPanel : UserControl
         }
     }
 
-    /// <summary>The rows again from the store, with the view's state (open folders, states, picks, filter) put back.</summary>
+    /// <summary>
+    /// Builds the rows again from the store, and puts back the state of the view (open folders, states, selections,
+    /// filter).
+    /// </summary>
     private void Rebuild()
     {
         if (_store == null) return;
@@ -82,7 +85,7 @@ public partial class OrganizerPanel : UserControl
         foreach (var f in OrganizerItems.Build(_store.Folders, Theme.Current, _expanded)) _roots.Add(f);
         Index(_roots);
 
-        _picked.KeepOnly(_tableRows.ContainsKey); // tables removed by the edit are no longer picked
+        _picked.KeepOnly(_tableRows.ContainsKey); // tables that the edit removed are not selected now
         foreach (var (table, row) in _tableRows)
         {
             row.State = _states.GetValueOrDefault(table, ItemState.Ok);
@@ -114,7 +117,7 @@ public partial class OrganizerPanel : UserControl
     private void NewFolder(FolderItem? parent)
     {
         if (_store == null || FolderMenu.AskName(Owner) is not { } name) return;
-        if (parent != null) _expanded.Add(parent.Folder.Id); // show the new folder where it went
+        if (parent != null) _expanded.Add(parent.Folder.Id); // show the new folder at its position
         _store.AddFolder(parent?.Folder, name);
     }
 
@@ -209,7 +212,7 @@ public partial class OrganizerPanel : UserControl
         }
     }
 
-    /// <summary>A folder's own tables (not its subfolders') in Visual Query.</summary>
+    /// <summary>The tables of a folder (not of its subfolders) in Visual Query.</summary>
     private void OpenFolder(OrganizerFolder folder)
     {
         if (folder.Tables.Count == 0)
@@ -221,7 +224,7 @@ public partial class OrganizerPanel : UserControl
         _host?.OpenInVisualQuery(folder.Name, folder.Tables);
     }
 
-    /// <summary>"Colour ▸" with the swatches and hex box inside; choosing a colour closes the menu.</summary>
+    /// <summary>"Colour ▸" with the swatches and the hex box in it. When the user selects a colour, the menu closes.</summary>
     private MenuItem ColourMenu(ContextMenu menu, FolderItem folder)
     {
         var picker = new ColourPicker(folder.Folder.Color, Theme.Current);
@@ -245,7 +248,7 @@ public partial class OrganizerPanel : UserControl
 
     // ───────────────────────────── Ctrl+click ─────────────────────────────
 
-    /// <summary>The picked tables with the folder each is in.</summary>
+    /// <summary>The selected tables, each with its folder.</summary>
     private IReadOnlyList<TableInFolder> PickedTables() =>
         _picked.Items.Select(t => _tableRows[t].InFolder).ToList();
 }

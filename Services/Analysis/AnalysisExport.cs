@@ -3,7 +3,10 @@ using System.IO;
 
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>The database analysis window's CSV exports, through <see cref="ResultText.WriteCsv(TextWriter, IReadOnlyList{string}, IEnumerable{string?[]})"/>.</summary>
+/// <summary>
+/// The CSV exports of the database analysis window, through
+/// <see cref="ResultText.WriteCsv(TextWriter, IReadOnlyList{string}, IEnumerable{string?[]})"/>.
+/// </summary>
 public static class AnalysisExport
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -12,7 +15,10 @@ public static class AnalysisExport
     private static string N(long v) => v.ToString(Inv);
     private static string B(bool v) => v ? "1" : "0";
 
-    /// <summary>One row per column, the columns and order of the column query (CatalogSql.OpenQuery).</summary>
+    /// <summary>
+    /// One row for each column. The columns and their sequence are the same as in the column query
+    /// (CatalogSql.OpenQuery).
+    /// </summary>
     public static void ColumnRows(TextWriter w, DatabasePicture p)
     {
         string[] headers = ["table_schema", "table_name", "app_prefix", "ordinal_position", "column_name", "data_type", "max_length",
@@ -26,7 +32,7 @@ public static class AnalysisExport
         ResultText.WriteCsv(w, headers, rows);
     }
 
-    /// <summary>The Overview's tables list, in the order given (as filtered and sorted on screen).</summary>
+    /// <summary>The tables list of the Overview, in the given sequence (as filtered and sorted on the screen).</summary>
     public static void TableSummary(TextWriter w, IReadOnlyList<TableLine> lines)
     {
         string[] headers = ["table", "group", "rows", "columns", "declared_width_bytes", "max_columns", "used_kb", "reserved_kb",
@@ -38,7 +44,7 @@ public static class AnalysisExport
         }));
     }
 
-    /// <summary>Real foreign keys (child table, then name), then guessed links with their score when guessing is on.</summary>
+    /// <summary>Real foreign keys (by child table, then by name). If guessing is on, the guessed links with their score follow.</summary>
     public static void Relationships(TextWriter w, DatabasePicture p, IReadOnlyList<GuessedLink>? guessed)
     {
         string[] headers = ["child_table", "child_columns", "parent_table", "parent_columns", "name", "flags", "guessed_score"];

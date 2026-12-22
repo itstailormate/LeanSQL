@@ -3,7 +3,7 @@ using System.Windows.Input;
 
 namespace LeanSQL.Services;
 
-/// <summary>The app's own commands that have a keyboard shortcut (and can be re-bound in Settings).</summary>
+/// <summary>The commands of the app that have a keyboard shortcut. The user can change these shortcuts in Settings.</summary>
 public enum AppCommand
 {
     Execute, ExecuteAnalyzer, ExecuteDetailed, EstimatedPlan, Cancel, ToggleResults, NewQuery, NewConnection, NewVisualQuery, OpenInVisualQuery,
@@ -12,10 +12,10 @@ public enum AppCommand
     CopyWithHeaders, OpenJson
 }
 
-/// <summary>A key with its modifiers, e.g. Ctrl+Shift+F. Written and read as text for the settings file.</summary>
+/// <summary>A key with its modifiers, for example Ctrl+Shift+F. The settings file keeps it as text.</summary>
 public readonly record struct Shortcut(Key Key, ModifierKeys Modifiers)
 {
-    /// <summary>The shortcut a key press makes; null for a modifier key on its own.</summary>
+    /// <summary>The shortcut of a key press. Returns null for a modifier key alone.</summary>
     public static Shortcut? From(KeyEventArgs e)
     {
         var key = e.Key switch
@@ -41,7 +41,7 @@ public readonly record struct Shortcut(Key Key, ModifierKeys Modifiers)
         return string.Join("+", parts);
     }
 
-    /// <summary>Reads "Ctrl+Shift+F", "F5", "Alt+Pause", "Ctrl+/"; null when it isn't a shortcut.</summary>
+    /// <summary>Reads "Ctrl+Shift+F", "F5", "Alt+Pause", "Ctrl+/". Returns null if the text is not a shortcut.</summary>
     public static Shortcut? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -93,16 +93,16 @@ public readonly record struct Shortcut(Key Key, ModifierKeys Modifiers)
     }
 }
 
-/// <summary>A command as Settings lists it: where it works, what it's called, and its built-in shortcuts.</summary>
+/// <summary>A command as Settings shows it: where it operates, its name, and its built-in shortcuts.</summary>
 public sealed record CommandInfo(AppCommand Command, string Group, string Name, IReadOnlyList<Shortcut> Defaults);
 
 /// <summary>
-/// The keyboard shortcuts of the app's own commands: built-in ones, replaced per command by the ones set in
-/// Settings. Editing keys (Ctrl+C / V / X / Z / Y / A, Esc, Enter, Tab, arrows …) are fixed and can't be bound.
+/// The keyboard shortcuts of the commands of the app. These are the built-in shortcuts. For each command, the shortcuts set in
+/// Settings replace them. Editing keys (Ctrl+C / V / X / Z / Y / A, Esc, Enter, Tab, arrows …) do not change. You cannot assign them.
 /// </summary>
 public static class KeyBindings
 {
-    /// <summary>Up to two shortcuts per command.</summary>
+    /// <summary>A maximum of two shortcuts for each command.</summary>
     public const int Slots = 2;
 
     private static Shortcut S(Key key, ModifierKeys modifiers = ModifierKeys.None) => new(key, modifiers);
@@ -140,27 +140,27 @@ public static class KeyBindings
     private static Dictionary<AppCommand, IReadOnlyList<Shortcut>>? _loaded;
     private static Dictionary<AppCommand, IReadOnlyList<Shortcut>> Current => _loaded ??= Load(App.Settings.KeyBindings);
 
-    /// <summary>Shortcuts were changed in Settings: menus and tooltips update their text.</summary>
+    /// <summary>The shortcuts changed in Settings. Menus and tooltips update their text.</summary>
     public static event EventHandler? Changed;
 
     public static CommandInfo Info(AppCommand command) => All.First(c => c.Command == command);
 
     public static IReadOnlyList<Shortcut> For(AppCommand command) => Current[command];
 
-    /// <summary>Whether a key press is one of the command's shortcuts.</summary>
+    /// <summary>True if a key press is one of the shortcuts of the command.</summary>
     public static bool Matches(AppCommand command, KeyEventArgs e) =>
         Shortcut.From(e) is { } pressed && Current[command].Contains(pressed);
 
-    /// <summary>"F5" (the first shortcut), or "" when the command has none: for menus.</summary>
+    /// <summary>"F5" (the first shortcut), or "" if the command has no shortcut. Menus use this.</summary>
     public static string Text(AppCommand command) => Current[command] is [var first, ..] ? first.ToString() : "";
 
-    /// <summary>A tooltip with the command's shortcuts: "Execute (F5 / Ctrl+E)".</summary>
+    /// <summary>A tooltip with the shortcuts of the command: "Execute (F5 / Ctrl+E)".</summary>
     public static string Tip(string text, AppCommand command) =>
         Current[command].Count == 0 ? text : $"{text} ({string.Join(" / ", Current[command])})";
 
     /// <summary>
-    /// Why a shortcut can't be used for an app command, or null when it can: editing keys stay as they are,
-    /// and a shortcut without Ctrl or Alt must be a function key (or Pause / Break), so typing still types.
+    /// The reason why an app command cannot use a shortcut. Returns null if it can. Editing keys do not change.
+    /// A shortcut without Ctrl or Alt must be a function key (or Pause / Break). Thus, normal keys still type text.
     /// </summary>
     public static string? WhyNot(Shortcut shortcut)
     {
@@ -182,7 +182,10 @@ public static class KeyBindings
 
     private static string KeyLabel(Key key) => new Shortcut(key, ModifierKeys.None).ToString();
 
-    /// <summary>Saves the shortcuts set in Settings (only those that differ from the built-in ones) and applies them.</summary>
+    /// <summary>
+    /// Saves the shortcuts set in Settings (only the shortcuts that are different from the built-in shortcuts) and
+    /// applies them.
+    /// </summary>
     public static void Apply(IReadOnlyDictionary<AppCommand, IReadOnlyList<Shortcut>> shortcuts)
     {
         var overrides = new Dictionary<string, List<string>>();
@@ -197,7 +200,10 @@ public static class KeyBindings
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Built-in shortcuts with the saved ones over them; unreadable or reserved entries are ignored.</summary>
+    /// <summary>
+    /// The built-in shortcuts, with the saved shortcuts on top of them. The method ignores entries that it cannot read
+    /// and reserved entries.
+    /// </summary>
     internal static Dictionary<AppCommand, IReadOnlyList<Shortcut>> Load(IReadOnlyDictionary<string, List<string>>? overrides)
     {
         var map = All.ToDictionary(c => c.Command, c => c.Defaults);

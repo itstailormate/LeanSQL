@@ -1,16 +1,16 @@
 namespace LeanSQL.Explorer;
 
-/// <summary>Finding a table in the Servers tree by name, opening the tree on the way (for "Show in Servers view").</summary>
+/// <summary>Finds a table in the Servers tree by its name, and opens the tree to it (for "Show in Servers view").</summary>
 public static class ExplorerPath
 {
-    // The tree's own folder names (ExplorerBuilder makes them; others look them up).
+    // The folder names of the tree. ExplorerBuilder makes them. Other classes use them to find folders.
     public const string Databases = "Databases";
     public const string SystemDatabases = "System databases";
     public const string Tables = "Tables";
 
     /// <summary>
-    /// The nodes from <paramref name="server"/> down to the table (server › Databases › [System databases ›] database ›
-    /// Tables › table), each opened and loaded; null when a level isn't there. Names are compared ignoring case.
+    /// The nodes from <paramref name="server"/> to the table (server › Databases › [System databases ›] database ›
+    /// Tables › table). Each node is opened and loaded. Returns null if a level is not there. The name comparison ignores case.
     /// </summary>
     public static async Task<IReadOnlyList<ExplorerNode>?> FindTableAsync(ExplorerNode server, string database, string schema, string table)
     {

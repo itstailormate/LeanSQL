@@ -6,7 +6,7 @@ using LeanSQL.Views.Editing;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Shared set-up for every SQL editor in the app (query tabs, the builder's SQL panels): options,
+/// The shared setup for all SQL editors in the app (query tabs, the SQL panels of the builder): options,
 /// colours, the right-click menu (cut / copy / paste, comment, beautify), Ctrl+F find / replace and function help.
 /// </summary>
 public static class SqlEditor
@@ -27,7 +27,10 @@ public static class SqlEditor
         ApplyTheme(editor);
     }
 
-    /// <summary>The editor's colours are plain properties, not resources, so they're set again on every theme switch.</summary>
+    /// <summary>
+    /// The colours of the editor are plain properties, not resources. Thus, the app sets them again at each theme
+    /// change.
+    /// </summary>
     public static void ApplyTheme(TextEditor editor)
     {
         editor.SyntaxHighlighting = Theme.SqlHighlighting;

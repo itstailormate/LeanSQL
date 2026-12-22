@@ -1,14 +1,18 @@
 namespace LeanSQL.Builder;
 
-/// <summary>A comparison operator as offered in the builder's dropdowns.</summary>
+/// <summary>A comparison operator that the dropdowns of the builder show.</summary>
 public sealed record OperatorChoice(CompareOp Op, string Text);
 
-/// <summary>An aggregate as offered in the builder's dropdowns.</summary>
+/// <summary>An aggregate that the dropdowns of the builder show.</summary>
 public sealed record AggregateChoice(Aggregate Agg, string Text);
 
 public static class Operators
 {
-    /// <summary>Column compared with a column (join conditions).</summary>
+    /// <summary>True for the operators of a <see cref="SubqueryCondition"/>.</summary>
+    public static bool NeedsSubquery(this CompareOp op) =>
+        op is CompareOp.InSubquery or CompareOp.NotInSubquery or CompareOp.Exists or CompareOp.NotExists;
+
+    /// <summary>A column compared with a column (join conditions).</summary>
     public static IReadOnlyList<OperatorChoice> ForColumns { get; } = new[]
     {
         new OperatorChoice(CompareOp.Equal, "="),
@@ -19,7 +23,7 @@ public static class Operators
         new OperatorChoice(CompareOp.GreaterOrEqual, "≥")
     };
 
-    /// <summary>Column compared with a value (value conditions in joins, HAVING).</summary>
+    /// <summary>A column compared with a value (value conditions in joins, HAVING).</summary>
     public static IReadOnlyList<OperatorChoice> ForValues { get; } = ForColumns.Concat(new[]
     {
         new OperatorChoice(CompareOp.Like, "LIKE"),
@@ -31,7 +35,7 @@ public static class Operators
         new OperatorChoice(CompareOp.IsNotNull, "IS NOT NULL")
     }).ToArray();
 
-    /// <summary>WHERE filters: values, plus a subquery.</summary>
+    /// <summary>WHERE filters: values, and also a subquery.</summary>
     public static IReadOnlyList<OperatorChoice> ForFilters { get; } = ForValues.Concat(new[]
     {
         new OperatorChoice(CompareOp.InSubquery, "IN (subselect)"),
@@ -53,10 +57,10 @@ public static class Operators
     private static readonly IReadOnlyList<AggregateChoice> Ungrouped = Functions.Prepend(new AggregateChoice(Aggregate.None, "—")).ToArray();
     private static readonly IReadOnlyList<AggregateChoice> Grouped = Functions.Prepend(new AggregateChoice(Aggregate.None, "Group")).ToArray();
 
-    /// <summary>Output columns: once anything is aggregated, the other columns are grouped on.</summary>
+    /// <summary>Output columns. If one column has an aggregate, the query groups on all other columns.</summary>
     public static IReadOnlyList<AggregateChoice> ForOutputs(bool grouped) => grouped ? Grouped : Ungrouped;
 
-    /// <summary>HAVING: an aggregate of the column, or the (grouped) column itself.</summary>
+    /// <summary>HAVING: an aggregate of the column, or the column itself (grouped).</summary>
     public static IReadOnlyList<AggregateChoice> ForHaving { get; } = Functions.Append(new AggregateChoice(Aggregate.None, "value")).ToArray();
 
     public static string AggregateText(Aggregate agg) => Functions.FirstOrDefault(f => f.Agg == agg)?.Text ?? "";

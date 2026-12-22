@@ -1,12 +1,14 @@
+using LeanSQL.Builder;
+
 namespace LeanSQL.Views.Editing;
 
-/// <summary>A built-in function: its parameters (optional ones in [brackets], "…" for more of the same) and what it does.</summary>
+/// <summary>A built-in function: its parameters (optional parameters in [brackets], "…" for more of the same) and its function.</summary>
 public sealed record FunctionInfo(string Name, IReadOnlyList<string> Parameters, string Description)
 {
     /// <summary>"DATEADD(datepart, number, date)".</summary>
     public string Signature => $"{Name}({string.Join(", ", Parameters)})";
 
-    /// <summary>Which parameter argument <paramref name="index"/> fills: past the end, a trailing "…" keeps repeating.</summary>
+    /// <summary>The parameter that argument <paramref name="index"/> fills. After the end, a trailing "…" continues to repeat.</summary>
     public int ParameterAt(int index) =>
         Parameters.Count == 0 ? -1
         : index < Parameters.Count ? index
@@ -18,7 +20,7 @@ public static class FunctionCatalog
 {
     public static FunctionInfo? Find(string name) => All.GetValueOrDefault(name);
 
-    /// <summary>Every function in <see cref="SqlWords.Functions"/> has an entry; the test suite checks it.</summary>
+    /// <summary>Each function in <see cref="SqlWords.Functions"/> has an entry. The test suite checks this.</summary>
     public static IReadOnlyDictionary<string, FunctionInfo> All { get; } = Parse(
         // ── aggregates ──
         "AVG([DISTINCT] expression)|Average of the values (NULLs ignored).",
@@ -197,32 +199,9 @@ public static class FunctionCatalog
             var open = signature.IndexOf('(');
             var name = signature[..open];
             var inside = signature[(open + 1)..^1];
-            var parameters = inside.Length == 0 ? Array.Empty<string>() : SplitTopLevel(inside);
+            var parameters = TypedValue.SplitList(inside);
             all[name] = new FunctionInfo(name, parameters, line[(bar + 1)..]);
         }
         return all;
-    }
-
-    /// <summary>Splits on the commas outside brackets and quotes.</summary>
-    private static string[] SplitTopLevel(string text)
-    {
-        var parts = new List<string>();
-        var depth = 0;
-        var quoted = false;
-        var start = 0;
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (c == '\'') quoted = !quoted;
-            else if (!quoted && c is '(' or '[') depth++;
-            else if (!quoted && c is ')' or ']') depth--;
-            else if (!quoted && depth == 0 && c == ',')
-            {
-                parts.Add(text[start..i].Trim());
-                start = i + 1;
-            }
-        }
-        parts.Add(text[start..].Trim());
-        return parts.ToArray();
     }
 }

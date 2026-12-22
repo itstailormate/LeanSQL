@@ -4,10 +4,13 @@ using System.Windows.Media;
 
 namespace LeanSQL.Views;
 
-/// <summary>Finding things in WPF's visual tree: the tree row under the mouse, a panel inside a control, a row to scroll to.</summary>
+/// <summary>Finds items in the WPF visual tree: the tree row below the mouse, a panel in a control, a row to scroll to.</summary>
 public static class VisualTree
 {
-    /// <summary>The TreeViewItem that contains <paramref name="source"/> (e.g. an event's OriginalSource), if any.</summary>
+    /// <summary>
+    /// The TreeViewItem that contains <paramref name="source"/> (for example, the OriginalSource of an event), if there
+    /// is one.
+    /// </summary>
     public static TreeViewItem? ContainerAt(object? source)
     {
         var d = source as DependencyObject;
@@ -16,7 +19,7 @@ public static class VisualTree
         return d as TreeViewItem;
     }
 
-    /// <summary>The data item of the tree row under <paramref name="source"/>, when it's a <typeparamref name="T"/>.</summary>
+    /// <summary>The data item of the tree row below <paramref name="source"/>, if it is a <typeparamref name="T"/>.</summary>
     public static T? ItemAt<T>(object? source) where T : class => ContainerAt(source)?.DataContext as T;
 
     public static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
@@ -31,9 +34,9 @@ public static class VisualTree
     }
 
     /// <summary>
-    /// The TreeViewItem for the last item of <paramref name="path"/> (each item a child of the one before), opening
-    /// the way. A virtualising tree hasn't created rows below the visible area, so each level is scrolled into view
-    /// (which creates it) before looking one level down.
+    /// The TreeViewItem for the last item of <paramref name="path"/> (each item is a child of the item before it). The method opens
+    /// the tree on the way. A virtualizing tree does not create rows below the visible area. Thus, the method scrolls each level into view
+    /// (this creates the level) before it looks one level down.
     /// </summary>
     public static TreeViewItem? Realize(ItemsControl tree, IReadOnlyList<object> path)
     {

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>Table Organizer storage: edits save at once, folder moves can't lose a subtree, damaged files are kept.</summary>
+/// <summary>Table Organizer storage: edits save immediately, a folder move cannot lose a subtree, and damaged files are kept.</summary>
 public class OrganizerStoreTests
 {
     private int _saves;
@@ -137,7 +137,7 @@ public class OrganizerStoreTests
     [Fact]
     public void UnreadableFile_NothingIsSavedOverIt()
     {
-        // A locked or unreadable organizer.json must never be replaced by the empty organizer shown instead.
+        // The app must never replace a locked organizer.json, or one that it cannot read, with the empty organizer that it shows.
         var store = new OrganizerStore(() => throw new IOException("locked"), _ => _saves++);
         Assert.True(store.LoadFailed);
         store.AddFolder(null, "Lab results");
@@ -177,10 +177,10 @@ public class OrganizerStoreTests
         var c = store.AddFolder(null, "C");
         Assert.True(store.MoveFolder(c, null, 0));      // above A
         Assert.Equal("C,A,B", Names(store.Folders));
-        Assert.True(store.MoveFolder(c, null, 3));      // below B (index as shown before the move)
+        Assert.True(store.MoveFolder(c, null, 3));      // below B (the index as shown before the move)
         Assert.Equal("A,B,C", Names(store.Folders));
         _saves = 0;
-        Assert.False(store.MoveFolder(a, null, 1));     // just above B: where it already is
+        Assert.False(store.MoveFolder(a, null, 1));     // immediately above B: its current position
         Assert.Equal(0, _saves);
     }
 

@@ -5,9 +5,9 @@ using System.Windows.Input;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// Attached behaviour: drag a ScrollViewer's content around like a map. The middle button
-/// (wheel click) pans from anywhere; the left button pans when pressed on the empty content
-/// itself (not on a box, line or card placed on it). Usage: <c>views:DragPan.Enabled="True"</c>.
+/// Attached behaviour: drag the content of a ScrollViewer, the same as a map. The middle button
+/// (wheel click) moves the content from all positions. The left button moves the content if you push it on the empty content
+/// itself (not on a box, line or card on the content). Usage: <c>views:DragPan.Enabled="True"</c>.
 /// </summary>
 public static class DragPan
 {
@@ -17,7 +17,7 @@ public static class DragPan
     public static bool GetEnabled(DependencyObject d) => (bool)d.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject d, bool value) => d.SetValue(EnabledProperty, value);
 
-    /// <summary>Where the current pan started, and the scroll offsets at that moment.</summary>
+    /// <summary>The start position of the current pan, and the scroll offsets at that time.</summary>
     private sealed record Pan(MouseButton Button, Point Start, double Horizontal, double Vertical);
 
     private static readonly DependencyProperty PanProperty = DependencyProperty.RegisterAttached(

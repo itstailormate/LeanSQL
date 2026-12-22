@@ -5,13 +5,13 @@ using LeanSQL.Builder;
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>A value and how a dropdown shows it.</summary>
+/// <summary>A value and its text in a dropdown.</summary>
 public sealed record Choice<T>(T Value, string Text)
 {
     public override string ToString() => Text;
 }
 
-/// <summary>An output column in the Formatting view: its steps and the expression they make.</summary>
+/// <summary>An output column in the Formatting view: its steps and the expression that they make.</summary>
 public sealed class FormatColumnRow : INotifyPropertyChanged
 {
     private readonly Query _query;
@@ -28,7 +28,7 @@ public sealed class FormatColumnRow : INotifyPropertyChanged
     public string Name { get; }
     public IReadOnlyList<FormatStepRow> Steps { get; }
 
-    /// <summary>"o.Created · then SUM": what the steps start from, and the aggregate after them.</summary>
+    /// <summary>"o.Created · then SUM": the start value of the steps, and the aggregate after them.</summary>
     public string Source
     {
         get
@@ -45,7 +45,7 @@ public sealed class FormatColumnRow : INotifyPropertyChanged
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-/// <summary>One formatting step, with the editors its kind needs.</summary>
+/// <summary>One formatting step, with the editors that its type needs.</summary>
 public sealed class FormatStepRow : INotifyPropertyChanged
 {
     private readonly Action _changed;
@@ -62,7 +62,7 @@ public sealed class FormatStepRow : INotifyPropertyChanged
     private static readonly IReadOnlyList<Choice<string>> StyleChoices = Formatting.Styles.Select(s => new Choice<string>(s.Value, s.Text)).ToList();
     private static readonly IReadOnlyList<Choice<TimeUnit>> UnitChoices = Formatting.Units.Select(u => new Choice<TimeUnit>(u.Unit, u.Text)).ToList();
 
-    // Instance properties: bindings don't see static ones.
+    // Instance properties, because bindings do not see static properties.
     public IReadOnlyList<string> Types => Formatting.Types;
     public IReadOnlyList<Choice<string>> Styles => StyleChoices;
     public IReadOnlyList<Choice<TimeUnit>> Units => UnitChoices;

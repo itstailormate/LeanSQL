@@ -15,10 +15,10 @@ public sealed class QueryRunResult
     public bool HadErrors { get; set; }
     public bool Cancelled { get; set; }
 
-    /// <summary>What the Performance Analyzer found (plans, reads and time, client statistics); null for a plain run.</summary>
+    /// <summary>The data that the Performance Analyzer found (plans, reads and time, client statistics). Null for a plain run.</summary>
     public RunAnalysis? Analysis { get; set; }
 
-    /// <summary>The run never reached the server (e.g. the connection could not be opened).</summary>
+    /// <summary>The run did not get to the server (for example, the connection did not open).</summary>
     public static QueryRunResult Failed(string message)
     {
         var r = new QueryRunResult { HadErrors = true };
@@ -35,15 +35,15 @@ public sealed class QueryRunResult
 }
 
 /// <summary>
-/// Runs a script batch by batch on an open connection. Rows are converted to display
-/// strings while reading, and only the first <c>maxRows</c> rows per result set are kept.
-/// Meant to run on a background thread.
+/// Runs a script one batch at a time on an open connection. While it reads, it changes the rows to display
+/// strings. It keeps only the first <c>maxRows</c> rows of each result set.
+/// Run it on a background thread.
 /// </summary>
 public static class QueryRunner
 {
     public const string CancelledText = "Query was cancelled by user.";
 
-    /// <param name="onResultSet">Told about each result set as soon as its columns are known, before its rows arrive.</param>
+    /// <param name="onResultSet">The method calls this for each result set when the columns are known, before the rows come.</param>
     public static QueryRunResult Run(SqlConnection conn, string script, int lineOffset, int maxRows,
         IProgress<ResultSet> onResultSet, CancellationToken ct, RunMode mode = RunMode.Normal)
     {
@@ -59,12 +59,12 @@ public static class QueryRunner
         conn.InfoMessage += OnInfo;
         try
         {
-            // The Performance Analyzer's SET options and client statistics around the script (switched off on Dispose).
+            // The SET options and client statistics of the Performance Analyzer around the script. Dispose switches them off.
             using var analyzer = AnalyzerSession.Start(conn, mode, result);
-            var scriptTime = Stopwatch.StartNew(); // the script alone: not the SETs around it
+            var scriptTime = Stopwatch.StartNew(); // only the script, not the SETs around it
             if (analyzer.MayRun)
             {
-                // "GO n" simply means the batch appears n times.
+                // "GO n" means that the batch occurs n times.
                 foreach (var batch in BatchSplitter.Split(script).SelectMany(b => Enumerable.Repeat(b, b.Repeat)))
                 {
                     if (ct.IsCancellationRequested) result.Cancelled = true;
@@ -94,14 +94,14 @@ public static class QueryRunner
             result.Messages.Add(new MessageLine($"({e.RecordCount:N0} row{(e.RecordCount == 1 ? "" : "s")} affected)", false));
 
         using var reg = ct.Register(() => { try { cmd.Cancel(); } catch { /* best effort */ } });
-        ResultSet? current = null; // completed in finally, so a cancelled or failed read keeps its rows
+        ResultSet? current = null; // the finally block completes it. Thus, a read that is cancelled or that fails keeps its rows.
         try
         {
             using var reader = analyzer.WaitForServer(() => cmd.ExecuteReader());
             do
             {
                 if (reader.FieldCount == 0) continue;
-                if (analyzer.TryTakePlan(reader, result)) continue; // a plan result set: for the plan tab, not a grid
+                if (analyzer.TryTakePlan(reader, result)) continue; // a plan result set: it goes to the plan tab, not to a grid
 
                 var columns = new string[reader.FieldCount];
                 for (var i = 0; i < columns.Length; i++)
@@ -115,11 +115,11 @@ public static class QueryRunner
                 result.ResultSets.Add(rs);
                 onResultSet.Report(rs);
                 var pools = columns.Select(_ => new StringPool()).ToArray();
-                var format = columns.Select((_, i) => ValueFormat.For(reader, i)).ToArray(); // typed reads, chosen once
+                var format = columns.Select((_, i) => ValueFormat.For(reader, i)).ToArray(); // typed reads, selected one time
 
                 while (reader.Read())
                 {
-                    // Rows kept in memory share repeated values; rows past the limit go to disk as they are.
+                    // Rows in memory share values that occur again. Rows after the limit go to the disk and do not share values.
                     var inMemory = rs.KeptRows < maxRows;
                     var row = new string?[columns.Length];
                     for (var i = 0; i < row.Length; i++)
@@ -169,7 +169,7 @@ public static class QueryRunner
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException)
         {
-            // Typically the connection dropped mid-batch; the caller reconnects on the next run.
+            // Usually the connection stopped during a batch. The caller connects again on the next run.
             result.HadErrors = true;
             result.Messages.Add(new MessageLine(ex.Message, true));
         }

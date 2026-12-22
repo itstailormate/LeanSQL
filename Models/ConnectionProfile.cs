@@ -11,7 +11,10 @@ public enum AuthKind
     EntraPassword
 }
 
-/// <summary>TLS for the connection: Optional (server decides), Mandatory, or Strict (TDS 8, always validates the certificate).</summary>
+/// <summary>
+/// TLS for the connection: Optional (the server selects), Mandatory, or Strict (TDS 8, always validates the
+/// certificate).
+/// </summary>
 public enum EncryptMode
 {
     Optional,
@@ -20,8 +23,8 @@ public enum EncryptMode
 }
 
 /// <summary>
-/// Everything needed to open a connection, except the password.
-/// Saved as-is for favourites; passwords go to Windows Credential Manager.
+/// All data necessary to open a connection, but not the password.
+/// The app saves it without a change for favourites. Passwords go to Windows Credential Manager.
 /// </summary>
 public sealed class ConnectionProfile
 {
@@ -34,13 +37,16 @@ public sealed class ConnectionProfile
     public EncryptMode Encryption { get; set; } = EncryptMode.Mandatory;
     public bool TrustServerCertificate { get; set; }
 
-    /// <summary>Network packet size in bytes; 0 = driver default (8,000). Larger packets can help big results on slow links.</summary>
+    /// <summary>
+    /// The network packet size in bytes. 0 = the driver default (8,000). Larger packets can make large results faster
+    /// on slow links.
+    /// </summary>
     public int PacketSize { get; set; }
 
-    /// <summary>Always Encrypted: decrypt protected columns (needs access to the column master key).</summary>
+    /// <summary>Always Encrypted: decrypt the protected columns. This needs access to the column master key.</summary>
     public bool AlwaysEncrypted { get; set; }
 
-    /// <summary>Reads the on/off "Encrypt" flag of favourites saved by v1.0–1.1; never written.</summary>
+    /// <summary>Reads the on/off "Encrypt" flag of favourites that v1.0–1.1 saved. The app does not write this flag.</summary>
     [JsonPropertyName("Encrypt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegacyEncrypt
     {
@@ -82,9 +88,9 @@ public sealed class ConnectionProfile
     public ConnectionProfile Clone() => (ConnectionProfile)MemberwiseClone();
 
     /// <summary>
-    /// The same server reached as the same login: same server (however it's written: case, tcp:, the default
-    /// port, localhost / . / (local)), same sign-in type and, except for Windows sign-in, the same user.
-    /// The same server as another user is a different connection (it sees different things).
+    /// The same server with the same login. Different text can name the same server (case, tcp:, the default
+    /// port, localhost / . / (local)). The sign-in type is the same. For all sign-in types but Windows, the user is the same.
+    /// The same server with a different user is a different connection, because it sees different data.
     /// </summary>
     public bool SameConnectionAs(ConnectionProfile other) =>
         NormalizeServer(Server) == NormalizeServer(other.Server) &&
@@ -136,12 +142,12 @@ public sealed class ConnectionProfile
                 b.Password = password ?? "";
                 break;
             case AuthKind.EntraMfa:
-                // No Authentication keyword: the token comes from EntraAuth via AccessTokenCallback
-                // (see ServerSession). Allow time for the browser sign-in on the first connection.
+                // There is no Authentication keyword. The token comes from EntraAuth through AccessTokenCallback
+                // (refer to ServerSession). Give time for the browser sign-in on the first connection.
                 b.ConnectTimeout = 120;
                 break;
             case AuthKind.EntraPassword:
-#pragma warning disable CS0618 // Microsoft deprecated this flow; still supported and requested.
+#pragma warning disable CS0618 // Microsoft deprecated this flow. It is still supported, and users ask for it.
                 b.Authentication = SqlAuthenticationMethod.ActiveDirectoryPassword;
 #pragma warning restore CS0618
                 b.UserID = UserName;

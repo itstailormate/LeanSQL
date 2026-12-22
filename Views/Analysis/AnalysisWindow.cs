@@ -10,12 +10,16 @@ namespace LeanSQL.Views.Analysis;
 
 public enum AnalysisTab { Overview, SchemaMap }
 
-/// <summary>SQL the window wants in a new query tab of the main window; <see cref="Run"/> executes it at once.</summary>
+/// <summary>
+/// The SQL that the window wants in a new query tab of the main window. If <see cref="Run"/> is true, the SQL runs
+/// immediately.
+/// </summary>
 public sealed record AnalysisQuery(string Sql, bool Run);
 
 /// <summary>
-/// The database analysis window (1.14): Overview and Schema map of one database, both from one catalog read. Reading is
-/// cancellable at any moment; Leave out (per server and database, in settings) narrows every number and drawing.
+/// The database analysis window (1.14): the Overview and the Schema map of one database, both from one catalog read.
+/// You can cancel the read
+/// at all times. Leave out (for each server and database, in the settings) removes items from all numbers and drawings.
 /// </summary>
 public sealed class AnalysisWindow : Window
 {
@@ -63,7 +67,7 @@ public sealed class AnalysisWindow : Window
         SetResourceReference(BackgroundProperty, "Lean.AppBg");
         SetResourceReference(ForegroundProperty, "Lean.TextBrush");
         try { Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/LeanSQL.ico")); }
-        catch (Exception) { /* no icon is fine */ }
+        catch (Exception) { /* the window can operate without an icon */ }
 
         _overview = new OverviewView(this);
         _map = new SchemaMapView(this);
@@ -101,7 +105,7 @@ public sealed class AnalysisWindow : Window
         barHost.SetResourceReference(Border.BackgroundProperty, "Lean.PanelBg");
         barHost.SetResourceReference(Border.BorderBrushProperty, "Lean.LineBrush");
 
-        // Reading / error state, over the tabs
+        // Read / error state, over the tabs
         _statusButton = AnalysisUi.SmallButton("Cancel", () => _statusAction());
         _statusButton.Margin = new Thickness(0, 14, 0, 0);
         _statusButton.HorizontalAlignment = HorizontalAlignment.Center;
@@ -158,7 +162,7 @@ public sealed class AnalysisWindow : Window
     public ServerSession Session { get; }
     public string Database { get; }
 
-    /// <summary>The picture after Leave out; null until the first read finishes.</summary>
+    /// <summary>The picture after Leave out. Null until the first read is complete.</summary>
     internal DatabasePicture? Picture { get; private set; }
 
     public event EventHandler<AnalysisQuery>? QueryRequested;
@@ -167,7 +171,7 @@ public sealed class AnalysisWindow : Window
 
     internal void RequestQuery(AnalysisQuery query) => QueryRequested?.Invoke(this, query);
 
-    /// <summary>Brings the window forward on <paramref name="tab"/> (opening it the first time).</summary>
+    /// <summary>Brings the window to the front on <paramref name="tab"/> (and opens it the first time).</summary>
     public void Show(AnalysisTab tab)
     {
         SwitchTo(tab);
@@ -211,7 +215,7 @@ public sealed class AnalysisWindow : Window
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
-            // Cancelled: a first read closes the window (there's nothing to show); a refresh keeps the last picture.
+            // Cancelled: a first read closes the window (there is nothing to show). A refresh keeps the last picture.
             if (_closed) return;
             if (_full == null) { _closed = true; Close(); return; }
             HideStatus();

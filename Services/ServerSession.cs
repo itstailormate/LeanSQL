@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
 
-/// <summary>A server the user is connected to. Hands out pooled connections per database.</summary>
+/// <summary>A server that the user is connected to. It gives pooled connections for each database.</summary>
 public sealed class ServerSession
 {
     private readonly string? _password;
@@ -19,7 +19,7 @@ public sealed class ServerSession
     {
         Profile = profile;
         _password = password;
-        // One callback per session: SqlClient pools connections per callback instance.
+        // One callback for each session. SqlClient makes a separate connection pool for each callback instance.
         if (profile.Auth == AuthKind.EntraMfa) _entraToken = EntraAuth.CreateTokenCallback(profile.UserName);
     }
 
@@ -33,8 +33,8 @@ public sealed class ServerSession
     };
 
     /// <summary>
-    /// SQL Server error 40508: Azure SQL Database doesn't allow USE (or SqlConnection.ChangeDatabase) to switch databases.
-    /// A connection for another database has to be opened with that database instead.
+    /// SQL Server error 40508: Azure SQL Database does not let USE (or SqlConnection.ChangeDatabase) change the database.
+    /// You must open a connection for a different database with that database.
     /// </summary>
     public static bool CannotSwitchDatabase(SqlException ex) => ex.Number == 40508;
 
@@ -45,7 +45,23 @@ public sealed class ServerSession
         return conn;
     }
 
-    /// <summary>Opens a first connection (this is where Entra sign-in happens) and loads the database list.</summary>
+    /// <summary>
+    /// Runs one catalog query on a pooled connection, and reads each row with <paramref name="read"/>. The query can use
+    /// <paramref name="name"/> as @name.
+    /// </summary>
+    public async Task<List<T>> QueryAsync<T>(string? database, string sql, Func<SqlDataReader, T> read, string? name = null)
+    {
+        var list = new List<T>();
+        await using var conn = CreateConnection(database);
+        await conn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, conn);
+        if (name != null) cmd.Parameters.AddWithValue("@name", name);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) list.Add(read(r));
+        return list;
+    }
+
+    /// <summary>Opens a first connection (the Entra sign-in occurs here) and loads the list of databases.</summary>
     public async Task ConnectAsync(CancellationToken ct = default)
     {
         await using (var conn = CreateConnection())
@@ -68,8 +84,8 @@ public sealed class ServerSession
     }
 
     /// <summary>
-    /// Updates the database list in place (adds new, removes dropped), so a database picked
-    /// in the toolbar stays selected. The explorer calls this whenever it lists databases.
+    /// Updates the list of databases in place (adds new databases, removes dropped databases). Thus, the database selected
+    /// in the toolbar stays selected. The explorer calls this each time that it shows a list of databases.
     /// </summary>
     public void SetDatabases(IEnumerable<Metadata.DatabaseInfo> databases)
     {

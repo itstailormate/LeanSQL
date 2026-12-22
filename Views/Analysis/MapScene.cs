@@ -10,19 +10,19 @@ public enum MapColumns { NamesOnly, Keys, All }
 
 public enum MapLineKind { Real, Dashed, Guessed }
 
-/// <summary>One table box: header, then the rows shown (key and FK marks), at its place on the map.</summary>
+/// <summary>One table box: the header, then the visible rows (key and FK marks), at its position on the map.</summary>
 public sealed record MapBox(int Id, Rect Rect, string Title, IReadOnlyList<MapRow> Rows);
 
 public sealed record MapRow(int ColumnId, string Name, string Marks);
 
-/// <summary>A cubic line from the child (Start, where the crow's foot goes) to the parent (End); <see cref="Guess"/> is set
-/// for a guessed link (which also gives it its label).</summary>
+/// <summary>A cubic line from the child (Start, where the crow's foot is) to the parent (End). <see cref="Guess"/> is set
+/// for a guessed link (it also gives the link its label).</summary>
 public sealed record MapLine(int ChildId, int ParentId, Point Start, Point C1, Point C2, Point End, MapLineKind Kind, bool Self,
     GuessedLink? Guess)
 {
     public string? Label => Guess is { } g ? $"guessed · {g.Score}%" : null;
 
-    /// <summary>+1 when the line leaves the child box to the right, −1 to the left.</summary>
+    /// <summary>+1 if the line goes out of the child box to the right, −1 if it goes to the left.</summary>
     public double StartDirection => C1.X >= Start.X ? 1 : -1;
     public double EndDirection => C2.X >= End.X ? 1 : -1;
 
@@ -32,7 +32,7 @@ public sealed record MapLine(int ChildId, int ParentId, Point Start, Point C1, P
 
 public sealed record MapCaption(string Text, Point At);
 
-/// <summary>Everything the schema map draws, in map coordinates (zoom 1). The screen and the SVG export both draw this.</summary>
+/// <summary>All items that the schema map draws, in map coordinates (zoom 1). The screen and the SVG export both draw this.</summary>
 public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapLine> Lines, IReadOnlyList<MapCaption> Captions)
 {
     public const double BoxWidth = 210, HeaderHeight = 26, RowHeight = 18, BoxPadding = 6;
@@ -40,7 +40,10 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
 
     public static MapScene Empty { get; } = new(new Size(0, 0), [], [], []);
 
-    /// <summary>Places the layout's groups (top to bottom, layers left to right) and, if asked, the No links tables below.</summary>
+    /// <summary>
+    /// Puts the groups of the layout (from top to bottom, with layers from left to right) and, if requested, the No
+    /// links tables below them.
+    /// </summary>
     public static MapScene Build(DatabasePicture p, SchemaLayout layout, MapColumns columns, IReadOnlyList<GuessedLink> guessed, bool showNoLinks)
     {
         var keys = new BoxKeys(
@@ -128,7 +131,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
         return new MapBox(id, new Rect(at.X, at.Y, BoxWidth, height), t.FullName, rows);
     }
 
-    /// <summary>The y of a column's row in a box, or the header's middle when the row isn't shown.</summary>
+    /// <summary>The y position of the row of a column in a box, or the middle of the header if the row is not visible.</summary>
     public static double RowY(MapBox box, int columnId)
     {
         for (var i = 0; i < box.Rows.Count; i++)
@@ -164,8 +167,8 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
     public const double MaxPngPixels = 40_000_000, MaxPngSide = 16_000;
 
     /// <summary>
-    /// The PNG export's scale: 1 when the map fits, otherwise what brings it within <see cref="MaxPngPixels"/> (about 160 MB
-    /// of bitmap) and <see cref="MaxPngSide"/> on a side, so a huge map can't exhaust memory.
+    /// The scale of the PNG export: 1 if the map fits. If not, the scale that keeps it in <see cref="MaxPngPixels"/> (approximately 160 MB
+    /// of bitmap) and <see cref="MaxPngSide"/> on each side. Thus, a very large map cannot use all the memory.
     /// </summary>
     public static double PngScale(Size size) =>
         Math.Min(1, Math.Min(MaxPngSide / Math.Max(1, Math.Max(size.Width, size.Height)),
@@ -173,7 +176,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
 
     // ───────────────────────────── SVG ─────────────────────────────
 
-    /// <summary>The map as a standalone SVG (light colours, for documents and printing).</summary>
+    /// <summary>The map as a standalone SVG (light colours, for documents and for printing).</summary>
     public string ToSvg()
     {
         var inv = CultureInfo.InvariantCulture;
@@ -212,7 +215,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
         return sb.ToString();
     }
 
-    /// <summary>The "many" end at the child: three short strokes fanning into the box edge.</summary>
+    /// <summary>The "many" end at the child: three short strokes that spread out to the box edge.</summary>
     public static IEnumerable<(Point A, Point B)> CrowsFoot(MapLine l)
     {
         var d = l.StartDirection;

@@ -6,8 +6,8 @@ using LeanSQL.Services;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// A box that records a keyboard shortcut: click it, press the keys. Backspace or Delete clears it,
-/// Esc leaves it as it was. Shows the shortcut, or "—" when there is none.
+/// A box that records a keyboard shortcut: click it, then push the keys. Backspace or Delete clears it.
+/// Esc keeps the previous value. The box shows the shortcut, or "—" if there is no shortcut.
 /// </summary>
 public sealed class ShortcutBox : TextBox
 {
@@ -24,7 +24,10 @@ public sealed class ShortcutBox : TextBox
         Show();
     }
 
-    /// <summary>A shortcut was pressed (null: cleared). The owner decides whether to keep it and calls <see cref="SetShortcut"/>.</summary>
+    /// <summary>
+    /// The user pushed a shortcut (null: cleared). The owner decides if it keeps the shortcut, and calls
+    /// <see cref="SetShortcut"/>.
+    /// </summary>
     public event EventHandler<Shortcut?>? Captured;
 
     public void SetShortcut(Shortcut? value)
@@ -38,7 +41,7 @@ public sealed class ShortcutBox : TextBox
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var mods = Keyboard.Modifiers;
-        if (e.Key == Key.Tab && mods is ModifierKeys.None or ModifierKeys.Shift) return; // keep Tab moving between boxes
+        if (e.Key == Key.Tab && mods is ModifierKeys.None or ModifierKeys.Shift) return; // let Tab move between boxes
         e.Handled = true;
 
         if (e.Key == Key.Escape && mods == ModifierKeys.None)
@@ -54,7 +57,7 @@ public sealed class ShortcutBox : TextBox
         }
         if (Shortcut.From(e) is not { } pressed)
         {
-            // A modifier on its own: show what's held so far.
+            // A modifier alone: show the keys that the user holds now.
             Text = new Shortcut(Key.None, mods).ToString().Replace("None", "…");
             return;
         }
@@ -62,7 +65,7 @@ public sealed class ShortcutBox : TextBox
         Done();
     }
 
-    /// <summary>Hands the focus back to the window, so the box shows its shortcut again.</summary>
+    /// <summary>Gives the focus back to the window. Then the box shows its shortcut again.</summary>
     private void Done()
     {
         var scope = FocusManager.GetFocusScope(this);

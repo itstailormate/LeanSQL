@@ -7,9 +7,9 @@ using System.Windows.Media;
 namespace LeanSQL.Views.Editing;
 
 /// <summary>
-/// The autocomplete list: a themed popup under the word being typed, with a side panel describing
-/// the selected entry (a function's syntax, where a column comes from). It never takes the keyboard
-/// focus; <see cref="SqlCompletion"/> moves the selection and inserts.
+/// The autocomplete list: a themed popup below the word that the user types, with a side panel that describes
+/// the selected entry (the syntax of a function, the source of a column). It never takes the keyboard
+/// focus. <see cref="SqlCompletion"/> moves the selection and inserts the entry.
 /// </summary>
 public sealed class CompletionPopup
 {
@@ -48,27 +48,27 @@ public sealed class CompletionPopup
         };
     }
 
-    /// <summary>An entry was double-clicked.</summary>
+    /// <summary>The user double-clicked an entry.</summary>
     public event EventHandler<CompletionEntry>? Chosen;
 
     public bool IsOpen => _popup.IsOpen;
     public CompletionEntry? Selected => _list.SelectedItem as CompletionEntry;
 
-    /// <summary>Shows the entries at a spot of the target (the word's bottom-left corner), the first one selected.</summary>
+    /// <summary>Shows the entries at a point of the target (the bottom-left corner of the word), with the first entry selected.</summary>
     public void Show(IReadOnlyList<CompletionEntry> entries, Point at)
     {
         var keep = Selected;
         _list.ItemsSource = entries;
         _list.SelectedItem = keep != null && entries.Contains(keep) ? keep : entries.FirstOrDefault();
         _list.ScrollIntoView(_list.SelectedItem);
-        _popup.HorizontalOffset = at.X - 26; // the kind mark sits left of the text
+        _popup.HorizontalOffset = at.X - 26; // the type mark is to the left of the text
         _popup.VerticalOffset = at.Y + 2;
         _popup.IsOpen = true;
     }
 
     public void Hide() => _popup.IsOpen = false;
 
-    /// <summary>Moves the selection by <paramref name="by"/> entries (a page is about 12), stopping at the ends.</summary>
+    /// <summary>Moves the selection by <paramref name="by"/> entries (a page is approximately 12). It stops at the ends.</summary>
     public void Move(int by)
     {
         if (_list.Items.Count == 0) return;
@@ -99,7 +99,7 @@ public sealed class CompletionPopup
         _detail.Child = panel;
     }
 
-    /// <summary>A compact, themed list: not focusable, so the editor keeps the caret.</summary>
+    /// <summary>A compact, themed list. It cannot get the focus. Thus, the editor keeps the caret.</summary>
     private const string ListXaml = """
         <ListBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

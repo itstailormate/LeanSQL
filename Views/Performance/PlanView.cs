@@ -7,16 +7,15 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using LeanSQL.Services.Plans;
-using Microsoft.Win32;
 using Path = System.Windows.Shapes.Path;
 
 namespace LeanSQL.Views.Performance;
 
 /// <summary>
-/// The Execution plan tab: a summary bar (statement picker when there are several), a missing-index banner,
-/// the plan drawn right to left (arrow width = rows, cost bar per operator, warnings) and, on the right, the
-/// selected operator's details and the "worth a look" list. Ctrl+wheel zooms; dragging the empty canvas (or with
-/// the middle button, anywhere) moves the plan around.
+/// The Execution plan tab: a summary bar (with a statement picker if there is more than one statement), a missing-index banner,
+/// the plan drawn from right to left (arrow width = rows, a cost bar for each operator, warnings) and, on the right, the
+/// details of the selected operator and the "worth a look" list. Ctrl+wheel zooms. Drag the empty canvas (or drag with
+/// the middle button at any position) to move the plan.
 /// </summary>
 public sealed class PlanView : Grid
 {
@@ -52,7 +51,7 @@ public sealed class PlanView : Grid
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(actions, Dock.Right);
         actions.Children.Add(SmallButton("Save .sqlplan", SavePlan, "Save the plan as a .sqlplan file (opens in SSMS too)"));
-        actions.Children.Add(SmallButton("Copy XML", () => SetClipboard(_current?.DocumentXml), "Copy the plan's XML"));
+        actions.Children.Add(SmallButton("Copy XML", () => ClipboardText.Copy(_current?.DocumentXml), "Copy the plan's XML"));
         bar.Children.Add(actions);
         bar.Children.Add(_title);
         bar.Children.Add(_statements);
@@ -82,7 +81,7 @@ public sealed class PlanView : Grid
             Content = _canvas
         };
         _scroller.SetResourceReference(Control.BackgroundProperty, "Lean.CanvasBrush");
-        DragPan.SetEnabled(_scroller, true); // middle button anywhere, or left button on the empty canvas, moves the plan around
+        DragPan.SetEnabled(_scroller, true); // the middle button at any position, or the left button on the empty canvas, moves the plan
         _scroller.PreviewMouseWheel += (_, e) =>
         {
             if (Keyboard.Modifiers != ModifierKeys.Control) return;
@@ -103,7 +102,7 @@ public sealed class PlanView : Grid
         Children.Add(sideHost);
     }
 
-    /// <summary>Shows the plans of a run (or a note when none came back).</summary>
+    /// <summary>Shows the plans of a run (or a note if there are no plans).</summary>
     public void Show(IReadOnlyList<PlanStatement> plans)
     {
         _plans = plans;
@@ -123,10 +122,10 @@ public sealed class PlanView : Grid
             return;
         }
 
-        // Start on the most expensive statement: that's usually the one to look at.
+        // Start on the most expensive statement. Usually it is the statement to examine.
         var start = plans.Select((p, i) => (p, i)).OrderByDescending(x => x.p.Cost).First().i;
         _statements.SelectedIndex = start;
-        ShowStatement(plans[start]); // no-op if SelectionChanged already showed it
+        ShowStatement(plans[start]); // does nothing if SelectionChanged already showed it
     }
 
     private void ShowStatement(PlanStatement plan)
@@ -157,7 +156,7 @@ public sealed class PlanView : Grid
             var row = new DockPanel();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(buttons, Dock.Right);
-            buttons.Children.Add(SmallButton("Copy CREATE INDEX", () => SetClipboard(index.CreateStatement()),
+            buttons.Children.Add(SmallButton("Copy CREATE INDEX", () => ClipboardText.Copy(index.CreateStatement()),
                 "Copy a CREATE INDEX for it. Check it first: an index speeds up reads and slows down writes."));
             buttons.Children.Add(SmallButton("Open in new query", () => OpenInNewQuery?.Invoke(this, index.CreateStatement()), null));
             row.Children.Add(buttons);
@@ -181,14 +180,17 @@ public sealed class PlanView : Grid
 
     // ───────────────────────────── drawing ─────────────────────────────
 
-    /// <summary>Draws the plan: boxes where <see cref="PlanLayout"/> puts them, arrows from each input to its parent.</summary>
+    /// <summary>
+    /// Draws the plan: the boxes at the positions from <see cref="PlanLayout"/>, and arrows from each input to its
+    /// parent.
+    /// </summary>
     private void Draw(PlanStatement plan)
     {
         _canvas.Children.Clear();
         _boxes.Clear();
         if (plan.Root is not { } root) return;
 
-        // Measure every box first: heights differ (warnings, actual rows).
+        // Measure all boxes first, because their heights are different (warnings, actual rows).
         foreach (var op in root.SelfAndDescendants())
         {
             var box = OperatorBox(op);
@@ -198,7 +200,7 @@ public sealed class PlanView : Grid
 
         var places = PlanLayout.Arrange(root, op => _boxes[op].DesiredSize.Height, BoxWidth, ColumnGap, RowGap, Margin0);
 
-        // Arrows first (under the boxes): from each input's left edge to its parent's right edge, width by rows.
+        // Arrows first (below the boxes): from the left edge of each input to the right edge of its parent. The width shows the rows.
         var maxRows = Math.Max(1, root.SelfAndDescendants().Max(o => o.Rows));
         foreach (var op in root.SelfAndDescendants())
         {
@@ -222,7 +224,7 @@ public sealed class PlanView : Grid
                 line.SetResourceReference(Shape.StrokeProperty, child.CostShare >= 0.4 ? "Lean.ErrorBrush" : "Lean.LineStrongBrush");
                 _canvas.Children.Add(line);
 
-                var label = new TextBlock { Text = PlanFormat.Rows(child.Rows), FontSize = 10.5, IsHitTestVisible = false }; // clicks fall through to the canvas (pan)
+                var label = new TextBlock { Text = PlanFormat.Rows(child.Rows), FontSize = 10.5, IsHitTestVisible = false }; // clicks go through to the canvas (pan)
                 label.SetResourceReference(TextBlock.ForegroundProperty, child.CostShare >= 0.4 ? "Lean.ErrorBrush" : "Lean.MutedBrush");
                 Canvas.SetLeft(label, midX + 4);
                 Canvas.SetTop(label, y2 - 16 - thickness / 2);
@@ -265,7 +267,7 @@ public sealed class PlanView : Grid
         cost.Children.Add(new Grid { Children = { track, fill } });
         panel.Children.Add(cost);
 
-        // Rows: estimated vs actual, with the misestimate when it's large
+        // Rows: estimated compared with actual, with the misestimate if it is large
         var off = op.Misestimate ?? 0;
         var rows = op.ActualRows is { } actual
             ? (off >= 10
@@ -399,22 +401,10 @@ public sealed class PlanView : Grid
         return one.Length <= max ? one : one[..(max - 1)] + "…";
     }
 
-    private static void SetClipboard(string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return;
-        try { Clipboard.SetText(text); }
-        catch (System.Runtime.InteropServices.COMException) { /* clipboard busy; the user can retry */ }
-    }
-
     private void SavePlan()
     {
         if (_current is not { } plan) return;
-        var dialog = new SaveFileDialog { Filter = "Execution plan (*.sqlplan)|*.sqlplan", FileName = "plan.sqlplan" };
-        if (dialog.ShowDialog() != true) return;
-        try { File.WriteAllText(dialog.FileName, plan.DocumentXml, new UTF8Encoding(false)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Warning, "Couldn't save the plan", ex.Message);
-        }
+        FileExport.Save(this, "Execution plan (*.sqlplan)|*.sqlplan", "plan.sqlplan", "Couldn't save the plan",
+            path => File.WriteAllText(path, plan.DocumentXml, new UTF8Encoding(false)));
     }
 }

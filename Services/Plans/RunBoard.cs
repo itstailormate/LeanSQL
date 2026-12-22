@@ -6,35 +6,38 @@ public sealed class BoardRun
     public required int QueryId { get; init; }
     public required string QueryName { get; init; }
 
-    /// <summary>1, 2, 3 … per query.</summary>
+    /// <summary>1, 2, 3 … for each query.</summary>
     public required int Number { get; init; }
 
     public required string Sql { get; init; }
 
-    /// <summary><see cref="Sql"/> with whitespace squashed: computed once, compared often (every cell of every redraw).</summary>
+    /// <summary>
+    /// <see cref="Sql"/> with less whitespace. The app calculates it one time and compares it often (each cell of each
+    /// redraw).
+    /// </summary>
     public required string SqlKey { get; init; }
 
-    /// <summary>The SQL differs from the query's previous run on the board.</summary>
+    /// <summary>The SQL is different from the previous run of the query on the board.</summary>
     public required bool SqlChanged { get; init; }
 
     public required ClientStatistics Stats { get; init; }
 
-    /// <summary>STATISTICS IO / TIME (Detailed runs only).</summary>
+    /// <summary>STATISTICS IO / TIME (only Detailed runs).</summary>
     public IoStatistics? Io { get; init; }
 
     public RunMode Mode => Stats.Mode;
     public bool IsDetailed => Io != null;
 
-    /// <summary>Total logical reads over all tables (Detailed runs only).</summary>
+    /// <summary>The total logical reads for all tables (only Detailed runs).</summary>
     public long? LogicalReads => Io?.Tables.Sum(t => t.LogicalReads + t.LobLogicalReads);
 }
 
-/// <summary>A query's runs on the board, as the Client statistics tab shows them (oldest → newest).</summary>
+/// <summary>The runs of a query on the board, as the Client statistics tab shows them (oldest → newest).</summary>
 public sealed record BoardGroup(int QueryId, string Name, bool IsCurrent, bool IsClosed, IReadOnlyList<BoardRun> Runs);
 
 /// <summary>
-/// The Client statistics board: Performance Analyzer runs from every tab, for the session (not saved). Each tab
-/// is a "query", its runs numbered from 1. Holds the last <see cref="Capacity"/> runs; the oldest go first.
+/// The Client statistics board: Performance Analyzer runs from all tabs, for the session (not saved). Each tab
+/// is a "query". The run numbers of a query start at 1. The board keeps the last <see cref="Capacity"/> runs. The oldest runs go first.
 /// </summary>
 public static class RunBoard
 {
@@ -42,14 +45,14 @@ public static class RunBoard
 
     private static readonly List<BoardRun> Runs = new();
     private static readonly HashSet<int> Closed = new();
-    private static readonly Dictionary<int, int> LastNumber = new(); // numbering survives runs falling off the board
+    private static readonly Dictionary<int, int> LastNumber = new(); // the numbers continue when runs go off the board
     private static readonly object Gate = new();
     private static int _nextQueryId;
 
-    /// <summary>A run was added or removed, a query closed, or the board was reset (raised on the caller's thread).</summary>
+    /// <summary>A run was added or removed, a query closed, or the board was reset. This occurs on the thread of the caller.</summary>
     public static event EventHandler? Changed;
 
-    /// <summary>An id for a new query (a results panel); its runs are grouped under it.</summary>
+    /// <summary>An ID for a new query (a results panel). The board groups the runs of the query under it.</summary>
     public static int NewQueryId() => Interlocked.Increment(ref _nextQueryId);
 
     public static BoardRun Add(int queryId, string queryName, string sql, ClientStatistics stats, IoStatistics? io)
@@ -85,12 +88,12 @@ public static class RunBoard
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>The query's tab closed: its runs stay, labelled "(closed)".</summary>
+    /// <summary>The tab of the query closed. Its runs stay, with the label "(closed)".</summary>
     public static void QueryClosed(int queryId)
     {
         lock (Gate)
         {
-            // Only queries with runs on the board need remembering; Reset forgets them.
+            // The board must keep only queries with runs on the board. Reset removes them.
             if (!Runs.Any(r => r.QueryId == queryId)) return;
             Closed.Add(queryId);
         }
@@ -108,7 +111,7 @@ public static class RunBoard
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>The board by query: the current query first, then the others by their latest run.</summary>
+    /// <summary>The board by query: the current query first, then the other queries by their latest run.</summary>
     public static List<BoardGroup> Groups(int currentQueryId)
     {
         lock (Gate)
@@ -121,19 +124,23 @@ public static class RunBoard
         }
     }
 
-    /// <summary>Same SQL, ignoring whitespace differences (re-indenting isn't an edit).</summary>
+    /// <summary>True if the SQL is the same. Whitespace differences are ignored (a new indent is not an edit).</summary>
     public static bool SameSql(string a, string b) => Squash(a) == Squash(b);
 
     internal static string Squash(string sql) => string.Join(" ", sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }
 
 /// <summary>
-/// The board's comparison rules, pure: which earlier run a run is compared with (for ▲ / ▼), and which runs a
-/// query's average covers. <paramref name="acrossSqlChanges"/> is the Settings switch "Compare runs across SQL changes".
+/// The comparison rules of the board. They have no side effects. They tell which earlier run a run is compared with
+/// (for ▲ / ▼), and which runs
+/// the average of a query includes. <paramref name="acrossSqlChanges"/> is the Settings switch "Compare runs across SQL changes".
 /// </summary>
 public static class BoardRules
 {
-    /// <summary>The run this one is compared with: the query's previous run (the previous Detailed one for server numbers).</summary>
+    /// <summary>
+    /// The run that this run is compared with: the previous run of the query (the previous Detailed run for server
+    /// numbers).
+    /// </summary>
     public static BoardRun? ComparedWith(BoardGroup group, BoardRun run, bool acrossSqlChanges, bool serverNumbers)
     {
         var index = -1;
@@ -148,7 +155,10 @@ public static class BoardRules
         return null;
     }
 
-    /// <summary>The runs a query's average covers: all of them, or (switch off) those since its SQL last changed.</summary>
+    /// <summary>
+    /// The runs that the average of a query includes: all runs, or (if the switch is off) the runs after the last
+    /// change to its SQL.
+    /// </summary>
     public static IReadOnlyList<BoardRun> Averaged(BoardGroup group, bool acrossSqlChanges)
     {
         if (acrossSqlChanges || group.Runs.Count == 0) return group.Runs;
@@ -158,7 +168,7 @@ public static class BoardRules
         return group.Runs.Skip(start).ToList();
     }
 
-    /// <summary>▲ / ▼ when a number moved by more than 10% (and by a meaningful amount); null otherwise.</summary>
+    /// <summary>▲ / ▼ if a number changed by more than 10% (and by an important quantity). If not, null.</summary>
     public static bool? Faster(double now, double before, double minimumChange)
     {
         if (before <= 0 || Math.Abs(now - before) < minimumChange || Math.Abs(now - before) / before <= 0.1) return null;

@@ -9,8 +9,9 @@ public sealed record CheckLinkResult(int Sampled, int Found)
 }
 
 /// <summary>
-/// Check this link: of the first <see cref="SampleSize"/> non-NULL values of a guessed link's child column, how many exist
-/// in the parent key. First values, not distinct ones: DISTINCT could force a full scan of a big fact table.
+/// Check this link. The check takes the first <see cref="SampleSize"/> non-NULL values of the child column of a guessed
+/// link, and counts how many are
+/// in the parent key. It uses the first values, not distinct values, because DISTINCT can cause a full scan of a large fact table.
 /// </summary>
 public static class CheckLink
 {
@@ -25,9 +26,11 @@ public static class CheckLink
         var childColumn = child.Column(link.ChildColumn)!;
         var col = Metadata.Quote(childColumn.Name);
         var key = Metadata.Quote(parent.Column(link.ParentColumn)!.Name);
-        // Two text columns with different collations can't be compared directly (error 468); compare both in the database's.
-        // OUTER APPLY + TOP (1): SQL Server refuses an aggregate over EXISTS (error 130), and a parent key that repeats
-        // (history tables keyed on EndDate + ID) must still count each value once.
+        // You cannot compare two text columns with different collations directly (error 468). Compare the two in the
+        // collation of the database.
+        // Use OUTER APPLY + TOP (1). SQL Server does not accept an aggregate over EXISTS (error 130). Also, if a
+        // parent key occurs more than one time
+        // (history tables with a key on EndDate + ID), the check must count each value only one time.
         var collate = TextTypes.Contains(childColumn.DataType) ? " COLLATE DATABASE_DEFAULT" : "";
         return $"""
             WITH v AS (
@@ -43,7 +46,7 @@ public static class CheckLink
             """;
     }
 
-    /// <summary>"987 of the first 1,000 values found in Orders.ID · 98.7%", or that the column had no values to check.</summary>
+    /// <summary>"987 of the first 1,000 values found in Orders.ID · 98.7%", or a message that the column had no values to check.</summary>
     public static string Describe(DatabasePicture p, GuessedLink link, CheckLinkResult r)
     {
         var child = p.Table(link.ChildId)!;
