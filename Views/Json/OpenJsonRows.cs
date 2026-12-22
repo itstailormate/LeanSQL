@@ -43,10 +43,7 @@ public sealed class KeyRow(KeyColumn column, Action changed) : ChoiceRow(changed
     /// <summary>The items that have a value for the key: "100%", or "71%, else NULL".</summary>
     public string Share => IsAlwaysThere ? "100%" : column.Found * 100L < column.Items ? "<1%, else NULL" : $"{column.Found * 100L / column.Items}%, else NULL";
 
-    /// <summary>The first type of the list is the guess. Thus, the list must not follow the selected type.</summary>
-    public IReadOnlyList<string> Types => _types ??= TypeGuess.Choices(column.Type);
-
-    private IReadOnlyList<string>? _types;
+    public IReadOnlyList<string> Types => column.Types;
 
     public bool Take
     {

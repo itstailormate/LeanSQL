@@ -44,7 +44,7 @@ public sealed record ArrayKeys(IReadOnlyList<LevelKeys> Levels, bool HasBadJson,
     /// The root of a JSON text. Null if OPENJSON does not accept the text. The parse is strict, the same as in SQL Server.
     /// The method does not dispose the document, because the samples use it. The garbage collector releases it later.
     /// </summary>
-    private static JsonElement? Parse(string text)
+    internal static JsonElement? Parse(string text)
     {
         try
         {

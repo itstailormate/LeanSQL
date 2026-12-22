@@ -1,0 +1,64 @@
+using System.Text.Json;
+using LeanSQL.Builder.OpenJson;
+using Xunit;
+
+namespace LeanSQL.Tests;
+
+/// <summary>What the writer reads for a selected value of the JSON viewer: a list, or the fields of an object.</summary>
+public class JsonTargetTests
+{
+    private static string?[] At(params string?[] segments) => segments;
+
+    /// <summary>"kind: paths | picked", for example "object: $.payment | $.price".</summary>
+    private static string Describe(string?[] segments, JsonValueKind kind)
+    {
+        var target = JsonTarget.For(segments, kind);
+        var place = target switch
+        {
+            ListTarget list => "list: " + string.Join(" ", list.Levels.Select(l => l.Path)),
+            ObjectTarget o => "object: " + JsonPaths.Of(o.Members),
+            _ => "nothing"
+        };
+        if (target?.Pick is not { } pick) return place;
+        Assert.True(pick.WithNested);
+        return $"{place} | {Assert.Single(pick.Paths)}";
+    }
+
+    [Fact]
+    public void Target_array() => Assert.Equal("list: $.orders", Describe(At("orders"), JsonValueKind.Array));
+
+    [Fact]
+    public void Target_object() => Assert.Equal("object: $.lab.payment", Describe(At("lab", "payment"), JsonValueKind.Object));
+
+    [Fact]
+    public void Target_root_object() => Assert.Equal("object: $", Describe(At(), JsonValueKind.Object));
+
+    [Fact]
+    public void Target_field() => Assert.Equal("object: $.lab.payment | $.price", Describe(At("lab", "payment", "price"), JsonValueKind.Number));
+
+    [Fact]
+    public void Target_null_field() => Assert.Equal("object: $.payment | $.cards", Describe(At("payment", "cards"), JsonValueKind.Null));
+
+    [Fact]
+    public void Target_field_of_the_root() => Assert.Equal("object: $ | $.id", Describe(At("id"), JsonValueKind.Number));
+
+    [Fact]
+    public void Target_item_of_a_list() => Assert.Equal("list: $.orders", Describe(At("orders", null), JsonValueKind.Object));
+
+    [Fact]
+    public void Target_object_in_a_list() =>
+        Assert.Equal("list: $.orders | $.customer", Describe(At("orders", null, "customer"), JsonValueKind.Object));
+
+    [Fact]
+    public void Target_field_in_the_inner_list() =>
+        Assert.Equal("list: $.orders $.prompts | $.a.b", Describe(At("orders", null, "prompts", null, "a", "b"), JsonValueKind.String));
+
+    [Fact]
+    public void Target_plain_item() => Assert.Equal("list: $.ids", Describe(At("ids", null), JsonValueKind.Number));
+
+    [Fact]
+    public void Target_list_in_a_list() => Assert.Equal("list: $.a $", Describe(At("a", null, null), JsonValueKind.Object));
+
+    [Fact]
+    public void Target_root_value() => Assert.Equal("nothing", Describe(At(), JsonValueKind.Number));
+}

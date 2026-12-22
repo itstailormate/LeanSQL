@@ -6,25 +6,25 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views.Json;
 
 /// <summary>
-/// The OPENJSON writer: the keys of an array as columns, the SQL that reads them, and a preview. The rules are in
-/// <see cref="OpenJsonQuery"/> and <see cref="OpenJsonSql"/>. This window only shows the choices and changes them.
+/// The JSON writer: the keys of an array or an object as columns, the SQL that reads them, and a preview. The rules are in
+/// <see cref="JsonQuery"/>. This window only shows the choices and changes them.
 /// </summary>
 public partial class OpenJsonWindow : Window
 {
-    private readonly OpenJsonQuery _query;
+    private readonly JsonQuery _query;
     private readonly Subscriptions _events = new();
     private readonly List<KeptRow> _kept;
     private readonly bool _ready;
     private bool _paused; // many choices change together: write the SQL one time, after them
     private string _sql = "";
 
-    public OpenJsonWindow(ServerSession session, string database, string column, OpenJsonQuery query)
+    public OpenJsonWindow(ServerSession session, string database, string column, JsonQuery query)
     {
         InitializeComponent();
         Theme.Attach(this);
         Session = session;
         _query = query;
-        Title = $"Read {string.Join(" → ", query.Levels.Where(l => l.Level.Members.Count > 0).Select(l => l.Level.Name).Prepend(column))} as rows — LeanSQL";
+        Title = query.Title(column);
 
         SqlEditor.Configure(SqlView);
         _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(SqlView));
@@ -33,8 +33,8 @@ public partial class OpenJsonWindow : Window
         Results.StateChanged += (_, _) => UpdateActions();
 
         KeptList.ItemsSource = _kept = query.Kept.Select(k => new KeptRow(k, WriteSql)).ToList();
-        LevelList.ItemsSource = Levels();
-        NoteList.ItemsSource = Notes();
+        LevelList.ItemsSource = query.Lists.Select(l => new LevelRows(l.Heading, l.Keys.Select(k => new KeyRow(k, WriteSql)).ToList())).ToList();
+        NoteList.ItemsSource = query.Notes;
         Closed += (_, _) =>
         {
             _events.Dispose();
@@ -54,33 +54,6 @@ public partial class OpenJsonWindow : Window
     /// <summary>The SQL to open in Visual Query. The main window closes the writer if Visual Query can open the SQL.</summary>
     public event EventHandler<string>? VisualQueryRequested;
 
-    /// <summary>The selected array first, then the arrays around it. An outer array without other keys does not show.</summary>
-    private List<LevelRows> Levels()
-    {
-        var levels = new List<LevelRows>();
-        for (var i = _query.Levels.Count - 1; i >= 0; i--)
-        {
-            var (level, keys) = _query.Levels[i];
-            var selected = i == _query.Levels.Count - 1;
-            if (!selected && keys.Count == 0) continue;
-            levels.Add(new LevelRows(selected ? $"Columns from each item of {level.Name}" : $"Columns from {level.Name} (outer level)",
-                keys.Select(k => new KeyRow(k, WriteSql)).ToList()));
-        }
-        return levels;
-    }
-
-    private List<string> Notes()
-    {
-        var notes = _query.Source.Notes.ToList();
-        if (_query.GuardJson) notes.Add("Some rows don't hold valid JSON. They count as rows without items.");
-        notes.Add(_query.Levels[^1].Keys.Count == 0
-            ? $"No keys found in the {Rows(_query.SampleRows)} LeanSQL looked at."
-            : $"Keys and types come from {Rows(_query.SampleRows)}. Check a type if other rows hold longer or different values.");
-        return notes;
-    }
-
-    private static string Rows(int count) => count == 1 ? "1 row" : $"{count:N0} rows";
-
     // ───────────────────────────── choices ─────────────────────────────
 
     /// <summary>A choice changed: write the SQL again, at the same scroll position.</summary>
@@ -88,7 +61,7 @@ public partial class OpenJsonWindow : Window
     {
         if (!_ready || _paused) return;
         var offset = SqlView.VerticalOffset;
-        _sql = OpenJsonSql.Write(_query);
+        _sql = _query.Write();
         SqlView.Text = _sql;
         SqlView.ScrollToVerticalOffset(offset);
         UpdateActions();
@@ -97,7 +70,7 @@ public partial class OpenJsonWindow : Window
     private void Empty_Checked(object sender, RoutedEventArgs e)
     {
         if (!_ready) return; // during InitializeComponent
-        _query.KeepEmpty = KeepEmpty.IsChecked == true;
+        _query.Option.IsOn = KeepEmpty.IsChecked == true;
         WriteSql();
     }
 

@@ -1,102 +1,66 @@
-using System.Text.Json;
-
 namespace LeanSQL.Builder.OpenJson;
-
-/// <summary>A column of the result of the user. <see cref="Keep"/> is true if the new query returns it.</summary>
-public sealed class KeptColumn
-{
-    public required string Name { get; init; }
-    public bool Keep { get; set; }
-}
-
-/// <summary>A key as a column of the new query. The user can change its name and type, and select it or not.</summary>
-public sealed class KeyColumn
-{
-    public required string Path { get; init; }
-    public required string DefaultName { get; init; }
-    public required string Name { get; set; }
-    public required string Type { get; set; }
-    public bool Take { get; set; }
-
-    /// <summary>One value of the key, as JSON text.</summary>
-    public required string Sample { get; init; }
-
-    /// <summary>The number of items that have a value for the key, of <see cref="Items"/>.</summary>
-    public int Found { get; init; }
-    public int Items { get; init; }
-}
 
 public sealed record QueryLevel(ArrayLevel Level, IReadOnlyList<KeyColumn> Keys);
 
-/// <summary>The choices of the user in the OPENJSON writer. <see cref="OpenJsonSql"/> makes the SQL from them. Pure.</summary>
-public sealed class OpenJsonQuery
+/// <summary>A query that reads the items of an array as rows. <see cref="OpenJsonSql"/> makes the SQL. Pure.</summary>
+public sealed class OpenJsonQuery : JsonQuery
 {
-    private const int SampleLength = 60;
-
-    public required SourceQuery Source { get; init; }
-
-    /// <summary>The index of the column that holds the JSON.</summary>
-    public required int JsonColumn { get; init; }
-
-    /// <summary>True if some rows do not hold JSON. Then the query reads only the rows that do.</summary>
-    public bool GuardJson { get; init; }
-
-    /// <summary>True: rows without items stay (OUTER APPLY). False: they go (CROSS APPLY).</summary>
-    public bool KeepEmpty { get; set; }
-
-    public required IReadOnlyList<KeptColumn> Kept { get; init; }
-
     /// <summary>From the outer array to the selected array.</summary>
     public required IReadOnlyList<QueryLevel> Levels { get; init; }
 
-    /// <summary>The number of rows that the keys and the types come from.</summary>
-    public int SampleRows { get; init; }
+    public override QueryOption Option { get; } = new("Rows without items", "Drop them · CROSS APPLY", "Keep them · OUTER APPLY");
 
-    public bool HasColumns => Kept.Any(k => k.Keep) || Levels.Any(l => l.Keys.Any(k => k.Take));
+    /// <summary>True: rows without items stay (OUTER APPLY). False: they go (CROSS APPLY).</summary>
+    public bool KeepEmpty
+    {
+        get => Option.IsOn;
+        set => Option.IsOn = value;
+    }
+
+    /// <summary>The selected array first, then the arrays around it. An outer array without other keys does not show.</summary>
+    public override IReadOnlyList<KeyList> Lists
+    {
+        get
+        {
+            var selected = Levels[^1];
+            return Levels.SkipLast(1).Reverse().Where(l => l.Keys.Count > 0)
+                .Select(l => new KeyList($"Columns from {l.Level.Name} (outer level)", l.Keys))
+                .Prepend(new KeyList($"Columns from each item of {selected.Level.Name}", selected.Keys)).ToList();
+        }
+    }
+
+    protected override IEnumerable<string> OwnNotes
+    {
+        get
+        {
+            if (GuardJson) yield return "Some rows don't hold valid JSON. They count as rows without items.";
+        }
+    }
+
+    public override string Title(string column) =>
+        $"Read {string.Join(" → ", Levels.Where(l => l.Level.Members.Count > 0).Select(l => l.Level.Name).Prepend(column))} as rows — LeanSQL";
+
+    public override string Write() => OpenJsonSql.Write(this);
 
     /// <param name="picked">The paths of the selected keys of the selected array. Null: all keys, but not the nested lists.</param>
-    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, IReadOnlyCollection<string>? picked) => new()
+    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, IReadOnlyCollection<string>? picked) =>
+        Create(source, jsonColumn, keys, picked == null ? null : new KeyPick(picked));
+
+    /// <param name="pick">The selected keys of the selected array. Null: all keys, but not the nested lists.</param>
+    public static OpenJsonQuery Create(SourceQuery source, int jsonColumn, ArrayKeys keys, KeyPick? pick) => new()
     {
         Source = source,
         JsonColumn = jsonColumn,
         GuardJson = keys.HasBadJson,
         SampleRows = keys.Rows,
-        Kept = source.Columns.Select((name, i) => new KeptColumn { Name = name, Keep = i != jsonColumn }).ToList(),
+        Kept = KeepAll(source, jsonColumn),
         Levels = keys.Levels.Select((level, i) => new QueryLevel(level.Level,
-            level.Keys.Select(k => Column(k, take: i == keys.Levels.Count - 1 && (picked?.Contains(k.Path) ?? !k.IsJson))).ToList())).ToList()
+            level.Keys.Select(k => Column(k, take: i == keys.Levels.Count - 1 && (pick?.Takes(k) ?? !k.IsJson))).ToList())).ToList()
     };
 
     private static KeyColumn Column(KeySample key, bool take)
     {
-        var name = NameFor(key.Members);
-        return new KeyColumn
-        {
-            Path = key.Path, DefaultName = name, Name = name, Type = TypeGuess.For(key), Take = take,
-            Sample = key.Values.Count == 0 ? "null" : Sample(key.Values[0]), Found = key.Found, Items = key.Items
-        };
-    }
-
-    private static string Sample(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.Array) return $"[ {value.GetArrayLength()} ] nested list";
-        var text = value.ValueKind == JsonValueKind.String ? $"\"{value.GetString()}\"" : value.GetRawText();
-        text = text.ReplaceLineEndings(" ");
-        return text.Length <= SampleLength ? text : text[..SampleLength] + "…";
-    }
-
-    /// <summary>question.code → QuestionCode. A plain value gets the name Value.</summary>
-    internal static string NameFor(IEnumerable<string> members)
-    {
-        var name = new System.Text.StringBuilder();
-        foreach (var member in members)
-        {
-            var start = true; // the first letter of each word gets upper case
-            foreach (var c in member)
-            {
-                if (char.IsLetterOrDigit(c) || c == '_') name.Append(start ? char.ToUpperInvariant(c) : c);
-                start = !char.IsLetterOrDigit(c);
-            }
-        }
-        return name.Length > 0 ? name.ToString() : "Value";
+        var type = TypeGuess.For(key);
+        return Column(key, type, TypeGuess.Choices(type), take);
     }
 }
