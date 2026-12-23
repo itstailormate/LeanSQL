@@ -108,7 +108,8 @@ public sealed class ConnectionProfile
         return host + instance;
     }
 
-    public string BuildConnectionString(string? password, string? database = null)
+    /// <param name="pooled">False: the connection really closes when the app closes it. The pool would keep it for some minutes.</param>
+    public string BuildConnectionString(string? password, string? database = null, bool pooled = true)
     {
         var b = new SqlConnectionStringBuilder
         {
@@ -124,6 +125,7 @@ public sealed class ConnectionProfile
                 ? SqlConnectionColumnEncryptionSetting.Enabled
                 : SqlConnectionColumnEncryptionSetting.Disabled,
             ApplicationName = "LeanSQL",
+            Pooling = pooled,
             ConnectTimeout = 15
         };
 

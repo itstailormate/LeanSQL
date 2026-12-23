@@ -8,6 +8,7 @@
 <tr><td>General</td><td>Queries are not saved automatically.</td><td>Save the query with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</td></tr>
 <tr><td>Connection</td><td>One connection for each server and login.</td><td>Open more query tabs. Each tab has its own session.</td></tr>
 <tr><td>Connection</td><td>Always Encrypted columns are read-only.</td><td>Use the application that owns the data.</td></tr>
+<tr><td>Query tab</td><td>If you close a tab that has an open transaction, SQL Server rolls it back. LeanSQL does not ask first.</td><td>Run <code>COMMIT</code> before you close the tab.</td></tr>
 <tr><td>Results</td><td>The grid shows 100,000 rows for each result by default.</td><td>Use Export CSV, or change the <a href="#settings">setting</a>.</td></tr>
 <tr><td>Results</td><td>A copy to the clipboard has a maximum of 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
 <tr><td>Results</td><td><code>geography</code>, <code>geometry</code> and <code>hierarchyid</code> show raw data.</td><td>Use <code>Column.ToString()</code> in the query.</td></tr>

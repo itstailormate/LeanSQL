@@ -73,7 +73,7 @@ public sealed class RunConnection : IDisposable
     {
         if (_conn is { State: ConnectionState.Open }) return _conn;
         Close();
-        var conn = _session.CreateConnection(Database);
+        var conn = _session.CreateTabConnection(Database);
         try
         {
             await conn.OpenAsync(ct);

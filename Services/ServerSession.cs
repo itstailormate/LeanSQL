@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
 
-/// <summary>A server that the user is connected to. It gives pooled connections for each database.</summary>
+/// <summary>A server that the user is connected to. It gives the connections for each database.</summary>
 public sealed class ServerSession
 {
     private readonly string? _password;
@@ -43,9 +43,18 @@ public sealed class ServerSession
     /// </summary>
     public static bool CannotSwitchDatabase(SqlException ex) => ex.Number == 40508;
 
-    public SqlConnection CreateConnection(string? database = null)
+    /// <summary>A pooled connection for the queries of the app itself, which leave nothing open.</summary>
+    public SqlConnection CreateConnection(string? database = null) => Create(database, pooled: true);
+
+    /// <summary>
+    /// The connection for the scripts of one tab. It is not from the pool. The pool keeps a closed connection for some minutes, together
+    /// with an open transaction, its locks and its #temp tables. This one really closes with its tab, and SQL Server rolls back.
+    /// </summary>
+    public SqlConnection CreateTabConnection(string database) => Create(database, pooled: false);
+
+    private SqlConnection Create(string? database, bool pooled)
     {
-        var conn = new SqlConnection(Profile.BuildConnectionString(_password, database));
+        var conn = new SqlConnection(Profile.BuildConnectionString(_password, database, pooled));
         if (_entraToken != null) conn.AccessTokenCallback = _entraToken;
         return conn;
     }

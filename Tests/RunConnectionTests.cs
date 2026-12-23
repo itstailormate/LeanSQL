@@ -1,5 +1,6 @@
 using LeanSQL.Models;
 using LeanSQL.Services;
+using Microsoft.Data.SqlClient;
 using Xunit;
 
 namespace LeanSQL.Tests;
@@ -17,6 +18,17 @@ public class RunConnectionTests
         Assert.Equal("Shop", connection.Database);
         await connection.UseDatabaseAsync("Sales", CancellationToken.None);
         Assert.Equal("Sales", connection.Database);
+    }
+
+    /// <summary>The pool would keep the open transaction and the #temp tables of a closed tab.</summary>
+    [Fact]
+    public void The_connection_of_a_tab_is_not_from_the_pool()
+    {
+        var session = new ServerSession(new ConnectionProfile { Server = "sqlserver01" }, null);
+        using var tab = session.CreateTabConnection("Shop");
+        using var app = session.CreateConnection("Shop");
+        Assert.False(new SqlConnectionStringBuilder(tab.ConnectionString).Pooling);
+        Assert.True(new SqlConnectionStringBuilder(app.ConnectionString).Pooling);
     }
 
     [Fact]
