@@ -1,0 +1,50 @@
+# Puts the user documentation on GitHub Pages: https://itstailormate.github.io/LeanSQL/
+# The source is the same as in the app (Resources/Documentation). Thus, the website and F1 always show the same pages.
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Resources/Documentation/**'
+      - '.github/workflows/documentation.yml'
+  workflow_dispatch: # the "Run workflow" button on the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # The same steps as Services/Documentation.cs, but without a theme. Thus, the page follows the theme of the browser.
+      - name: Join the pages into one file
+        shell: python
+        run: |
+          from pathlib import Path
+          source = Path('Resources/Documentation')
+          mark = '<!--PAGES-->'
+          shell = (source / 'Shell.html').read_text(encoding='utf-8-sig')
+          pages = [p.read_text(encoding='utf-8-sig') for p in sorted((source / 'Pages').glob('*.html'), key=lambda p: p.name)]
+          assert shell.count(mark) == 1 and pages, 'The shell or the pages are not as expected.'
+          site = Path('_site')
+          site.mkdir()
+          (site / 'index.html').write_text(shell.replace(mark, ''.join(pages)), encoding='utf-8')
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
