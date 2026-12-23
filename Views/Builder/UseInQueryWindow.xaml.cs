@@ -8,18 +8,21 @@ using LeanSQL.Services;
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>The merged query for one of the open tabs.</summary>
-public sealed record UseInQueryResult(QueryBuilderTab Tab, MergeResult Merged, string Name);
+/// <summary>The merged query, and the tab that gets it.</summary>
+/// <param name="Target">Null for a new Visual Query.</param>
+/// <param name="CloseSource">Close the tab of the added query.</param>
+public sealed record UseInQueryResult(QueryBuilderTab Source, QueryBuilderTab? Target, MergeResult Merged, string Name, bool CloseSource);
 
 /// <summary>
-/// "Use in another query": where the query goes, how it joins, and what changes. The rules are in <see cref="QueryMerge"/>. This window
-/// only shows the selections. Until the user clicks Add, no query changes.
+/// "Use in another query" and "+ From another query": which query goes where, how it joins, and what changes. The rules are in
+/// <see cref="QueryMerge"/>. This window only shows the selections. Until the user clicks Add, no query changes.
 /// </summary>
 public partial class UseInQueryWindow : Window
 {
     private static readonly IReadOnlyList<MergeNote> NothingElse = new[] { new MergeNote("Nothing else changes.") };
 
-    private readonly QueryBuilderTab _source;
+    private readonly QueryBuilderTab _tab; // the tab where the user started
+    private readonly bool _bringIn;        // true: the other query comes into this tab. False: this query goes to the other one.
     private readonly Subscriptions _events = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly ObservableCollection<PairRow> _pairs = new();
@@ -29,13 +32,15 @@ public partial class UseInQueryWindow : Window
     private bool _nameTyped; // the user changed the suggested name, thus it stays when the target changes
     private bool _paused;    // the window fills its boxes: write the SQL one time, after them
 
-    public UseInQueryWindow(QueryBuilderTab source, IReadOnlyList<QueryBuilderTab> others)
+    public UseInQueryWindow(QueryBuilderTab tab, IReadOnlyList<QueryBuilderTab> others, bool bringIn)
     {
         _paused = true; // the boxes raise their events during InitializeComponent
         InitializeComponent();
         Theme.Attach(this);
-        _source = source;
-        Title = $"Use {source.Title} in another query";
+        (_tab, _bringIn) = (tab, bringIn);
+        Title = bringIn ? $"Add another query to {tab.Title}" : $"Use {tab.Title} in another query";
+        WhereHeading.Text = bringIn ? "1 · ADD THIS QUERY" : "1 · ADD IT TO";
+        BlockText.Text = bringIn ? "To the part" : "In its part";
         SqlEditor.Configure(SqlView);
         _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(SqlView));
         _timer.Tick += (_, _) => WriteSql();
@@ -45,11 +50,11 @@ public partial class UseInQueryWindow : Window
             _events.Dispose();
         };
 
-        CloseText.Text = $"Close {source.Title} after adding"; // a TextBlock, because a plain text can lose an underscore
-        CloseBox.IsEnabled = !source.IsRunning;
-        CloseBox.ToolTip = source.IsRunning ? "It is still running." : "“Take it out” opens it again.";
         PairList.ItemsSource = _pairs;
-        TabList.ItemsSource = others.Select(t => new TargetTab(t)).ToList();
+        var queries = others.Select(ListedQuery.Of).ToList();
+        if (!bringIn) queries.Add(ListedQuery.New());
+        TabList.ItemsSource = queries;
+        ShowKind();
         _paused = false;
         TabList.SelectedIndex = 0; // Tab_Changed fills all other boxes
         Loaded += (_, _) =>
@@ -62,27 +67,30 @@ public partial class UseInQueryWindow : Window
     /// <summary>Set after Add.</summary>
     public UseInQueryResult? Result { get; private set; }
 
-    public bool CloseSource => CloseBox.IsChecked == true;
-
-    private QueryBuilderTab? SelectedTab => (TabList.SelectedItem as TargetTab)?.Tab;
     private QueryBlock? SelectedBlock => (BlockList.SelectedItem as TargetBlock)?.Block;
 
     // ───────────────────────────── where to ─────────────────────────────
 
     private void Tab_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_paused || SelectedTab is not { } tab) return;
+        if (_paused || TabList.SelectedItem is not ListedQuery other) return;
         _paused = true;
-        _merge = new QueryMerge(_source.Query, _source.Title, tab.Query, tab.Title);
+        var here = ListedQuery.Of(_tab);
+        var (source, target) = _bringIn ? (other, here) : (here, other);
+        _merge = new QueryMerge(source.Query, source.Title, target.Query, target.Title, _tab.Session.ReadsOtherDatabases);
         ReasonText.Text = _merge.WhyNot ?? "";
         ReasonText.Visibility = _merge.WhyNot == null ? Visibility.Collapsed : Visibility.Visible;
         Choices.IsEnabled = BlockList.IsEnabled = _merge.WhyNot == null;
-        SqlHeading.Text = $"SQL OF {tab.Title.ToUpperInvariant()}, AFTER ADDING";
-        AddButton.Content = new TextBlock { Text = $"Add to {tab.Title}" };
+        SqlHeading.Text = $"SQL OF {target.Title.ToUpperInvariant()}, AFTER ADDING";
+        AddButton.Content = new TextBlock { Text = $"Add to {target.Title}" }; // a plain text can lose an underscore
+        CloseText.Text = $"Close {source.Title} after adding";
+        CloseBox.IsEnabled = !source.Tab!.IsRunning;
+        CloseBox.ToolTip = source.Tab.IsRunning ? "It is still running." : "“Take it out” opens it again.";
+        if (source.Tab.IsRunning) CloseBox.IsChecked = false;
 
-        var blocks = _merge.Targets.Select(b => new TargetBlock(b, tab.Query.Label(b))).ToList();
+        var blocks = _merge.Targets.Select(b => new TargetBlock(b, target.Query.Label(b))).ToList();
         BlockList.ItemsSource = blocks;
-        BlockList.SelectedItem = blocks.FirstOrDefault(b => b.Block == tab.OpenBlock) ?? blocks.FirstOrDefault();
+        BlockList.SelectedItem = blocks.FirstOrDefault(b => b.Block == target.Tab?.OpenBlock) ?? blocks.FirstOrDefault();
         if (!_nameTyped) NameBox.Text = _merge.SuggestedName();
         FillBlock();
         _paused = false;
@@ -131,6 +139,19 @@ public partial class UseInQueryWindow : Window
         Changed();
     }
 
+    private void Kind_Checked(object sender, RoutedEventArgs e)
+    {
+        if (KindHelp == null) return; // during InitializeComponent
+        ShowKind();
+        Changed();
+    }
+
+    private MergeKind Kind => AsSubselect.IsChecked == true ? MergeKind.Subselect : MergeKind.Cte;
+
+    private void ShowKind() => KindHelp.Text = (Kind == MergeKind.Cte
+        ? "A step with a name at the top of the query. Other parts can use it too."
+        : "A SELECT inside FROM, in this one place.") + " It is a copy, so later changes in the original don't follow.";
+
     private void Join_Checked(object sender, RoutedEventArgs e) => Changed();
 
     private void AddPair_Click(object sender, RoutedEventArgs e)
@@ -172,7 +193,7 @@ public partial class UseInQueryWindow : Window
         NameProblem.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
 
         if (_merge is { WhyNot: null } merge && problem == null && SelectedBlock is { } block)
-            _merged = merge.Apply(new MergeChoices(block, NameBox.Text, InnerJoin.IsChecked == true ? JoinKind.Inner : JoinKind.Left,
+            _merged = merge.Apply(new MergeChoices(Kind, block, NameBox.Text, InnerJoin.IsChecked == true ? JoinKind.Inner : JoinKind.Left,
                 _pairs.Select(p => p.Pair).OfType<JoinPair>().ToList(), _shown.Where(s => s.Show).Select(s => s.Name).ToList()));
 
         AddButton.IsEnabled = _merged != null;
@@ -185,8 +206,9 @@ public partial class UseInQueryWindow : Window
     private void Add_Click(object sender, RoutedEventArgs e)
     {
         WriteSql(); // the last change can still wait for the timer
-        if (_merged == null || SelectedTab is not { } tab) return;
-        Result = new UseInQueryResult(tab, _merged, NameBox.Text.Trim());
+        if (_merged == null || TabList.SelectedItem is not ListedQuery other) return;
+        var (source, target) = _bringIn ? (other.Tab!, _tab) : (_tab, other.Tab);
+        Result = new UseInQueryResult(source, target, _merged, NameBox.Text.Trim(), CloseBox.IsChecked == true);
         DialogResult = true;
     }
 }

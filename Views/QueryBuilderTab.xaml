@@ -135,7 +135,7 @@
                                 <Button Content="Open in new query" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="OpenInQuery_Click"
                                         ToolTip="Copy the SQL into a new query tab to edit it by hand" />
                                 <Button Content="Use in another query…" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="UseInQuery_Click"
-                                        ToolTip="Add a copy of this query to another open Visual Query" />
+                                        ToolTip="Add a copy of this query to another Visual Query" />
                                 <views:RunFrame x:Name="ExecuteFrame" Margin="-3,-3,-3,-3">
                                     <views:ExecuteSplitButton x:Name="ExecuteButton" Compact="True" Description="Run the whole query here; the results show below" />
                                 </views:RunFrame>

@@ -20,6 +20,9 @@ public partial class QueryBuilderTab
     /// <summary>"Use in another query…": the main window knows the other queries.</summary>
     public event EventHandler? UseInQueryRequested;
 
+    /// <summary>"+ From another query…": the same window from the other side.</summary>
+    public event EventHandler? BringInRequested;
+
     public Query Query => _query;
 
     /// <summary>The block on the canvas.</summary>

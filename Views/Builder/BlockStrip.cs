@@ -36,6 +36,9 @@ public sealed class BlockStrip
     /// <summary>"+ Apply": adds a function call with APPLY to the block that the user edits.</summary>
     public event EventHandler? AddApplyRequested;
 
+    /// <summary>"+ From another query…": adds a copy of a different Visual Query.</summary>
+    public event EventHandler? BringInRequested;
+
     public void Render(Query query, QueryBlock current)
     {
         var items = _panel.Children;
@@ -66,6 +69,10 @@ public sealed class BlockStrip
         apply.IsEnabled = !current.IsRaw && current.Tables.Count > 0;
         ToolTipService.SetShowOnDisabled(apply, true);
         items.Add(apply);
+
+        items.Add(StripSeparator());
+        items.Add(StripButton("+ From another query…", "Add a copy of another open Visual Query to this one",
+            () => BringInRequested?.Invoke(this, EventArgs.Empty)));
     }
 
     private void Open(QueryBlock block) => OpenRequested?.Invoke(this, block);

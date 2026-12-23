@@ -53,20 +53,26 @@ public sealed class QueryCopy
     /// variables, the ORDER BY and the text after it do not come along. The names must be free.
     /// </summary>
     /// <param name="position">The position of the first new CTE in the list of CTEs.</param>
-    internal static QueryBlock AddAsCte(Query from, Query to, string name, int position)
+    internal static QueryBlock AddAsCte(Query from, Query to, string name, int position) => AddMain(from, to, to.AddCte, name, position);
+
+    /// <summary>The same as <see cref="AddAsCte"/>, but the first part becomes a subselect of <paramref name="parent"/>.</summary>
+    internal static QueryBlock AddAsSubselect(Query from, Query to, QueryBlock parent, string name, int position) =>
+        AddMain(from, to, () => to.NewSubquery(parent), name, position);
+
+    private static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string name, int position)
     {
         var before = to.Ctes.Count;
         var copy = new QueryCopy(to);
         copy.AddCtes(from.Ctes);
-        var cte = to.AddCte();
-        copy.AddBlock(from.Parts[0], cte);
+        var block = newBlock(); // after the CTEs that it reads
+        copy.AddBlock(from.Parts[0], block);
         copy.Fill();
-        cte.Name = name;
+        block.Name = name;
 
         var added = to.Ctes.Skip(before).ToList();
         to.Ctes.RemoveRange(before, added.Count);
         to.Ctes.InsertRange(position, added);
-        return cte;
+        return block;
     }
 
     /// <summary>

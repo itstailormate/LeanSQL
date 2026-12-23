@@ -8,18 +8,22 @@ public sealed record MergeNote(string Text, bool IsWarning = false);
 /// <summary>A condition of the join: a column of the added query equals a column of the target.</summary>
 public sealed record JoinPair(string Column, ColumnRef Target);
 
+/// <summary>What the added query becomes.</summary>
+public enum MergeKind { Cte, Subselect }
+
 /// <summary>The selections of the user.</summary>
 /// <param name="Target">The block of the target query that gets the box.</param>
-/// <param name="Name">The name of the new CTE.</param>
+/// <param name="Name">The name of the new CTE or subselect.</param>
 /// <param name="Show">The columns of the added query that the target shows.</param>
-public sealed record MergeChoices(QueryBlock Target, string Name, JoinKind Join, IReadOnlyList<JoinPair> Pairs, IReadOnlyList<string> Show);
+public sealed record MergeChoices(MergeKind Kind, QueryBlock Target, string Name, JoinKind Join, IReadOnlyList<JoinPair> Pairs,
+    IReadOnlyList<string> Show);
 
 /// <summary>The merged query, and the box of the added query in it.</summary>
 public sealed record MergeResult(Query Query, QueryBlock Block, BuilderTable Box, IReadOnlyList<MergeNote> Notes);
 
 /// <summary>
-/// Uses a query in a different one. The merge operates on copies. Thus, the two queries never change, and the SQL that the window shows
-/// is the SQL that the user gets. Pure.
+/// Uses a query in a different one, as a CTE or a subselect. The merge operates on copies. Thus, the two queries never change, and the
+/// SQL that the window shows is the SQL that the user gets. Pure.
 /// </summary>
 public sealed class QueryMerge
 {
@@ -33,10 +37,13 @@ public sealed class QueryMerge
     private readonly bool _wroteColumns; // it had SELECT * with names that occur more than one time
     private IReadOnlySet<string> _fromNames = new HashSet<string>(); // the names in FROM without a schema: CTEs, and tables of the default schema
     private IReadOnlySet<string> _toNames = new HashSet<string>();
+    private readonly bool _readsOtherDatabases;
 
-    public QueryMerge(Query from, string fromTitle, Query to, string toTitle)
+    /// <param name="to">The query that gets the other one. It can be empty.</param>
+    /// <param name="readsOtherDatabases">False for Azure SQL Database, which has no names such as SalesDb.dbo.Orders.</param>
+    public QueryMerge(Query from, string fromTitle, Query to, string toTitle, bool readsOtherDatabases = true)
     {
-        (_from, _fromTitle, _to, _toTitle) = (from, fromTitle, to, toTitle);
+        (_from, _fromTitle, _to, _toTitle, _readsOtherDatabases) = (from, fromTitle, to, toTitle, readsOtherDatabases);
         _main = QueryCopy.Of(from).Parts[0];
         _wroteColumns = WriteColumns(_main);
         Columns = _main.ResultColumns();
@@ -58,7 +65,6 @@ public sealed class QueryMerge
     private string? Reason()
     {
         if (_from.IsEmpty || (_main.Tables.Count == 0 && !_main.IsRaw)) return $"{_fromTitle} has no tables in its main query.";
-        if (_to.IsEmpty) return $"{_toTitle} is empty. Add a table first.";
         if (Targets.Count == 0) return $"All parts of {_toTitle} are kept as SQL, so there is no canvas for the box.";
         try { _fromNames = NamesWithoutSchema(_from); }
         catch (ImportException ex) { return $"{_fromTitle} has an error. Repair it first. {ex.Message}"; }
@@ -69,9 +75,27 @@ public sealed class QueryMerge
         if (_from.Parts.Count > 1) return NotYet($"it has {_from.Parts.Count} parts joined with UNION, EXCEPT or INTERSECT");
         if (_from.OrderBy.Count > 0 && _main.UseTop) return NotYet("it uses TOP together with ORDER BY");
         if (_from.OrderBy.Count > 0 && _main.IsRaw) return NotYet("it is kept as SQL and has an ORDER BY");
-        if (_from.Database is { } a && _to.Database is { } b && !Same(a, b))
-            return NotYet($"it runs in the database {a}, and {_toTitle} runs in {b}");
+        if (DatabaseReason() is { } database) return database;
         return MergeVariables.WhyNot(_from, _fromTitle, _to, _toTitle) ?? NameReason();
+    }
+
+    /// <summary>The database of the added query, if the target runs in a different one.</summary>
+    private string? OtherDatabase => _from.Database is { } a && _to.Database is { } b && !Same(a, b) ? a : null;
+
+    private string? DatabaseReason()
+    {
+        if (OtherDatabase is not { } database) return null;
+        if (!_readsOtherDatabases)
+            return $"{_fromTitle} runs in the database {database}, and {_toTitle} runs in {_to.Database}. A query on Azure SQL Database can't read " +
+                   "from two databases.";
+
+        // With the database of the target, each table on the canvas gets the name of its database. A name without one is in typed SQL.
+        var there = QueryCopy.Full(_from, staysInDatabase: true).Query;
+        there.DefaultDatabase = _to.Database;
+        var ctes = _from.Ctes.Select(c => c.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return DatabaseNames.FirstIn(SqlGenerator.Generate(there), ctes) is { } name
+            ? NotYet($"it runs in the database {database}, and a part that is kept as SQL uses {name} without the name of the database")
+            : null;
     }
 
     private string? SuffixReason()
@@ -112,13 +136,15 @@ public sealed class QueryMerge
 
     // ───────────────────────────── the choices ─────────────────────────────
 
-    /// <summary>What is wrong with the name of the new CTE. Null if there is nothing wrong.</summary>
+    /// <summary>What is wrong with the name of the new CTE or subselect. Null if there is nothing wrong.</summary>
     public string? NameProblem(string name)
     {
         name = name.Trim();
         if (name.Length == 0) return "Type a name.";
         if (name.Length > MaxNameLength) return $"Use {MaxNameLength} characters or fewer.";
-        return _fromNames.Contains(name) || _toNames.Contains(name) ? $"{name} is already used. Type a different name." : null;
+        var isUsed = _fromNames.Contains(name) || _toNames.Contains(name) ||
+                     _to.AllBlocks().Any(b => b.Role == BlockRole.Subquery && Same(b.Name!, name));
+        return isUsed ? $"{name} is already used. Type a different name." : null;
     }
 
     /// <summary>A free name: the title of the query without spaces.</summary>
@@ -143,6 +169,7 @@ public sealed class QueryMerge
         var notes = new List<MergeNote>();
         var target = QueryCopy.Full(_to, staysInDatabase: true); // a new CTE is before the first table, and it must not move the query
         var to = target.Query;
+        to.DefaultDatabase ??= _from.Database; // an empty query does not have a database
         var from = QueryCopy.Of(_from);
         var name = choices.Name.Trim();
 
@@ -156,33 +183,39 @@ public sealed class QueryMerge
         if (_wroteColumns)
         {
             WriteColumns(from.Parts[0]);
-            notes.Add(new MergeNote($"{_fromTitle} shows all columns (*), and some have the same name. In the CTE, each one gets its own name."));
+            notes.Add(new MergeNote($"{_fromTitle} shows all columns (*), and some have the same name. Now each one gets its own name."));
         }
+        if (OtherDatabase is { } database)
+            notes.Add(new MergeNote($"The tables of {_fromTitle} get the name of their database ({database}), because {_toTitle} runs in " +
+                                    $"{_to.Database}."));
 
         var block = target.BlockOf(choices.Target);
         var top = Query.TopLevel(block);
-        var cte = QueryCopy.AddAsCte(from, to, name, top.Role == BlockRole.Cte ? to.Ctes.IndexOf(top) : to.Ctes.Count);
-        var box = AddBox(to, block, cte, choices, target, notes);
+        var position = top.Role == BlockRole.Cte ? to.Ctes.IndexOf(top) : to.Ctes.Count;
+        var source = choices.Kind == MergeKind.Cte
+            ? QueryCopy.AddAsCte(from, to, name, position)
+            : QueryCopy.AddAsSubselect(from, to, block, name, position);
+        var box = AddBox(to, block, source, choices, target, notes);
         return new MergeResult(to, block, box, notes);
     }
 
-    private void RenameCtes(Query from, string newCte, List<MergeNote> notes)
+    private void RenameCtes(Query from, string newName, List<MergeNote> notes)
     {
         foreach (var cte in from.Ctes.Where(c => _toNames.Contains(c.Name!)))
         {
             var old = cte.Name!;
-            cte.Name = Free(old, n => Same(n, newCte) || _toNames.Contains(n) || _fromNames.Contains(n) || HasCte(from, n));
+            cte.Name = Free(old, n => Same(n, newName) || _toNames.Contains(n) || _fromNames.Contains(n) || HasCte(from, n));
             notes.Add(new MergeNote($"{_toTitle} already has a CTE {old}. The one of {_fromTitle} becomes {cte.Name}."));
         }
     }
 
-    private BuilderTable AddBox(Query to, QueryBlock block, QueryBlock cte, MergeChoices choices, QueryCopy target, List<MergeNote> notes)
+    private BuilderTable AddBox(Query to, QueryBlock block, QueryBlock source, MergeChoices choices, QueryCopy target, List<MergeNote> notes)
     {
         var hadSources = block.Tables.Count > 0;
         var groups = block.IsGrouped || block.Distinct;
         var show = ShownColumns(to, block, choices, hadSources, notes);
 
-        var box = block.AddSource(cte,
+        var box = block.AddSource(source,
             hadSources ? block.Tables.Max(t => t.X) + CanvasLayout.BoxWidth + CanvasLayout.ColumnGap : CanvasLayout.Margin,
             hadSources ? block.Tables.Min(t => t.Y) : CanvasLayout.Margin);
         block.Outputs.AddRange(show.Select(column => new OutputColumn { Ref = new ColumnRef(box, column) }));

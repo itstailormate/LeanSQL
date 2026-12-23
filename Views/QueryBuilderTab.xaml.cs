@@ -118,6 +118,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.OpenAsOwnRequested += (_, block) => OpenAsOwn(block);
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
         _strip.AddApplyRequested += (_, _) => AddApply();
+        _strip.BringInRequested += (_, _) => BringInRequested?.Invoke(this, EventArgs.Empty);
 
         RightPanel.SqlChanged += (_, _) => OnSqlEdited();
         RightPanel.OpenRequested += (_, block) => SwitchTo(block);

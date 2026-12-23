@@ -13,6 +13,11 @@ public sealed class ServerSession
     public ConnectionProfile Profile { get; }
     public string ProductLabel { get; private set; } = "";
     public string DefaultDatabase { get; private set; } = "master";
+
+    /// <summary>
+    /// A query can read from a different database of the server with a three-part name (SalesDb.dbo.Orders). Azure SQL Database cannot.
+    /// </summary>
+    public bool ReadsOtherDatabases { get; private set; } = true;
     public ObservableCollection<string> DatabaseNames { get; } = new();
 
     public ServerSession(ConnectionProfile profile, string? password)
@@ -72,6 +77,7 @@ public sealed class ServerSession
             await using var cmd = new SqlCommand("SELECT CAST(SERVERPROPERTY('EngineEdition') AS int);", conn);
             var edition = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
             ProductLabel = DescribeProduct(conn.ServerVersion, edition);
+            ReadsOtherDatabases = edition != 5;
         }
 
         await RefreshDatabasesAsync();

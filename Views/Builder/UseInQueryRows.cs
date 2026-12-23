@@ -3,16 +3,21 @@ using LeanSQL.Builder.Merge;
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>An open Visual Query that can get the added query.</summary>
-public sealed record TargetTab(QueryBuilderTab Tab)
+/// <summary>A query in the list: an open Visual Query, or a new one. <paramref name="Tab"/> is null for a new one.</summary>
+public sealed record ListedQuery(string Title, Query Query, QueryBuilderTab? Tab)
 {
+    public static ListedQuery Of(QueryBuilderTab tab) => new(tab.Title, tab.Query, tab);
+
+    public static ListedQuery New() => new("the new query", new Query(), null);
+
     /// <summary>The title and the first tables, for example "Visual Query 1 · Customers, Payments".</summary>
     public override string ToString()
     {
         const int shown = 3;
-        var tables = Tab.Query.Parts[0].Tables.Select(t => t.Name).ToList();
-        if (tables.Count == 0) return Tab.Title;
-        return $"{Tab.Title} · {string.Join(", ", tables.Take(shown))}{(tables.Count > shown ? ", …" : "")}";
+        if (Tab == null) return "A new Visual Query";
+        var tables = Query.Parts[0].Tables.Select(t => t.Name).ToList();
+        if (tables.Count == 0) return Title;
+        return $"{Title} · {string.Join(", ", tables.Take(shown))}{(tables.Count > shown ? ", …" : "")}";
     }
 }
 

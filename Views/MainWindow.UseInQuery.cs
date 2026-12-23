@@ -6,37 +6,53 @@ namespace LeanSQL.Views;
 /// <summary>"Use in another query": the main window knows the open Visual Queries, and closes and opens their tabs.</summary>
 public partial class MainWindow
 {
+    /// <summary>
+    /// The other Visual Queries of the same connection. A query cannot read from two servers, and a different login can have different
+    /// permissions.
+    /// </summary>
+    private IReadOnlyList<QueryBuilderTab> OtherQueries(QueryBuilderTab tab) =>
+        AllTabs().Select(t => t.Doc).OfType<QueryBuilderTab>().Where(t => t != tab && t.Session == tab.Session).ToList();
+
+    /// <summary>"Use in another query…": this query goes to a different one, or to a new one.</summary>
     private void UseInAnotherQuery(QueryBuilderTab source)
     {
-        // Only the same connection. A query cannot read from two servers, and a different login can have different permissions.
-        var others = AllTabs().Select(t => t.Doc).OfType<QueryBuilderTab>()
-            .Where(t => t != source && t.Session == source.Session && !t.Query.IsEmpty).ToList();
-        if (source.Query.IsEmpty || others.Count == 0)
-        {
-            ThemedDialog.Notify(this, DialogKind.Info, "Use in another query", source.Query.IsEmpty
-                ? "This query is empty. Add tables first."
-                : $"There is no other Visual Query with tables for {source.Session.Server}. Open the query that you want to add this one to, " +
-                  "and then try again.");
-            return;
-        }
+        if (source.Query.IsEmpty)
+            ThemedDialog.Notify(this, DialogKind.Info, "Use in another query", "This query is empty. Add tables first.");
+        else
+            Merge(source, OtherQueries(source), bringIn: false);
+    }
 
-        var window = new UseInQueryWindow(source, others) { Owner = this };
+    /// <summary>"+ From another query…": a different query comes into this one.</summary>
+    private void BringInQuery(QueryBuilderTab target)
+    {
+        var sources = OtherQueries(target).Where(t => !t.Query.IsEmpty).ToList();
+        if (sources.Count == 0)
+            ThemedDialog.Notify(this, DialogKind.Info, "Add from another query",
+                $"There is no other Visual Query with tables for {target.Session.Server}. Open the query that you want to add, and then try again.");
+        else
+            Merge(target, sources, bringIn: true);
+    }
+
+    private void Merge(QueryBuilderTab tab, IReadOnlyList<QueryBuilderTab> others, bool bringIn)
+    {
+        var window = new UseInQueryWindow(tab, others, bringIn) { Owner = this };
         if (window.ShowDialog() != true || window.Result is not { } result) return;
 
         Action? reopen = null;
-        if (window.CloseSource && AllTabs().FirstOrDefault(t => t.Doc == source) is { Item: { } item })
+        if (result.CloseSource && AllTabs().FirstOrDefault(t => t.Doc == result.Source) is { Item: { } item })
         {
             // A new copy, because the closed tab still listens to its own query.
-            var closed = QueryCopy.Of(source.Query);
+            var closed = QueryCopy.Of(result.Source.Query);
             reopen = () =>
             {
                 var current = Tabs.SelectedItem;
-                OpenBuilder(source.Session, closed);
+                OpenBuilder(tab.Session, closed);
                 Tabs.SelectedItem = current; // the user looks at the query that it was taken out of
             };
-            RemoveTab(item, source);
+            RemoveTab(item, result.Source);
         }
-        result.Tab.ShowMerged(result.Merged, result.Name, reopen);
-        Tabs.SelectedItem = AllTabs().First(t => t.Doc == result.Tab).Item;
+        var target = result.Target ?? OpenBuilder(tab.Session);
+        target.ShowMerged(result.Merged, result.Name, reopen);
+        Tabs.SelectedItem = AllTabs().First(t => t.Doc == target).Item;
     }
 }

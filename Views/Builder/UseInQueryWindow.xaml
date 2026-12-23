@@ -46,7 +46,7 @@
             <!-- The choices -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16,20,16">
                 <StackPanel>
-                    <TextBlock Text="1 · ADD IT TO" Style="{StaticResource PanelHeading}" />
+                    <TextBlock x:Name="WhereHeading" Style="{StaticResource PanelHeading}" />
                     <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="90" />
@@ -59,8 +59,8 @@
                         </Grid.RowDefinitions>
                         <TextBlock Text="Query" Style="{StaticResource FieldLabel}" />
                         <ComboBox x:Name="TabList" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="Tab_Changed"
-                                  AutomationProperties.Name="Query to add it to" />
-                        <TextBlock Grid.Row="1" Text="In its part" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
+                                  AutomationProperties.Name="The other query" />
+                        <TextBlock x:Name="BlockText" Grid.Row="1" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
                         <ComboBox x:Name="BlockList" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                   SelectionChanged="Block_Changed" AutomationProperties.Name="Part of the query" />
                         <TextBlock x:Name="ReasonText" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Quiet}" FontSize="12.5" Margin="0,10,0,0"
@@ -68,10 +68,25 @@
                     </Grid>
 
                     <StackPanel x:Name="Choices">
-                        <TextBlock Text="2 · NAME IT" Style="{StaticResource PanelHeading}" Margin="0,22,0,0" />
-                        <TextBlock Style="{StaticResource Quiet}" Margin="0,4,0,8"
-                                   Text="It becomes a CTE: a step with a name at the top of the query. It is a copy, so later changes in the original don't follow." />
-                        <TextBox x:Name="NameBox" TextChanged="Name_Changed" AutomationProperties.Name="Name of the CTE" />
+                        <TextBlock Text="2 · USE IT AS" Style="{StaticResource PanelHeading}" Margin="0,22,0,8" />
+                        <Border HorizontalAlignment="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                                BorderThickness="1" CornerRadius="6" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="AsCte" GroupName="useAs" Content="CTE" IsChecked="True" Style="{StaticResource Segment}"
+                                             Checked="Kind_Checked" />
+                                <RadioButton x:Name="AsSubselect" GroupName="useAs" Content="Subselect" Style="{StaticResource Segment}"
+                                             Checked="Kind_Checked" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="KindHelp" Style="{StaticResource Quiet}" Margin="0,6,0,8" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="NameBox" Grid.Column="1" TextChanged="Name_Changed" AutomationProperties.Name="Name" />
+                        </Grid>
                         <TextBlock x:Name="NameProblem" Style="{StaticResource Quiet}" Margin="0,4,0,0" Foreground="{DynamicResource Lean.ErrorBrush}"
                                    Visibility="Collapsed" />
 
