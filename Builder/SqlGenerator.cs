@@ -305,6 +305,9 @@ public static partial class SqlGenerator
         string.Join("", conditions.Select((c, i) =>
             i == 0 ? ConditionText(q, c) : $"\n{indent}{c.Connector.PadLeft(3)} {ConditionText(q, c)}"));
 
+    /// <summary>The conditions as one condition: "(a OR b)". The brackets have their own lines, because SQL can end with a comment.</summary>
+    internal static string InBrackets(Query q, IReadOnlyList<Condition> conditions) => $"(\n{Indented(ConditionList(q, conditions, ""))}\n)";
+
     public static string ConditionText(Query q, Condition c) => c switch
     {
         SqlCondition s => s.Sql.Trim() is { Length: > 0 } sql ? sql : "1 = 1", // an empty SQL condition keeps the SQL valid

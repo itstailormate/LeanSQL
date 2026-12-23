@@ -59,6 +59,9 @@
                                     <Setter Property="Foreground" Value="{DynamicResource Lean.OnAccentBrush}" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
                                 </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>

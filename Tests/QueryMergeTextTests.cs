@@ -91,10 +91,11 @@ public class QueryMergeTextTests
     [Fact]
     public async Task The_text_has_the_new_names()
     {
-        var result = await Merge($"DECLARE @n int = 1; WITH src AS ({Orders}) SELECT src.CustomerId FROM src AS src WHERE src.CustomerId > @n UNION {Orders}",
+        var result = await Merge(
+            $"DECLARE @n int = 1; WITH src AS ({Orders}) SELECT src.CustomerId FROM src AS src WHERE src.CustomerId > @n UNION {Orders}",
             "DECLARE @n int = 2; WITH src AS (SELECT c.CustomerId FROM dbo.Customers AS c) SELECT src.CustomerId FROM src AS src", "Other");
-        Assert.Contains("Late AS ( SELECT src.CustomerId FROM src2 AS src WHERE src.CustomerId > @n2 UNION SELECT o.CustomerId FROM Other.dbo.Orders AS o )",
-            Sql(result));
+        Assert.Contains("Late AS ( SELECT src.CustomerId FROM src2 AS src WHERE src.CustomerId > @n2 " +
+                        "UNION SELECT o.CustomerId FROM Other.dbo.Orders AS o )", Sql(result));
     }
 
     // ───────────────────────────── a CTE with a new name ─────────────────────────────
@@ -149,8 +150,10 @@ public class QueryMergeTextTests
     [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(x.Id) FROM Third.dbo.Orders AS x)", "FROM Third.dbo.Orders AS x")]
     [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(dbo.Orders.Id) FROM dbo.Orders)", "(SELECT MAX(Other.dbo.Orders.Id) FROM Other.dbo.Orders)")]
     [InlineData($"{Orders} WHERE o.Tags + 'dbo.A' /* FROM dbo.B */ <> 'dbo.C'", "o.Tags + 'dbo.A' /* FROM dbo.B */ <> 'dbo.C'")]
-    [InlineData("SELECT o.CustomerId, l.Price FROM dbo.Orders AS o CROSS APPLY dbo.LinesOf(o.Id) AS l (Price)", "CROSS APPLY Other.dbo.LinesOf(o.Id) AS l (Price)")]
-    [InlineData($"DECLARE @m int; SELECT @m = MAX(x.Id) FROM dbo.Orders AS x; {Orders} WHERE o.Id = @m", "SELECT @m = MAX(x.Id) FROM Other.dbo.Orders AS x")]
+    [InlineData("SELECT o.CustomerId, l.Price FROM dbo.Orders AS o CROSS APPLY dbo.LinesOf(o.Id) AS l (Price)",
+        "CROSS APPLY Other.dbo.LinesOf(o.Id) AS l (Price)")]
+    [InlineData($"DECLARE @m int; SELECT @m = MAX(x.Id) FROM dbo.Orders AS x; {Orders} WHERE o.Id = @m",
+        "SELECT @m = MAX(x.Id) FROM Other.dbo.Orders AS x")]
     public async Task Typed_sql_gets_the_name_of_the_database(string from, string expected)
     {
         var result = await Merge(from, database: "Other");

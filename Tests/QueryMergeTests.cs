@@ -16,20 +16,20 @@ public class QueryMergeTests
     private static readonly BuilderColumn[] Customers =
         { Col("CustomerId", key: true), Col("Name", "nvarchar(50)"), Col("Status"), Col("EndDate", "date") };
 
-    private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
+    internal static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
         ["dbo.Orders"] = Orders,
         ["dbo.Customers"] = Customers
     });
 
-    private const string PerCustomer = "SELECT o.CustomerId, COUNT(o.Id) AS N FROM dbo.Orders AS o GROUP BY o.CustomerId";
-    private const string All = "SELECT c.CustomerId, c.Name FROM dbo.Customers AS c";
+    internal const string PerCustomer = "SELECT o.CustomerId, COUNT(o.Id) AS N FROM dbo.Orders AS o GROUP BY o.CustomerId";
+    internal const string All = "SELECT c.CustomerId, c.Name FROM dbo.Customers AS c";
     private const string Late = "Late AS ( " + PerCustomer + " )";
     private const string Joined = "LEFT JOIN Late AS l ON l.CustomerId = c.CustomerId";
 
-    private static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
+    internal static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
 
-    private static async Task<QueryMerge> Merge(string from, string to) => new(await Open(from), "Late", await Open(to), "Customers");
+    internal static async Task<QueryMerge> Merge(string from, string to) => new(await Open(from), "Late", await Open(to), "Customers");
 
     /// <summary>The result with the suggested join, and with all other columns (or the given ones).</summary>
     private static MergeResult Apply(QueryMerge merge, QueryBlock? target = null, string[]? show = null, MergeKind kind = MergeKind.Cte)
@@ -140,6 +140,8 @@ public class QueryMergeTests
         Assert.NotNull(merge.NameProblem(" "));
         Assert.Null(merge.NameProblem("Orders 2026"));
         Assert.Equal("Late2", merge.SuggestedName());
+        var longTitle = new QueryMerge(await Open(PerCustomer), new string('a', 200), await Open(All), "Customers");
+        Assert.Null(longTitle.NameProblem(longTitle.SuggestedName()));
     }
 
     [Fact]

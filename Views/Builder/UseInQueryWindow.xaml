@@ -76,6 +76,8 @@
                                              Checked="Kind_Checked" />
                                 <RadioButton x:Name="AsSubselect" GroupName="useAs" Content="Subselect" Style="{StaticResource Segment}"
                                              Checked="Kind_Checked" />
+                                <RadioButton x:Name="AsFilter" GroupName="useAs" Content="Filter" Style="{StaticResource Segment}"
+                                             Checked="Kind_Checked" ToolTipService.ShowOnDisabled="True" />
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="KindHelp" Style="{StaticResource Quiet}" Margin="0,6,0,8" />
@@ -128,27 +130,65 @@
                                     Click="AddPair_Click" ToolTip="Add one more pair of columns that must be equal" />
                         </StackPanel>
 
-                        <DockPanel Margin="0,22,0,4">
-                            <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SmallButton}" Margin="4,0,0,0" Click="ClearShown_Click" />
-                            <Button DockPanel.Dock="Right" Content="Tick all" Style="{StaticResource SmallButton}" Click="TickAll_Click" />
-                            <TextBlock Text="4 · SHOW ITS COLUMNS" Style="{StaticResource PanelHeading}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock x:Name="NoColumnsText" Style="{StaticResource Quiet}" Visibility="Collapsed"
-                                   Text="LeanSQL doesn't know the columns of this query, so there is nothing to tick." />
-                        <ItemsControl x:Name="ShowList" Focusable="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type local:ShowRow}">
-                                    <CheckBox IsChecked="{Binding Show}" MinWidth="0" Margin="0,0,16,0" ToolTip="{Binding Type}">
-                                        <TextBlock Text="{Binding Name}" />
-                                    </CheckBox>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- Only for a filter, in place of the join and the columns -->
+                        <StackPanel x:Name="FilterPanel" Visibility="Collapsed">
+                            <TextBlock Text="3 · KEEP A ROW IF" Style="{StaticResource PanelHeading}" Margin="0,22,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Its column" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="FilterTarget" Grid.Column="1" HorizontalAlignment="Stretch" FontFamily="{StaticResource CodeFont}"
+                                          FontSize="12" SelectionChanged="Filter_Changed" AutomationProperties.Name="Column of the query that gets it" />
+                                <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Margin="0,8" Background="{DynamicResource Lean.AppBg}"
+                                        BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="1" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="IsInList" GroupName="useFilter" Content="is in" IsChecked="True"
+                                                     Style="{StaticResource Segment}" Checked="Filter_Changed" />
+                                        <RadioButton x:Name="IsNotInList" GroupName="useFilter" Content="is not in"
+                                                     Style="{StaticResource Segment}" Checked="Filter_Changed" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="2" Text="The list of" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="FilterColumn" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
+                                          FontFamily="{StaticResource CodeFont}" FontSize="12" SelectionChanged="Filter_Changed"
+                                          AutomationProperties.Name="Column of the added query" />
+                            </Grid>
+                            <TextBlock x:Name="FilterProblem" Style="{StaticResource Quiet}" Margin="0,8,0,0" Visibility="Collapsed"
+                                       Text="Select both columns. LeanSQL found no two that certainly belong together."
+                                       Foreground="{DynamicResource Lean.WarningBrush}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="ShowPanel">
+                            <DockPanel Margin="0,22,0,4">
+                                <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SmallButton}" Margin="4,0,0,0"
+                                        Click="ClearShown_Click" />
+                                <Button DockPanel.Dock="Right" Content="Tick all" Style="{StaticResource SmallButton}" Click="TickAll_Click" />
+                                <TextBlock Text="4 · SHOW ITS COLUMNS" Style="{StaticResource PanelHeading}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock x:Name="NoColumnsText" Style="{StaticResource Quiet}" Visibility="Collapsed"
+                                       Text="LeanSQL doesn't know the columns of this query, so there is nothing to tick." />
+                            <ItemsControl x:Name="ShowList" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:ShowRow}">
+                                        <CheckBox IsChecked="{Binding Show}" MinWidth="0" Margin="0,0,16,0" ToolTip="{Binding Type}">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

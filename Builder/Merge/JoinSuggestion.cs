@@ -1,6 +1,6 @@
 namespace LeanSQL.Builder.Merge;
 
-/// <summary>Finds the columns that join a query to a block, and tells if such a join can repeat rows. Pure.</summary>
+/// <summary>Finds the columns that join a query to a block or filter it, and tells if a join can repeat rows. Pure.</summary>
 internal static class JoinSuggestion
 {
     /// <summary>
@@ -10,15 +10,25 @@ internal static class JoinSuggestion
     /// </summary>
     public static IReadOnlyList<JoinPair> For(QueryBlock main, QueryBlock target)
     {
-        var matches = Named(main)
-            .Select(c => (Column: c, Target: Match(c, target)))
-            .Where(m => m.Target != null && !(m.Column.Output is { Agg: not Aggregate.None }))
-            .ToList();
-        var pairs = main.IsGrouped
-            ? matches
-            : matches.Where(m => Score(m.Column, m.Target!) > 0).OrderByDescending(m => Score(m.Column, m.Target!)).Take(1);
-        return pairs.Select(m => new JoinPair(m.Column.Name, m.Target!)).ToList();
+        var matches = Matches(main, target);
+        var pairs = main.IsGrouped ? matches : matches.Where(m => m.Score > 0).OrderByDescending(m => m.Score).Take(1);
+        return pairs.Select(m => m.Pair).ToList();
     }
+
+    /// <summary>
+    /// The one pair for a filter: the columns that are most like a key. If the query has only one column, an equal name is sufficient.
+    /// </summary>
+    public static JoinPair? ForFilter(QueryBlock main, QueryBlock target) =>
+        Matches(main, target).OrderByDescending(m => m.Score).FirstOrDefault(m => m.Score > 0 || Named(main).Count == 1).Pair;
+
+    /// <summary>The columns with the same name and a type that fits.</summary>
+    private static IReadOnlyList<(JoinPair Pair, int Score)> Matches(QueryBlock main, QueryBlock target) =>
+        Named(main)
+            .Where(c => c.Output is not { Agg: not Aggregate.None })
+            .Select(c => (Column: c, Target: Match(c, target)))
+            .Where(m => m.Target != null)
+            .Select(m => (Pair: new JoinPair(m.Column.Name, m.Target!), Score: Score(m.Column, m.Target!)))
+            .ToList();
 
     /// <summary>
     /// True if the query certainly has no more than one row for the same values of the columns. False if the app cannot know it.

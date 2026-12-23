@@ -14,7 +14,7 @@ namespace LeanSQL.Views.Builder;
 public sealed record UseInQueryResult(QueryBuilderTab Source, QueryBuilderTab? Target, MergeResult Merged, string Name, bool CloseSource);
 
 /// <summary>
-/// "Use in another query" and "+ From another query": which query goes where, how it joins, and what changes. The rules are in
+/// "Use in another query" and "+ From another query": which query goes where, how it joins or filters, and what changes. The rules are in
 /// <see cref="QueryMerge"/>. This window only shows the selections. Until the user clicks Add, no query changes.
 /// </summary>
 public partial class UseInQueryWindow : Window
@@ -80,7 +80,7 @@ public partial class UseInQueryWindow : Window
         var (source, target) = _bringIn ? (other, here) : (here, other);
         _merge = new QueryMerge(source.Query, source.Title, target.Query, target.Title, _tab.Session.ReadsOtherDatabases);
         ReasonText.Text = _merge.WhyNot ?? "";
-        ReasonText.Visibility = _merge.WhyNot == null ? Visibility.Collapsed : Visibility.Visible;
+        ReasonText.Visibility = Show(_merge.WhyNot != null);
         Choices.IsEnabled = BlockList.IsEnabled = _merge.WhyNot == null;
         SqlHeading.Text = $"SQL OF {target.Title.ToUpperInvariant()}, AFTER ADDING";
         AddButton.Content = new TextBlock { Text = $"Add to {target.Title}" }; // a plain text can lose an underscore
@@ -114,18 +114,37 @@ public partial class UseInQueryWindow : Window
         if (_merge is not { WhyNot: null } merge || SelectedBlock is not { } block)
         {
             ShowList.ItemsSource = _shown = Array.Empty<ShowRow>();
+            FilterTarget.ItemsSource = FilterColumn.ItemsSource = null;
             return;
         }
         var pairs = merge.SuggestedPairs(block);
         foreach (var pair in pairs) _pairs.Add(PairRow.Of(pair, ColumnNames, TargetColumns(block), Changed));
-        JoinPanel.Visibility = block.Tables.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AddPairButton.IsEnabled = merge.Columns.Count > 0;
 
         var tick = merge.FixedColumns(block) == null;
         ShowList.ItemsSource = _shown = merge.Columns
             .Select(c => new ShowRow(c.Name, c.Type, Changed) { Show = tick && pairs.All(p => p.Column != c.Name) }).ToList();
-        NoColumnsText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoColumnsText.Visibility = Show(_shown.Count == 0);
+
+        FillFilter(merge, block);
+        ShowKind();
     }
+
+    private void FillFilter(QueryMerge merge, QueryBlock block)
+    {
+        var why = merge.WhyNoFilter(block);
+        AsFilter.IsEnabled = why == null;
+        AsFilter.ToolTip = why;
+        if (why != null && IsFilter) AsCte.IsChecked = true;
+
+        var suggested = merge.SuggestedFilter(block);
+        FilterTarget.ItemsSource = TargetColumns(block);
+        FilterTarget.SelectedItem = suggested?.Target;
+        FilterColumn.ItemsSource = ColumnNames;
+        FilterColumn.SelectedItem = suggested?.Column ?? (ColumnNames.Count == 1 ? ColumnNames[0] : null);
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private IReadOnlyList<string> ColumnNames => _merge!.Columns.Select(c => c.Name).ToList();
 
@@ -147,11 +166,26 @@ public partial class UseInQueryWindow : Window
         Changed();
     }
 
+    private bool IsFilter => AsFilter.IsChecked == true;
+
     private MergeKind Kind => AsSubselect.IsChecked == true ? MergeKind.Subselect : MergeKind.Cte;
 
-    private void ShowKind() => KindHelp.Text = (Kind == MergeKind.Cte
-        ? "A step with a name at the top of the query. Other parts can use it too."
-        : "A SELECT inside FROM, in this one place.") + " It is a copy, so later changes in the original don't follow.";
+    /// <summary>The help for the selected use, and the boxes that it needs.</summary>
+    private void ShowKind()
+    {
+        KindHelp.Text = (IsFilter ? "A condition in WHERE. It only keeps or drops rows: no new columns, and no row repeats."
+            : Kind == MergeKind.Cte ? "A step with a name at the top of the query. Other parts can use it too."
+            : "A SELECT inside FROM, in this one place.") + " It is a copy, so later changes in the original don't follow.";
+        JoinPanel.Visibility = Show(!IsFilter && SelectedBlock is { Tables.Count: > 0 });
+        ShowPanel.Visibility = Show(!IsFilter);
+        FilterPanel.Visibility = Show(IsFilter);
+    }
+
+    private void Filter_Changed(object sender, RoutedEventArgs e) => Changed();
+
+    /// <summary>The two columns that the filter compares. Null if the user did not select both.</summary>
+    private JoinPair? FilterPair =>
+        FilterColumn.SelectedItem is string column && FilterTarget.SelectedItem is ColumnRef target ? new JoinPair(column, target) : null;
 
     private void Join_Checked(object sender, RoutedEventArgs e) => Changed();
 
@@ -191,11 +225,13 @@ public partial class UseInQueryWindow : Window
         _merged = null;
         var problem = _merge is { WhyNot: null } usable ? usable.NameProblem(NameBox.Text) : null;
         NameProblem.Text = problem ?? "";
-        NameProblem.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
+        NameProblem.Visibility = Show(problem != null);
+        FilterProblem.Visibility = Show(FilterPair == null);
 
         if (_merge is { WhyNot: null } merge && problem == null && SelectedBlock is { } block)
-            _merged = merge.Apply(new MergeChoices(Kind, block, NameBox.Text, InnerJoin.IsChecked == true ? JoinKind.Inner : JoinKind.Left,
-                _pairs.Select(p => p.Pair).OfType<JoinPair>().ToList(), _shown.Where(s => s.Show).Select(s => s.Name).ToList()));
+            _merged = !IsFilter ? Merged(merge, block)
+                : FilterPair is { } pair ? merge.ApplyFilter(new FilterChoices(block, NameBox.Text, pair, IsNotInList.IsChecked == true))
+                : null;
 
         AddButton.IsEnabled = _merged != null;
         NoteList.ItemsSource = _merged == null ? null : _merged.Notes.Count > 0 ? _merged.Notes : NothingElse;
@@ -203,6 +239,10 @@ public partial class UseInQueryWindow : Window
         SqlView.Text = _merged == null ? "" : SqlGenerator.Generate(_merged.Query);
         SqlView.ScrollToVerticalOffset(offset);
     }
+
+    private MergeResult Merged(QueryMerge merge, QueryBlock block) => merge.Apply(new MergeChoices(Kind, block, NameBox.Text,
+        InnerJoin.IsChecked == true ? JoinKind.Inner : JoinKind.Left, _pairs.Select(p => p.Pair).OfType<JoinPair>().ToList(),
+        _shown.Where(s => s.Show).Select(s => s.Name).ToList()));
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {
