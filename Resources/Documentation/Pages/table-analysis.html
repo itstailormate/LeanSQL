@@ -1,0 +1,37 @@
+<article id="table-analysis">
+<h1>Analyze a table</h1>
+<p class="lead">This tab shows the size and structure of a table. On request, it also examines the values of the columns.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Object explorer, right-click a table, <b>Analyze table</b></dd>
+<dt>Reads table data</dt><dd>Only when you click <b>Profile columns</b> or <b>Show top 10 values</b></dd>
+</dl>
+
+<h2 id="table-facts">What you see</h2>
+<ul>
+<li>Number of rows and size</li>
+<li>Date of creation, and date of the last change to the structure</li>
+<li>Columns with type, key, default value and <code>NULL</code> setting</li>
+<li>Indexes with their columns</li>
+<li>Foreign keys in the two directions: tables that this table uses, and tables that use this table</li>
+</ul>
+<p>This information comes from the catalog of the database. Thus, it is available immediately, also for very large tables.</p>
+
+<h2 id="table-profile">Examine the values</h2>
+<ol>
+<li>Select how much data LeanSQL reads: <b>First 100,000 rows</b>, <b>First 1,000,000 rows</b> or <b>Whole table</b>.</li>
+<li>Click <b>Profile columns</b>.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Column in the list</th><th>Use</th></tr></thead><tbody>
+<tr><td>Nulls, Null %</td><td>Find columns that are frequently empty.</td></tr>
+<tr><td>Distinct</td><td>Find columns with few values, or a column that is unique.</td></tr>
+<tr><td>Min, Max</td><td>Find values that are not possible, for example a date in the year 1900.</td></tr>
+</tbody></table></div>
+<p>To see the most frequent values, select a column and click <b>Show top 10 values</b>.</p>
+<div class="note caution"><b>Whole table</b><p>On a large table, this can take a long time and use the server. Start with the first 100,000 rows. You can cancel at any time.</p></div>
+
+<h2 id="table-limits">Limitations</h2>
+<ul>
+<li>The first rows are not a random sample. Their values can be different from the full table.</li>
+<li>Minimum, maximum and distinct values are not available for <code>text</code>, <code>ntext</code>, <code>image</code>, <code>xml</code> and location types.</li>
+</ul>
+</article>

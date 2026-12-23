@@ -1,0 +1,121 @@
+<article id="visual-query-basics">
+<h1>Build a query in Visual Query</h1>
+<p class="lead">Visual Query makes a SELECT from tables, lines and lists. You see the SQL while you build, and you can run it in the same tab.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Toolbar, <b>⧉ Visual Query</b>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd></dd>
+<dt>Makes</dt><dd>One <code>SELECT</code> statement. Visual Query does not change data.</dd>
+<dt>Related</dt><dd><a href="#visual-query-blocks">CTEs, subselects and UNION</a>, <a href="#visual-query-variables">Variables</a></dd>
+</dl>
+<figure><div class="pic wide"><div class="ui win sm">
+<div class="tb"><span class="hd">WITH</span><span class="b">+ CTE</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Main query</span><span class="b">+ Part</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span><span class="sp"></span><span class="b p">▦ Canvas</span><span class="b">⇢ Flow</span></div>
+<div style="display:grid;grid-template-columns:1fr 240px"><div>
+<div class="tb"><span class="hd">QUERY OPTIONS</span>☐ DISTINCT ☐ TOP <span class="box" style="flex:0 0 60px">100</span><span class="mk">2</span></div>
+<div class="dots" style="height:190px"><svg width="100%" height="100%" style="position:absolute" aria-hidden="true"><path d="M176 78C200 78 200 60 226 60" stroke="var(--accent)" stroke-width="2" fill="none"/></svg><span class="mk at" style="left:8px;top:8px">1</span>
+<div class="tbox" style="left:18px;top:24px"><b><span class="ac">▦</span> dbo.Orders <span class="ac" style="float:right">o</span></b><div>☑ OrderId
+☐ CustomerId
+☑ OrderDate</div></div><span class="mk at" style="left:190px;top:82px">3</span>
+<div class="tbox" style="left:226px;top:24px"><b><span class="ac">▦</span> dbo.Customers <span class="ac" style="float:right">c</span></b><div>☐ CustomerId
+☑ Name
+☐ Country</div></div></div>
+<div class="tb" style="border-top:1px solid var(--line)"><span class="hd">⌄ GENERATED SQL</span><span class="mk">5</span><span class="sp"></span><span class="b">Copy</span><span class="b">Preview top 100</span><span class="b">Open in new query</span><span class="b p">▶ Execute ▾</span></div>
+<div class="ed"><span class="k">SELECT</span> o.OrderId, o.OrderDate, c.Name
+<span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o
+<span class="k">INNER JOIN</span> dbo.Customers <span class="k">AS</span> c <span class="k">ON</span> o.CustomerId = c.CustomerId;</div></div>
+<div class="rel" style="padding:12px;background:var(--panel);border-left:1px solid var(--line)"><span class="mk at" style="left:-11px;top:12px">4</span><div style="display:flex;gap:4px;margin-left:8px"><span class="b p">☰ Customizing</span><span class="b">ƒ Formatting</span></div><div class="hd" style="margin-top:14px">VARIABLES<em></em>›</div><div class="hd" style="margin-top:12px">OUTPUT COLUMNS (3)<em></em>⌄</div><div class="card">o.OrderId</div><div class="card">o.OrderDate</div><div class="card">c.Name</div><div class="hd" style="margin-top:12px">FILTERS (WHERE)<em></em>›</div><div class="hd" style="margin-top:12px">SORT (ORDER BY)<em></em>›</div></div></div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>Canvas with one box for each table, CTE or subselect.</span></li><li><span class="mk">2</span><span>Options of the SELECT that is open.</span></li><li><span class="mk">3</span><span>Join. Click the line to edit it.</span></li><li><span class="mk">4</span><span>Right panel: columns, filters, groups and sorting.</span></li><li><span class="mk">5</span><span>The SQL. It is read-only and changes while you build.</span></li></ul></figure>
+
+<h2 id="basics-tables">Add tables</h2>
+<p>You can add a table in four ways:</p>
+<ul>
+<li>Drag the table from the object explorer onto the canvas.</li>
+<li>Right-click the table, then click <b>Add to Visual Query</b>.</li>
+<li>Hold <kbd>Ctrl</kbd> and click more than one table of a database. Then right-click one of them and click <b>Add N tables to Visual Query</b>.</li>
+<li>In the Table Organizer, right-click a folder, then click <b>Open in Visual Query</b>.</li>
+</ul>
+<p>LeanSQL gives each table a short name (an alias). To change it, double-click the heading of the box.</p>
+<p>To move a box, drag its heading. To move the canvas, drag an empty area, or hold the middle mouse button.</p>
+
+<h2 id="basics-columns">Select columns</h2>
+<p>Click the check box of a column to add it to the result. If no column is selected, the query returns all columns (<code>SELECT *</code>).</p>
+<p>In the right panel, section <b>OUTPUT COLUMNS</b>, you can do these tasks:</p>
+<ul>
+<li>Change the sequence of the columns with <b>↑</b> and <b>↓</b>.</li>
+<li>Type a name for the column in the box <b>AS</b>.</li>
+<li>Select <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> or <code>MAX</code>. The query then groups by all other columns.</li>
+<li>Click <b>ƒx Add calculated column</b> and type an SQL expression, for example <code>o.Quantity * o.Price</code>.</li>
+<li>Click <b>+ CASE column</b> to make a <code>CASE</code> expression in its own window.</li>
+</ul>
+
+<h2 id="basics-joins">Join tables</h2>
+<p>Drag a column of one box onto a column of a different box. The <b>Join</b> window opens.</p>
+<ol>
+<li>Select <b>Inner</b>, <b>Left</b>, <b>Right</b> or <b>Full</b>.</li>
+<li>Examine the conditions. To add one, click <b>+ Column condition</b> or <b>+ Value condition</b>.</li>
+<li>To change <code>AND</code> to <code>OR</code>, click it.</li>
+<li>Click <b>Apply</b>.</li>
+</ol>
+<p>If the database has a foreign key between two tables, LeanSQL adds the join automatically.</p>
+<div class="scroll"><table><thead><tr><th>Line on the canvas</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Solid</td><td><code>INNER JOIN</code> or <code>CROSS APPLY</code></td></tr>
+<tr><td>Dashed</td><td><code>LEFT</code>, <code>RIGHT</code> or <code>FULL JOIN</code>, or <code>OUTER APPLY</code></td></tr>
+</tbody></table></div>
+<div class="note"><b>Collation</b><p>If SQL Server reports a collation conflict, open the join and click <b>+ COLLATE</b> at the condition.</p></div>
+
+<h2 id="basics-filters">Filter rows</h2>
+<ol>
+<li>In the right panel, open <b>FILTERS (WHERE)</b>.</li>
+<li>Click <b>+ Add filter</b>.</li>
+<li>Select the table, the column and the operator.</li>
+<li>Type the value without quotes. LeanSQL adds the quotes that the column needs. To type SQL, start with <code>=</code>, for example <code>=GETDATE()</code>.</li>
+</ol>
+<p>All filters are combined with <code>AND</code>. For a condition with <code>OR</code>, click <b>+ SQL condition</b> and type the full condition.</p>
+<p>For <code>IN</code> and <code>EXISTS</code>, you can use a subselect. Select the operator, then click <b>SUB · Open subselect ▸</b>.</p>
+<p><b>GROUP FILTERS (HAVING)</b> operates in the same way, but on the result of <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> or <code>MAX</code>.</p>
+
+<h2 id="basics-sort">Sort and limit rows</h2>
+<ul>
+<li>To sort, open <b>SORT (ORDER BY)</b> and click <b>+ Add sort</b>. Click the direction to change between ascending and descending.</li>
+<li>To remove duplicate rows, select <b>DISTINCT</b>.</li>
+<li>To limit the number of rows, select <b>TOP</b> and type a number. <b>PERCENT</b> and <b>WITH TIES</b> are also available. <b>WITH TIES</b> needs a sort.</li>
+</ul>
+<p>You can change the number that TOP starts with in <a href="#settings">Settings</a>.</p>
+
+<h2 id="basics-format">Format columns</h2>
+<p>Click <b>ƒ Formatting</b> at the top of the right panel. Then click <b>+ Step ▾</b> at a column. The steps apply from top to bottom, before <code>COUNT</code>, <code>SUM</code> and the other aggregates. A formatted column has the mark <b>ƒ</b> on the canvas.</p>
+<div class="scroll"><table><thead><tr><th>Step</th><th>Use</th></tr></thead><tbody>
+<tr><td><code>CONVERT</code>, <code>CAST</code></td><td>Change the type. A value that cannot be converted stops the query.</td></tr>
+<tr><td><code>TRY_CONVERT</code>, <code>TRY_CAST</code></td><td>Change the type. A value that cannot be converted becomes <code>NULL</code>.</td></tr>
+<tr><td><code>COALESCE</code></td><td>Replace <code>NULL</code> with a different value.</td></tr>
+<tr><td>Time</td><td>Get a part of a date as a number (<code>YEAR</code>, <code>MONTH</code>), or the first (<code>SO…</code>) or last (<code>EO…</code>) date of a period. Weeks start on Monday.</td></tr>
+<tr><td><code>COLLATE</code></td><td>Set the rules for comparison and sorting.</td></tr>
+</tbody></table></div>
+
+<h2 id="basics-run">Run the query</h2>
+<ul>
+<li>To run the full query, click <b>▶ Execute</b> or press <kbd>F5</kbd>. The results open below the SQL.</li>
+<li>To see only the first 100 rows, click <b>Preview top 100</b>.</li>
+<li>To continue in the editor, click <b>Open in new query</b>.</li>
+</ul>
+<p>To change the database, use <b>Database</b> in the toolbar. All tables of the old database move with the query.</p>
+
+<h2 id="basics-flow">See the query step by step</h2>
+<p>Click <b>⇢ Flow</b>. The view shows the steps of the query: sources and joins, filters, groups, columns, sorting and result. Select a step to see its SQL. Click <b>Preview top 100 up to this step</b> to find the step that removes rows. Double-click a step to edit it.</p>
+
+<h2 id="basics-save">Save a query</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save the SQL as a <code>.sql</code> file. The file also contains a comment with the positions of the boxes. If you open the SQL in Visual Query again, the boxes go back to their positions.</p>
+<div class="note caution"><b>Close a Visual Query</b><p>The diagram has no file of its own. If you close the tab without saving the SQL, the query is lost. LeanSQL asks before it closes the tab.</p></div>
+
+<h2 id="basics-limits">Limitations</h2>
+<ul>
+<li>Visual Query makes only <code>SELECT</code> statements.</li>
+<li>There is no Undo on the canvas.</li>
+<li>One Visual Query uses one server.</li>
+</ul>
+
+<h2 id="basics-related">Related pages</h2>
+<ul>
+<li><a href="#visual-query-variables">Variables in Visual Query</a></li>
+<li><a href="#visual-query-blocks">CTEs, subselects and UNION</a></li>
+<li><a href="#visual-query-open-sql">Open existing SQL</a></li>
+</ul>
+</article>

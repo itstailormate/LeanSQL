@@ -1,0 +1,46 @@
+<article id="organizer">
+<h1>Table Organizer</h1>
+<p class="lead">The Table Organizer keeps the tables that you use frequently in your own folders. It changes nothing on the server.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Object explorer, <b>Table Organizer</b></dd>
+<dt>Contains</dt><dd>Names of tables and columns. It contains no data and no passwords.</dd>
+</dl>
+<figure><div class="pic"><div class="ui pane tree" style="width:320px"><div style="display:flex;gap:4px"><span class="b">Servers</span><span class="b p">Table Organizer</span></div><div class="r" style="padding:4px 0"><span class="b">+ New folder</span></div><div>⌄ <span style="color:var(--accent)">■</span> Daily checks</div><div class="l1 on">dbo.Orders <span class="mu">sqlserver01 · SalesDb</span></div><div class="l1">dbo.Payments · PaidOn, Amount <span class="mu">SalesDb</span></div><div>⌄ <span style="color:var(--good)">■</span> Customers</div><div class="l1">dbo.Customers <span class="mu">sqlserver01 · SalesDb</span></div><div class="l1 mu">dbo.Contacts · not connected</div></div></div><figcaption>Two folders. The second table has only two selected columns.</figcaption></figure>
+
+<h2 id="organizer-folders">Make a folder</h2>
+<ol>
+<li>Click <b>Table Organizer</b> at the top of the object explorer.</li>
+<li>Click <b>+ New folder</b> and type a name.</li>
+</ol>
+<p>Right-click a folder to rename it, to remove it, or to make a folder inside it. Click <b>Colour</b> to select a colour for its icon.</p>
+
+<h2 id="organizer-add">Add a table</h2>
+<ul>
+<li>In the <b>Servers</b> view, right-click a table. Click <b>Add to Table Organizer ▸</b> and select a folder.</li>
+<li>Or drag the table onto the button <b>Table Organizer</b>. The view changes. Then drop the table on a folder.</li>
+</ul>
+<p>You can add one column of a table in the same way. The item then shows only the columns that you added.</p>
+
+<h2 id="organizer-arrange">Change the sequence</h2>
+<ul>
+<li>To put an item above or below a different item, drag it to the top or bottom edge of the row. A line shows the position.</li>
+<li>To put an item into a folder, drop it on the middle of the folder.</li>
+<li>To move a folder out of its folder, drop it on the strip <b>Drop here to move it to the top level</b>.</li>
+</ul>
+
+<h2 id="organizer-use">Use the tables</h2>
+<p>Right-click a table to select its first 1,000 rows, to add it to a Visual Query, or to show it in the <b>Servers</b> view.</p>
+<p>Right-click a folder, then click <b>Open in Visual Query</b>. LeanSQL adds all tables of the folder. It does not add the tables of the folders inside it. Tables of different servers open in different Visual Queries.</p>
+
+<h2 id="organizer-state">Marks on a table</h2>
+<div class="scroll"><table><thead><tr><th>Mark</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><b>not connected</b></td><td>The server of the table is not connected. Actions on the table offer to connect.</td></tr>
+<tr><td><b>⚠ not found</b></td><td>The table does not exist now, or your login cannot see it.</td></tr>
+</tbody></table></div>
+
+<h2 id="organizer-limits">Limitations</h2>
+<ul>
+<li>Views are not supported.</li>
+<li>The folders are on your computer only. To use them on a different computer, copy <code>%APPDATA%\LeanSQL\organizer.json</code>.</li>
+</ul>
+</article>

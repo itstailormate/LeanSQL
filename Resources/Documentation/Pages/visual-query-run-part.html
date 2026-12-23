@@ -1,0 +1,44 @@
+<article id="visual-query-run-part">
+<h1>Run one part of a query</h1>
+<p class="lead">You can run one CTE, subselect or UNION part without the full query. Use this to find the step that returns incorrect rows.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Visual Query: <kbd>Shift</kbd>+<kbd>F5</kbd>, or right-click a block or a box</dd>
+<dt>Result</dt><dd>A separate tab beside the results of the full query</dd>
+<dt>Available from</dt><dd>LeanSQL 1.17.0</dd>
+</dl>
+
+<h2 id="run-open">Run the block that is open</h2>
+<ol>
+<li>Click the CTE, subselect or part in the strip.</li>
+<li>Press <kbd>Shift</kbd>+<kbd>F5</kbd>.</li>
+</ol>
+<p><kbd>F5</kbd> and <b>▶ Execute</b> always run the full query.</p>
+
+<h2 id="run-menu">Run a block from its menu</h2>
+<p>Right-click a block in the strip, or a CTE or subselect on the canvas. The open canvas does not change.</p>
+<figure><div class="pic"><div class="ui" style="display:flex;gap:26px;justify-content:center;align-items:flex-start;flex-wrap:wrap"><div class="rel" style="width:200px;height:112px"><div class="tbox cte" style="left:0;top:0;width:190px"><b><span class="bdg">CTE</span> RecentOrders <span class="ac" style="float:right">ro</span></b><div>☑ OrderId
+☐ CustomerId
+☑ OrderDate</div></div></div><div class="mn"><div>Open CTE</div><div class="on">Run in isolation</div><div>Preview top 100 in isolation</div><hr><div>Rename alias…</div><div>Remove from query</div></div></div></div><figcaption>The menu of a CTE box. “Run in isolation” returns all rows. The preview returns the first 100.</figcaption></figure>
+
+<h2 id="run-result">Read the result</h2>
+<p>The rows open in their own tab. The results of the last full run stay, so you can compare them.</p>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="hd">⌄ RESULTS</span><span class="mu">RecentOrders only · Query completed · 312 rows</span></div><div class="tabs"><span>Results 1 (1,284)</span><span class="on">CTE RecentOrders (312)</span><span>Messages</span></div><div style="padding:0"><table><tr><th></th><th>OrderId</th><th>CustomerId</th><th>OrderDate</th></tr><tr><td>1</td><td>50214</td><td>1042</td><td>2026-12-21</td></tr><tr><td>2</td><td>50213</td><td>1007</td><td>2026-12-21</td></tr></table></div></div></div><figcaption>The tab has the type and the name of the block.</figcaption></figure>
+<ul>
+<li>The next part that you run replaces this tab.</li>
+<li>A run of the full query removes it.</li>
+<li>The messages are below the messages of the full run.</li>
+</ul>
+
+<h2 id="run-what">What LeanSQL runs</h2>
+<p>LeanSQL runs the variables, the CTEs that the block needs, and the block. It does not use the <code>ORDER BY</code> of the full query or the text after it, because they belong to the full result.</p>
+
+<h2 id="run-cannot">Blocks that cannot run alone</h2>
+<p>A subselect can use a column of the query around it. Such a subselect has no meaning without that query. The menu entry is then off, and it shows the reason, for example “It uses ro.OrderId from Main query, so it can't run alone.”</p>
+<p>If you press <kbd>Shift</kbd>+<kbd>F5</kbd> while the main query is open, LeanSQL shows “Open a CTE or a subselect first.”</p>
+
+<h2 id="run-related">Related pages</h2>
+<ul>
+<li><a href="#visual-query-blocks">CTEs, subselects and UNION</a></li>
+<li><a href="#results">Results</a></li>
+</ul>
+</article>

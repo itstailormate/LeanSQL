@@ -4,32 +4,44 @@ using System.IO;
 namespace LeanSQL.Services;
 
 /// <summary>
-/// The user documentation: one HTML page in the app (Resources/Documentation.html). It opens in the default browser of the user and
-/// needs no internet connection.
+/// The user documentation: one HTML file that opens in the default browser of the user and needs no internet connection. In the app,
+/// it is a shell (style, contents, search) and one file for each page, in Resources/Documentation.
 /// </summary>
 public static class Documentation
 {
-    private const string Resource = "LeanSQL.Resources.Documentation.html";
+    private const string Shell = "LeanSQL.Resources.Documentation.Shell.html";
+    private const string PageFolder = "LeanSQL.Resources.Documentation.Pages.";
+    private const string PagesMark = "<!--PAGES-->";
     private const string RootTag = "<html lang=\"en\">";
 
     private static readonly string FilePath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LeanSQL", "Documentation.html");
 
-    /// <summary>The page in a theme of the app. If the user changed the theme in the page before, the page uses that theme.</summary>
-    public static string Page(ThemeKind theme)
+    /// <summary>
+    /// The full HTML in a theme of the app. The switch in the page changes the theme only for the open browser tab.
+    /// </summary>
+    public static string Html(ThemeKind theme)
     {
-        using var reader = new StreamReader(typeof(Documentation).Assembly.GetManifestResourceStream(Resource)!);
-        return reader.ReadToEnd().Replace(RootTag, RootTag.Replace(">", $" data-theme=\"{(theme == ThemeKind.Dark ? "dark" : "light")}\">"));
+        var pages = typeof(Documentation).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(PageFolder, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal).Select(Read);
+        var root = RootTag.Replace(">", $" data-theme=\"{(theme == ThemeKind.Dark ? "dark" : "light")}\">");
+        return Read(Shell).Replace(PagesMark, string.Concat(pages)).Replace(RootTag, root);
     }
 
-    /// <summary>Writes the page to a file and opens it. The file is new each time, thus it always agrees with the version of the app.</summary>
+    private static string Read(string resource)
+    {
+        using var reader = new StreamReader(typeof(Documentation).Assembly.GetManifestResourceStream(resource)!);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Writes the HTML to a file and opens it. The file is new each time, thus it always agrees with the version of the app.</summary>
     /// <exception cref="IOException">The app cannot write the file.</exception>
     /// <exception cref="UnauthorizedAccessException">The app cannot write the file.</exception>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows cannot open an HTML file.</exception>
     public static void Open()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, Page(Theme.Current));
+        File.WriteAllText(FilePath, Html(Theme.Current));
         Process.Start(new ProcessStartInfo { FileName = FilePath, UseShellExecute = true });
     }
 }

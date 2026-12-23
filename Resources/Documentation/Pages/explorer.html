@@ -1,0 +1,54 @@
+<article id="explorer">
+<h1>Object explorer</h1>
+<p class="lead">The object explorer shows your servers, databases and tables. Most tasks start with a right-click.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Left side of the window</dd>
+<dt>Views</dt><dd><b>Servers</b> and <a href="#organizer">Table Organizer</a></dd>
+</dl>
+<figure><div class="pic"><div class="ui" style="display:flex;gap:20px;justify-content:center;align-items:flex-start;flex-wrap:wrap"><div class="pane tree" style="margin:0;width:260px"><div class="hd">OBJECT EXPLORER</div><div style="display:flex;gap:4px"><span class="b p">Servers</span><span class="b">Table Organizer</span></div><div class="r" style="padding:3px 0"><span class="box mu">Filter objects…</span></div><div>⌄ sqlserver01</div><div class="l1">⌄ SalesDb</div><div class="l2">⌄ Tables</div><div class="l3 on" style="color:var(--text)">⌄ dbo.Orders</div><div class="l3" style="padding-left:78px">OrderId · int · PK</div><div class="l3" style="padding-left:78px">CustomerId · int · FK</div><div class="l2">› Views</div><div class="l2">› Security</div></div><div class="mn"><div>Analyze table</div><div>Add to Visual Query</div><div class="on">Select top 1000 rows</div><div>Refresh columns</div><hr><div>Add to Table Organizer ▸</div><hr><div>Insert name into query</div><div>Copy name</div></div></div></div><figcaption>The menu of a table.</figcaption></figure>
+
+<h2 id="explorer-tree">Find an object</h2>
+<ul>
+<li>Click the arrow to open a server, a database or a folder.</li>
+<li>Type in <b>Filter objects…</b> to show only the names that contain the text.</li>
+<li>A column shows its type. <b>PK</b> is a primary key. <b>FK</b> is a foreign key.</li>
+</ul>
+<p>LeanSQL reads the objects when you open a folder. If a new table does not appear, right-click the folder or the database, then click <b>Refresh</b>.</p>
+
+<h2 id="explorer-table">Work with a table</h2>
+<div class="scroll"><table><thead><tr><th>Menu entry</th><th>Result</th></tr></thead><tbody>
+<tr><td><b>Select top 1000 rows</b></td><td>Opens a query tab and shows the first 1,000 rows</td></tr>
+<tr><td><b>Analyze table</b></td><td>Row count, sizes, columns, indexes and foreign keys. See <a href="#table-analysis">Analyze a table</a>.</td></tr>
+<tr><td><b>Add to Visual Query</b></td><td>The table opens on the canvas of a Visual Query</td></tr>
+<tr><td><b>Add to Table Organizer</b></td><td>Adds the table to one of your folders</td></tr>
+<tr><td><b>Insert name into query</b></td><td>Puts the name at the cursor in the editor</td></tr>
+<tr><td><b>Copy name</b></td><td>Copies the name</td></tr>
+</tbody></table></div>
+<p>You can also drag a table or a view into an editor or onto a canvas.</p>
+
+<h2 id="explorer-database">Work with a database</h2>
+<p>Right-click the database:</p>
+<ul>
+<li><b>New query</b> opens a query tab for this database.</li>
+<li><b>Analyze database…</b> and <b>Database schema map…</b> open the <a href="#database-analyzer">Database Analyzer</a>.</li>
+<li><b>Refresh</b> reads the objects again.</li>
+</ul>
+
+<h2 id="explorer-many">Select more than one table</h2>
+<ol>
+<li>Hold <kbd>Ctrl</kbd> and click each table. All tables must be in the same database.</li>
+<li>Right-click one of them.</li>
+<li>Click <b>Add N tables to Visual Query</b> or <b>Add N tables to Table Organizer</b>.</li>
+</ol>
+<p>To go back to one selection, click a table without <kbd>Ctrl</kbd>.</p>
+
+<h2 id="explorer-procedures">Procedures</h2>
+<p>Right-click a stored procedure, then click <b>Script EXEC in new query</b>. LeanSQL opens a tab with the <code>EXEC</code> statement. Add the parameters before you run it.</p>
+
+<h2 id="explorer-limits">Limitations</h2>
+<ul>
+<li>You see only the objects that your login can see.</li>
+<li>LeanSQL has no designer for tables. To create or change an object, use SQL.</li>
+<li>SQL Server Agent jobs are not available.</li>
+</ul>
+</article>

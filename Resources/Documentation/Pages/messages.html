@@ -1,0 +1,29 @@
+<article id="messages">
+<h1>Messages</h1>
+<p class="lead">This page explains messages of LeanSQL. For messages with a number, for example “Msg 208”, the text comes from SQL Server.</p>
+<input class="filter" type="search" id="messages-filter" aria-label="Type a part of the message" placeholder="Type a part of the message">
+<div class="scroll"><table><thead><tr><th>Message</th><th>Cause</th><th>Solution</th></tr></thead><tbody>
+<tr><td>Not connected</td><td>No server is connected.</td><td>Click <b>⇄ Connect…</b>.</td></tr>
+<tr><td>Already connected to …</td><td>You connected again with the same login.</td><td>Nothing is necessary. LeanSQL refreshed the connection.</td></tr>
+<tr><td>Couldn't switch to …</td><td>The database is offline, or your login cannot use it.</td><td>Select a different database, or ask your administrator.</td></tr>
+<tr><td>Query completed with errors</td><td>One or more statements failed.</td><td>Open <b>Messages</b> and double-click the error.</td></tr>
+<tr><td>Still loading</td><td>You want to copy or export the full result, but rows still arrive.</td><td>Wait until the query ends.</td></tr>
+<tr><td>Too many rows for the clipboard</td><td>The result has more than 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
+<tr><td>… rows after the first … could not be written to the temp folder</td><td>The disk with the temp folder is full. The export is not complete.</td><td>Make space on the disk, then run the query again.</td></tr>
+<tr><td>Can't beautify this</td><td>The SQL has a syntax error.</td><td>Correct the yellow underline first.</td></tr>
+<tr><td>Not found in …</td><td>SmartAssist does not find the table or column.</td><td>Correct the name, or refresh the database.</td></tr>
+<tr><td>No execution plan: it needs the SHOWPLAN permission …</td><td>Your login cannot see plans. The query ran.</td><td>Ask your administrator.</td></tr>
+<tr><td>No preview: the row limit (SET ROWCOUNT) could not be set</td><td>The server did not accept the limit. The query did not run.</td><td>Use <b>Execute</b> with <b>TOP</b>.</td></tr>
+<tr><td>Can't open this in Visual Query</td><td>LeanSQL cannot read the statement as a SELECT.</td><td>See <a href="#open-messages">Open existing SQL</a>.</td></tr>
+<tr><td>An APPLY has no ON</td><td>You dragged a column to a box with APPLY.</td><td>Use the filter that LeanSQL suggests.</td></tr>
+<tr><td>Every part must return as many columns as Part 1</td><td>The parts of a UNION have a different number of columns.</td><td>Add or remove columns.</td></tr>
+<tr><td>The join between … can't be written</td><td>The joins do not connect these tables correctly.</td><td>Join one of them to a different table.</td></tr>
+<tr><td>Nothing to run alone</td><td>The block needs the query around it, or it has no tables.</td><td>See <a href="#run-cannot">Run one part of a query</a>.</td></tr>
+<tr><td>… is still used</td><td>You want to remove a variable that the query uses.</td><td>Change the places in the message first.</td></tr>
+<tr><td>Can't write a query for this result</td><td>LeanSQL does not know which query gave the result.</td><td>Run only that query, then try again.</td></tr>
+<tr><td>Couldn't read your Table Organizer</td><td>A different program uses the file.</td><td>Start LeanSQL again. Your folders are safe.</td></tr>
+<tr><td>Couldn't read the catalog</td><td>The Database Analyzer lost the connection, or has no permission.</td><td>Click <b>Try again</b>.</td></tr>
+<tr><td>Nothing was changed: …</td><td>The security script failed. SQL Server changed nothing.</td><td>Read the reason. Usually, a permission is missing.</td></tr>
+<tr><td>Can't open the documentation</td><td>LeanSQL cannot write the file, or Windows has no program for HTML files.</td><td>Set a default browser in Windows.</td></tr>
+</tbody></table></div>
+</article>

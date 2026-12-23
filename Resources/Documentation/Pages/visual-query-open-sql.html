@@ -1,0 +1,60 @@
+<article id="visual-query-open-sql">
+<h1>Open existing SQL in Visual Query</h1>
+<p class="lead">LeanSQL can read a SELECT statement and show it as boxes, joins and lists. Parts that it cannot show stay as SQL, so the query keeps its meaning.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Toolbar, <b>⇢ Open in Visual Query</b>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></dd>
+<dt>Opens</dt><dd>One <code>SELECT</code> statement, with the variables that it needs</dd>
+<dt>Does not open</dt><dd><code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>SELECT … INTO</code>, <code>EXEC</code></dd>
+</dl>
+
+<h2 id="open-steps">Open a query</h2>
+<ol>
+<li>In a query tab, put the cursor in the <code>SELECT</code>, or select the statement.</li>
+<li>Click <b>⇢ Open in Visual Query</b>. A new tab opens. Your query tab does not change.</li>
+</ol>
+<p>If the cursor is not in a statement, LeanSQL uses the last statement before the cursor.</p>
+
+<h2 id="open-supported">What becomes editable</h2>
+<ul>
+<li>Tables, joins, <code>CROSS APPLY</code> and <code>OUTER APPLY</code></li>
+<li>Columns, aggregates, <code>CASE</code>, and <code>CAST</code>, <code>CONVERT</code> or <code>COALESCE</code> around a column</li>
+<li><code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>ORDER BY</code>, <code>TOP</code> and <code>DISTINCT</code></li>
+<li>CTEs, <code>UNION</code>, <code>EXCEPT</code>, <code>INTERSECT</code> and subselects</li>
+<li><code>DECLARE</code> and <code>SET</code> above the query. See <a href="#variables-open">Variables</a>.</li>
+</ul>
+<p>Table hints, for example <code>WITH (NOLOCK)</code>, stay in the SQL.</p>
+
+<h2 id="open-kept">Parts that are kept as written</h2>
+<p>LeanSQL keeps the smallest possible part as SQL:</p>
+<div class="scroll"><table><thead><tr><th>Part of the query</th><th>In Visual Query</th></tr></thead><tbody>
+<tr><td>A condition that the lists cannot show, for example with <code>OR</code></td><td>A row with SQL in the filters or in the join</td></tr>
+<tr><td>An expression that LeanSQL does not know</td><td>A calculated column</td></tr>
+<tr><td><code>OFFSET … FETCH</code>, <code>FOR JSON</code>, <code>OPTION (…)</code></td><td>A box after the sorting: <b>AFTER ORDER BY (KEPT AS WRITTEN)</b></td></tr>
+<tr><td>A full SELECT that the canvas cannot show, for example with <code>ROLLUP</code> or XML <code>.nodes()</code></td><td>An SQL editor in place of the canvas, with the mark <b>≡</b> in the strip</td></tr>
+</tbody></table></div>
+<p>After the query opens, a message shows the parts that are kept as written. Filters are not in this message, because you can edit them in the right panel.</p>
+<figure><div class="pic"><div class="ui" style="width:430px;max-width:100%;margin:0 auto;border:1px solid var(--strong);border-radius:8px;background:var(--panel);overflow:hidden"><div style="padding:18px 20px"><div style="font-size:15px;font-weight:600;margin-bottom:8px">Opened in Visual Query</div>Everything else is editable visually. These parts are kept as written, so the SQL still means the same:<br><br>• Kept as written after the ORDER BY: OPTION (RECOMPILE)</div><div style="padding:10px 20px;background:var(--chrome);text-align:right"><span class="b p">OK</span></div></div></div></figure>
+<p>If a full SELECT is kept as SQL, you can edit it in the tab. Then click <b>Try building it visually</b> to read it again. To start with an empty canvas, click <b>Clear and start over</b>.</p>
+
+<h2 id="open-layout">Positions of the boxes</h2>
+<p>SQL from Visual Query starts with two comments:</p>
+<div class="sql"><pre><code>/*Created with LeanSQL*/
+-- LeanSQL layout: {…}</code></pre></div>
+<p>The second comment holds the positions of the boxes. SQL Server ignores it. Without this comment, LeanSQL arranges the tables by their joins. To remove the comment from new SQL, clear <b>Save the canvas layout in the SQL</b> in <a href="#settings">Settings</a>.</p>
+
+<h2 id="open-messages">Messages</h2>
+<div class="scroll"><table><thead><tr><th>Message</th><th>Cause and solution</th></tr></thead><tbody>
+<tr><td>Only SELECT queries can be opened in Visual Query</td><td>The statement at the cursor is a different type of statement. Put the cursor in the <code>SELECT</code>.</td></tr>
+<tr><td>The SQL doesn't parse (line …, column …)</td><td>The SQL has a syntax error. Correct it, then try again.</td></tr>
+<tr><td>Select a single SELECT statement …</td><td>The selection has more than one query. Select one of them.</td></tr>
+<tr><td>SELECT … INTO creates a table …</td><td>Remove <code>INTO</code> and the table name.</td></tr>
+<tr><td>couldn't read the columns of …</td><td>The table does not exist, or your login cannot see it. The box shows only the columns that the query uses.</td></tr>
+<tr><td>GROUP BY without aggregates is shown as DISTINCT (same result)</td><td>For information only. The result is the same.</td></tr>
+</tbody></table></div>
+
+<h2 id="open-related">Related pages</h2>
+<ul>
+<li><a href="#variables-open">Variables: open SQL that has variables</a></li>
+<li><a href="#visual-query-basics">Build a query</a></li>
+</ul>
+</article>

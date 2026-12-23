@@ -1,0 +1,75 @@
+<article id="performance">
+<h1>Performance Analyzer</h1>
+<p class="lead">The Performance Analyzer shows why a query is slow, and if a change makes it faster.</p>
+<dl class="facts">
+<dt>Location</dt><dd>The arrow <b>▾</b> beside <b>Execute</b>, in query tabs and in Visual Query</dd>
+<dt>Permission</dt><dd><code>SHOWPLAN</code> in the database</dd>
+</dl>
+
+<h2 id="perf-run">Three types of analysis</h2>
+<div class="scroll"><table><thead><tr><th>Command</th><th>Shortcut</th><th>What you get</th></tr></thead><tbody>
+<tr><td>Execute with Performance Analyzer</td><td><kbd>Ctrl</kbd>+<kbd>F5</kbd></td><td>The query runs. You see its execution plan and times.</td></tr>
+<tr><td>Execute with Detailed Performance Analyzer</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Also the reads for each table, and the CPU time.</td></tr>
+<tr><td>Show estimated plan</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>The query <b>does not run</b>. You see the plan that SQL Server expects.</td></tr>
+</tbody></table></div>
+<div class="note"><b>Which one?</b><p>Start with <kbd>Ctrl</kbd>+<kbd>F5</kbd>. For an <code>UPDATE</code>, a <code>DELETE</code> or a query that runs very long, use the estimated plan.</p></div>
+
+<h2 id="perf-plan">Read the execution plan</h2>
+<figure><div class="pic wide"><div class="ui win"><div class="tabs"><span>Results 1 (1,284)</span><span>Messages</span><span class="on">Execution plan</span><span>Client statistics</span></div><div class="tb" style="color:var(--warn)">⚠ Missing index &nbsp;<span style="color:var(--text)">SQL Server estimates 71% less cost for this query</span><span class="sp"></span><span class="b" style="color:var(--text)">Copy CREATE INDEX</span></div><div class="dots" style="height:150px"><svg width="100%" height="100%" style="position:absolute" aria-hidden="true"><path d="M178 62H232M390 50H440V44H450M390 72H440V112H450" stroke="var(--strong)" stroke-width="3" fill="none"/></svg><div class="tbox" style="left:20px;top:34px"><b>SELECT</b><div>1,284 rows</div></div><div class="tbox" style="left:232px;top:34px"><b>Hash Match</b><div>12% of the cost</div></div><div class="tbox" style="left:450px;top:12px;border-color:var(--error)"><b>Clustered Index Scan</b><div style="color:var(--error)">74% · dbo.Orders</div></div><div class="tbox" style="left:450px;top:84px"><b>Index Seek</b><div>5% · dbo.Customers</div></div></div></div></div><figcaption>Read the plan from right to left. The red box uses the largest part of the cost.</figcaption></figure>
+<ol>
+<li>Find the boxes with a high percentage. Boxes with 40% or more are red.</li>
+<li>Click a box to see its details at the side.</li>
+<li>Read the list <b>WORTH A LOOK</b>. It contains the probable causes.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>In the list</th><th>Meaning</th><th>What you can do</th></tr></thead><tbody>
+<tr><td>… of the cost is …</td><td>One step uses most of the time.</td><td>Look at this table first. Can the query read fewer rows or columns?</td></tr>
+<tr><td>Row estimate off by …</td><td>SQL Server expected a different number of rows.</td><td>The statistics of the table can be old. See <a href="#perf-advice">Before you change the database</a>.</td></tr>
+<tr><td>Key Lookup runs … times</td><td>An index does not contain all columns that the query needs.</td><td>Remove columns that you do not need. An index with more columns can also help.</td></tr>
+<tr><td>Implicit conversion</td><td>Two types are different, for example text and number.</td><td>Compare columns and values of the same type.</td></tr>
+<tr><td>Missing index</td><td>SQL Server suggests an index.</td><td>Click <b>Copy CREATE INDEX</b> to keep the suggestion. Read <a href="#perf-advice">Before you change the database</a> before you use it.</td></tr>
+</tbody></table></div>
+<p>Drag the plan to move it. Hold <kbd>Ctrl</kbd> and turn the mouse wheel to zoom. <b>Save .sqlplan</b> saves the plan as a file that SSMS can also open.</p>
+
+<h2 id="perf-advice">Before you change the database</h2>
+<p>The plan can show a missing index or old statistics. This does not always mean that someone made a mistake. The people who manage the database can have good reasons for its current condition:</p>
+<ul>
+<li>An index makes reading faster, but it makes <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code> slower. It also uses disk space.</li>
+<li>SQL Server suggests an index for one query only. It does not examine the other queries that use the table.</li>
+<li>A similar index possibly exists. A change to that index can be better than a new one.</li>
+<li>The table can belong to a purchased application. The supplier possibly does not permit changes.</li>
+<li>An update of the statistics uses the server. It can be planned for a time when few people work.</li>
+</ul>
+<p>First change the query, because this has no effect on other people. Remove columns and rows that you do not need, then compare the runs.</p>
+<p>If this is not sufficient, find more information about your case:</p>
+<ol>
+<li>How frequently does the query run, and how many people wait for it?</li>
+<li>Which indexes does the table have? See <a href="#table-analysis">Analyze a table</a>.</li>
+<li>Does the table change frequently, or only at specified times?</li>
+<li>Is there a known reason why the index does not exist, or why the statistics are old?</li>
+</ol>
+<p>Then speak to the people who manage the database. Give them the answers and the plan (<b>Save .sqlplan</b>). Ask for their reasons before you ask for a change.</p>
+<div class="note caution"><b>Do not try it on a production database</b><p>Do not run a copied <code>CREATE INDEX</code> on a database that other people use, unless the people who manage it agree.</p></div>
+
+<h2 id="perf-reads">Reads &amp; time</h2>
+<p>This tab appears after a detailed run. SQL Server reads data in pages of 8 KB. Fewer <b>logical reads</b> usually mean a faster query. Use this number to compare two versions of a query, because it does not change with the load of the server.</p>
+
+<h2 id="perf-compare">Compare runs</h2>
+<ol>
+<li>Run the query with <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</li>
+<li>Change the query.</li>
+<li>Run it with <kbd>Ctrl</kbd>+<kbd>F5</kbd> again.</li>
+<li>Open <b>Client statistics</b>.</li>
+</ol>
+<p>Each run is a column. <b>▼</b> shows a lower value than the run before it. <b>▲</b> shows a higher value. Small differences have no arrow. The board contains the last 20 runs of all tabs. To clear it, click <b>Reset</b>.</p>
+<div class="scroll"><table><thead><tr><th>Row</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Waiting on the server</td><td>Time until the first row arrives. If it is high, the query is slow.</td></tr>
+<tr><td>Receiving and showing rows</td><td>Time to send the rows. If it is high, the query returns much data.</td></tr>
+<tr><td>Compile time</td><td>Time to make the plan. It is frequently high in the first run only.</td></tr>
+</tbody></table></div>
+
+<h2 id="perf-problems">Problems</h2>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>Cause and solution</th></tr></thead><tbody>
+<tr><td>No execution plan: it needs the SHOWPLAN permission</td><td>Your login does not have the permission. The query ran without a plan. Your organization can have a rule for this permission. Ask the people who manage the database if you can get <code>SHOWPLAN</code>, and tell them why you need it.</td></tr>
+<tr><td>Invalid object name '#…' in an estimated plan</td><td>The script makes a temporary table, but an estimated plan does not run the script. Use <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</td></tr>
+</tbody></table></div>
+</article>

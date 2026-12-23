@@ -50,7 +50,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\TSQL.xshd" />
-    <EmbeddedResource Include="Resources\Documentation.html" />
+    <EmbeddedResource Include="Resources\Documentation\**\*.html" />
     <Resource Include="Resources\LeanSQL.ico" />
     <Resource Include="Resources\LeanSQL-128.png" />
   </ItemGroup>

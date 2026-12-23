@@ -1,0 +1,84 @@
+<article id="visual-query-blocks">
+<h1>CTEs, subselects and UNION</h1>
+<p class="lead">A query can have more than one SELECT. Visual Query shows each SELECT as a block. Each block has its own canvas.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Visual Query, the strip above the canvas</dd>
+<dt>Block types</dt><dd>CTE (<code>WITH</code>), part of the result (<code>UNION</code>), subselect</dd>
+<dt>Related</dt><dd><a href="#visual-query-run-part">Run one part of a query</a></dd>
+</dl>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="mk">1</span><span class="hd">WITH</span><span class="b" style="gap:6px"><span class="bdg">CTE</span>RecentOrders <span class="mu">3 cols</span></span><span class="b">+ CTE</span><span class="mk" style="margin-left:8px">2</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Part 1 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b s">UNION ALL ▾</span><span class="b">Part 2 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b">+ Part</span><span class="mk" style="margin-left:8px">3</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span></div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>CTEs. A CTE can read only the CTEs before it.</span></li><li><span class="mk">2</span><span>Parts of the result, with the operator between them.</span></li><li><span class="mk">3</span><span>Subselects and calls with APPLY.</span></li></ul></figure>
+<p>Click a block in the strip to open its canvas. The right panel then shows the columns and filters of that block. Variables and sorting belong to the full query.</p>
+
+<h2 id="blocks-cte">Add a CTE</h2>
+<p>A CTE is a named step before the query. Use it if you want to calculate something first, or if you need the same rows more than one time.</p>
+<ol>
+<li>Click <b>+ CTE</b>. A new block opens.</li>
+<li>Build the SELECT on its canvas.</li>
+<li>In the strip, double-click the block and type a name.</li>
+<li>Click <b>Main query</b> to go back.</li>
+<li>Drag the CTE from the strip onto the canvas. It becomes a box with its result columns.</li>
+</ol>
+<div class="sql"><pre><code>WITH RecentOrders AS (
+    SELECT o.OrderId, o.CustomerId
+    FROM dbo.Orders AS o
+    WHERE o.OrderDate &gt;= '2026-12-01'
+)
+SELECT c.Name, ro.OrderId
+FROM dbo.Customers AS c
+INNER JOIN RecentOrders AS ro ON ro.CustomerId = c.CustomerId;</code></pre></div>
+
+<h2 id="blocks-subselect">Add a subselect</h2>
+<p>A subselect is a SELECT inside a different SELECT.</p>
+<ul>
+<li><b>As a source:</b> click <b>+ Subselect</b>. A box appears on the canvas. Double-click the box to open it.</li>
+<li><b>In a filter:</b> select <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> or <code>NOT EXISTS</code> as the operator of a filter, then click <b>SUB · Open subselect ▸</b>. For <code>IN</code>, select one column in the subselect.</li>
+</ul>
+<div class="scroll"><table><thead><tr><th>Use a CTE if</th><th>Use a subselect if</th></tr></thead><tbody>
+<tr><td>You use the rows in more than one place.</td><td>You use the rows in one place.</td></tr>
+<tr><td>You want to give the step a clear name at the top.</td><td>The step is short.</td></tr>
+<tr><td>A different CTE must read it.</td><td>A filter must examine if rows exist.</td></tr>
+</tbody></table></div>
+
+<h2 id="blocks-union">Combine parts with UNION</h2>
+<ol>
+<li>Click <b>+ Part</b>. A new part opens.</li>
+<li>Build the SELECT. It must return the same number of columns as Part 1.</li>
+<li>To change the operator, click <b>UNION ALL ▾</b>.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Operator</th><th>Result</th></tr></thead><tbody>
+<tr><td><code>UNION ALL</code></td><td>All rows of the two parts</td></tr>
+<tr><td><code>UNION</code></td><td>All rows, without duplicates</td></tr>
+<tr><td><code>EXCEPT</code></td><td>Rows of the first part that are not in the second part</td></tr>
+<tr><td><code>INTERSECT</code></td><td>Rows that are in the two parts</td></tr>
+</tbody></table></div>
+<p>If the number of columns is different, the strip shows the number of the part in red.</p>
+
+<h2 id="blocks-apply">CROSS APPLY and OUTER APPLY</h2>
+<p>An APPLY runs a function for each row of the tables before it. Use it for <code>OPENJSON</code>, <code>STRING_SPLIT</code>, table functions and <code>VALUES</code>.</p>
+<ol>
+<li>Add a table first.</li>
+<li>Click <b>+ Apply</b>.</li>
+<li>For rows that get no result from the function, select <b>Drop them · CROSS APPLY</b> or <b>Keep them · OUTER APPLY</b>.</li>
+<li>Type the call, for example <code>STRING_SPLIT(o.Tags, ',')</code>.</li>
+<li>Click <b>Apply</b>. The call becomes a box with the mark <b>ƒ</b>.</li>
+</ol>
+<p>To change the call, double-click its box, or click the line that goes to it.</p>
+<p>To use a subselect with APPLY, right-click its box and select <b>Use as</b>.</p>
+
+<h2 id="blocks-remove">Rename or remove a block</h2>
+<p>Right-click the block in the strip, then click <b>Rename…</b> or <b>Remove</b>. If you remove a CTE, LeanSQL also removes the boxes that read from it, and their joins and filters.</p>
+
+<h2 id="blocks-limits">Limitations</h2>
+<ul>
+<li>A CTE can have only one SELECT on the canvas. A recursive CTE, or a CTE with <code>UNION</code>, is kept as SQL if you open it from existing SQL.</li>
+<li>An APPLY has no <code>ON</code>. To limit its rows, add a filter.</li>
+<li>You cannot change the column names in <code>Name (A, B) AS (…)</code> of a CTE that is kept as SQL.</li>
+</ul>
+
+<h2 id="blocks-related">Related pages</h2>
+<ul>
+<li><a href="#visual-query-basics">Build a query</a></li>
+<li><a href="#visual-query-run-part">Run one part of a query</a></li>
+</ul>
+</article>

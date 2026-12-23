@@ -508,7 +508,7 @@ Views/
   Performance/             PlanView, ReadsTimeView, ClientStatsView
   Json/                    JSON viewer, JSON writer window
   QueryTab, ResultsPanel (+ .Performance, .Alone), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
-Resources/                 TSQL.xshd syntax rules, app icon, Documentation.html (the user documentation)
+Resources/                 TSQL.xshd syntax rules, app icon, Documentation/ (the user documentation: Shell.html and one file for each page)
 Tests/                     xUnit tests (cd Tests; dotnet test)
 ```
 

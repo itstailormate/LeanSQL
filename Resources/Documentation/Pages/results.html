@@ -1,0 +1,48 @@
+<article id="results">
+<h1>Run a query and read the results</h1>
+<p class="lead">Results appear below the editor while the server sends them. You can use the first rows before the last row arrives.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Below the editor or the canvas. <kbd>Ctrl</kbd>+<kbd>R</kbd> shows or hides the results.</dd>
+<dt>Default limit</dt><dd>100,000 rows in the grid for each result</dd>
+</dl>
+
+<h2 id="results-run">Run</h2>
+<div class="scroll"><table><thead><tr><th>Task</th><th>Shortcut</th></tr></thead><tbody>
+<tr><td>Run the selection, or the full script if nothing is selected</td><td><kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>E</kbd></td></tr>
+<tr><td>Cancel</td><td><kbd>Alt</kbd>+<kbd>Pause</kbd> or <kbd>Ctrl</kbd>+<kbd>Break</kbd></td></tr>
+</tbody></table></div>
+<p><code>GO</code> divides a script into batches. <code>GO 5</code> runs the batch five times.</p>
+<p>While a query runs, the <b>Execute</b> button has a yellow frame. The frame becomes green when the query ends, or red if there are errors.</p>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="hd">⌄ RESULTS</span><span class="mu">Query completed · 1,284 rows</span></div><div class="tabs rel"><span class="on">Results 1 (1,284)</span><span>Results 2 (12)</span><span>Messages</span><span class="sp"></span><span style="padding:3px 6px"><i class="b" style="font-style:normal">Copy with headers</i> <i class="b" style="font-style:normal">Export CSV</i></span></div><table><tr><th></th><th>OrderId</th><th>OrderDate</th><th>Note</th><th><span class="ac">{ }</span> Payload</th></tr><tr><td>1</td><td>50214</td><td>2026-12-21</td><td class="mu"><i>NULL</i></td><td>{"price": 3500, "met…</td></tr><tr><td>2</td><td>50213</td><td>2026-12-21</td><td>Express</td><td>{"price": 1200, "met…</td></tr></table></div></div><figcaption>One tab for each result. NULL is grey. The mark { } shows a column that contains JSON.</figcaption></figure>
+
+<h2 id="results-copy">Copy</h2>
+<p>Select cells, rows or columns, then use one of these commands:</p>
+<div class="scroll"><table><thead><tr><th>Command</th><th>Result</th></tr></thead><tbody>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>The selected cells</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> or <b>Copy with headers</b></td><td>The selected cells with the column names</td></tr>
+<tr><td>Right-click › <b>Copy value</b></td><td>The full value of one cell, without changes</td></tr>
+<tr><td>Right-click › <b>Copy column name</b></td><td>The name of the column</td></tr>
+</tbody></table></div>
+<p>If nothing is selected, LeanSQL copies the full result. You can paste the text into Excel.</p>
+
+<h2 id="results-export">Export</h2>
+<p>Click <b>Export CSV</b>. The file contains <b>all rows</b> of the result, also the rows that the grid does not show. The button is available when all rows have arrived.</p>
+
+<h2 id="results-limit">The row limit of the grid</h2>
+<p>The grid shows the first 100,000 rows of each result. The title of the tab then shows, for example, “100,000 of 1,284,113”. LeanSQL keeps the other rows in a temporary file for the export. You can change the limit in <a href="#settings">Settings</a>.</p>
+<p>A cell shows a maximum of 1,000 characters. <b>Copy value</b> and <b>Export CSV</b> use the full value.</p>
+
+<h2 id="results-messages">Messages</h2>
+<p>The <b>Messages</b> tab shows the number of rows, the text of <code>PRINT</code>, and errors. Double-click an error to go to its line in the editor.</p>
+
+<h2 id="results-notify">Notification</h2>
+<p>Windows shows a notification when a query ends and you are not looking at it. Click the notification to go back to the query. You can change this in <a href="#settings">Settings</a>.</p>
+
+<h2 id="results-problems">Problems</h2>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>Cause and solution</th></tr></thead><tbody>
+<tr><td>A result is slow, but the server is fast</td><td>The query returns much data. Select only the columns that you need. Large text columns use the most time.</td></tr>
+<tr><td>Export CSV is not available</td><td>Rows still arrive. Wait until the query ends.</td></tr>
+<tr><td>“This result has … rows, more than an Excel sheet holds”</td><td>The clipboard has a limit of 1,048,575 rows. Use <b>Export CSV</b>.</td></tr>
+<tr><td>A location column shows characters such as <code>0xE610…</code></td><td>LeanSQL shows <code>geography</code>, <code>geometry</code> and <code>hierarchyid</code> as raw data. Use <code>Column.ToString()</code> in the query.</td></tr>
+</tbody></table></div>
+</article>

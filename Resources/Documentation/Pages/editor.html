@@ -1,0 +1,56 @@
+<article id="editor">
+<h1>Query editor</h1>
+<p class="lead">Each query tab has an editor and its own connection. The editor helps you with names, functions and mistakes.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Toolbar, <b>+ New query</b>, or <kbd>Ctrl</kbd>+<kbd>N</kbd></dd>
+<dt>Connection</dt><dd>Stays open while the tab is open. Temporary tables and <code>SET</code> options stay between runs.</dd>
+</dl>
+
+<h2 id="editor-autocomplete">Autocomplete</h2>
+<p>A list opens after two letters, after a dot, or when you press <kbd>Ctrl</kbd>+<kbd>Space</kbd>.</p>
+<figure><div class="pic"><div class="ui" style="width:470px;max-width:100%;margin:0 auto"><div class="ed" style="border:1px solid var(--strong);border-radius:8px;background:var(--app)"><span class="k">SELECT</span> o.OrderId, o.Cu<span class="car" style="display:inline-block;margin:0"></span>
+<div class="pop" style="width:230px;margin-left:120px"><div class="on">CustomerId<span>int</span></div><div>CustomerNote<span>nvarchar</span></div></div><span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o</div></div></div><figcaption>After “o.” the list shows the columns of dbo.Orders.</figcaption></figure>
+<ul>
+<li><kbd>↑</kbd> and <kbd>↓</kbd> select a name. <kbd>Tab</kbd> or <kbd>Enter</kbd> inserts it. <kbd>Esc</kbd> closes the list.</li>
+<li>The list contains aliases, columns, tables, views, CTEs, functions, types and keywords.</li>
+<li>The columns of CTEs and of subselects in <code>FROM</code> are also in the list.</li>
+</ul>
+<div class="note"><b>Type FROM first</b><p>The list can show columns only if it knows the tables. If you write <code>FROM</code> first, the list after <code>SELECT</code> is more useful.</p></div>
+
+<h2 id="editor-functions">Function help</h2>
+<p>When you type a function, LeanSQL shows its parameters above the line. The parameter that you type is bold. Point to the name of a function to see its description.</p>
+
+<h2 id="editor-smartassist">SmartAssist</h2>
+<p>SmartAssist underlines mistakes, half a second after you stop typing.</p>
+<div class="scroll"><table><thead><tr><th>Underline</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Red</td><td>The table or column does not exist in the database of the tab.</td></tr>
+<tr><td>Yellow</td><td>The SQL has a syntax error.</td></tr>
+</tbody></table></div>
+<p>Point to the underlined text to see the reason. If LeanSQL knows a similar name, click <b>Use …</b> to replace it. Click <b>Ignore</b> to remove the underline for this name in this tab.</p>
+<p>SmartAssist does not examine temporary tables, table variables, linked servers and tables that the script makes.</p>
+
+<h2 id="editor-format">Change the text</h2>
+<div class="scroll"><table><thead><tr><th>Task</th><th>Shortcut</th></tr></thead><tbody>
+<tr><td>Beautify: arrange the SQL on lines, with keywords in capitals</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td></tr>
+<tr><td>Comment out the selection</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td></tr>
+<tr><td>Remove a comment</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td></tr>
+<tr><td>Find</td><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td></tr>
+<tr><td>Replace</td><td><kbd>Ctrl</kbd>+<kbd>H</kbd></td></tr>
+<tr><td>Next match, previous match</td><td><kbd>F3</kbd>, <kbd>Shift</kbd>+<kbd>F3</kbd></td></tr>
+</tbody></table></div>
+<p>The commands are also in the right-click menu. Beautify does not change comments and names.</p>
+
+<h2 id="editor-files">Save and open files</h2>
+<ul>
+<li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves the query as a <code>.sql</code> file. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> saves it with a new name.</li>
+<li><kbd>Ctrl</kbd>+<kbd>O</kbd> opens a file.</li>
+<li>A <b>•</b> in the title of a tab shows that the query has changes that are not saved. LeanSQL asks before you close such a tab.</li>
+</ul>
+<div class="note caution"><b>After a crash</b><p>LeanSQL does not save your queries automatically. Save important queries.</p></div>
+
+<h2 id="editor-limits">Limitations</h2>
+<ul>
+<li>If your login cannot read the list of objects, SmartAssist shows no red underlines.</li>
+<li>After you create or change a table in a different program, right-click the database and click <b>Refresh</b>. Then autocomplete knows the new names.</li>
+</ul>
+</article>

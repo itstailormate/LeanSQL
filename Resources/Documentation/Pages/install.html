@@ -1,0 +1,47 @@
+<article id="install">
+<h1>Install and update</h1>
+<p class="lead">LeanSQL has no installer. It is a folder that you can copy to any location.</p>
+
+<h2 id="install-requirements">Requirements</h2>
+<ul>
+<li>Windows 10 (version 20H1 or later) or Windows 11</li>
+<li>.NET 10 Desktop Runtime. This is not necessary if your copy of LeanSQL contains the runtime.</li>
+<li>SQL Server, Azure SQL Database or Azure SQL Managed Instance</li>
+</ul>
+
+<h2 id="install-steps">Install</h2>
+<ol>
+<li>Open the <a href="https://github.com/itstailormate/LeanSQL" target="_blank" rel="noopener">LeanSQL repository on GitHub</a>. LeanSQL is available only there.</li>
+<li>Download the <code>.zip</code> file of the latest version.</li>
+<li>Extract the file. Do not start the program from inside the <code>.zip</code> file.</li>
+<li>Put the folder in a location where you can write, for example in your user folder.</li>
+<li>Start <code>LeanSQL.exe</code>.</li>
+</ol>
+<p>If Windows reports that .NET is missing, install the .NET 10 Desktop Runtime for x64, then start LeanSQL again.</p>
+
+<h2 id="install-update">Update</h2>
+<ol>
+<li>Save your queries and close LeanSQL.</li>
+<li>Download the new version from the <a href="https://github.com/itstailormate/LeanSQL" target="_blank" rel="noopener">repository</a> and extract it.</li>
+<li>Replace the program folder with the new folder.</li>
+<li>Start <code>LeanSQL.exe</code>.</li>
+</ol>
+<p>Your settings, favourites and Table Organizer folders stay, because they are not in the program folder. To see the version, click <b>☰ › About LeanSQL</b>.</p>
+
+<h2 id="install-files">Files that LeanSQL writes</h2>
+<div class="scroll"><table><thead><tr><th>Contents</th><th>Location</th></tr></thead><tbody>
+<tr><td>Settings</td><td><code>%APPDATA%\LeanSQL\settings.json</code></td></tr>
+<tr><td>Favourites, without passwords</td><td><code>%APPDATA%\LeanSQL\favourites.json</code></td></tr>
+<tr><td>Table Organizer folders</td><td><code>%APPDATA%\LeanSQL\organizer.json</code></td></tr>
+<tr><td>Saved passwords</td><td>Windows Credential Manager, entries with the name <code>LeanSQL:…</code></td></tr>
+<tr><td>This documentation</td><td><code>%LOCALAPPDATA%\LeanSQL\Documentation.html</code></td></tr>
+<tr><td>Rows of large results</td><td><code>%TEMP%\LeanSQL</code>. LeanSQL deletes them when you close the result.</td></tr>
+</tbody></table></div>
+
+<h2 id="install-remove">Remove LeanSQL</h2>
+<ol>
+<li>Delete the program folder.</li>
+<li>To remove your settings also, delete <code>%APPDATA%\LeanSQL</code> and <code>%LOCALAPPDATA%\LeanSQL</code>.</li>
+<li>To remove saved passwords, open Windows Credential Manager and delete the entries that start with <code>LeanSQL:</code>.</li>
+</ol>
+</article>

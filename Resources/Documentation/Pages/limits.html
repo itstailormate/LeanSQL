@@ -1,0 +1,28 @@
+<article id="limits">
+<h1>Limitations</h1>
+<p class="lead">This page lists what LeanSQL does not do, and what you can do instead.</p>
+<input class="filter" type="search" id="limits-filter" aria-label="Filter the limitations" placeholder="Filter the limitations">
+<div class="scroll"><table><thead><tr><th>Area</th><th>Limitation</th><th>What you can do</th></tr></thead><tbody>
+<tr><td>General</td><td>LeanSQL runs only on Windows.</td><td>–</td></tr>
+<tr><td>General</td><td>No designers for tables, and no SQL Server Agent jobs.</td><td>Use SQL, or SSMS.</td></tr>
+<tr><td>General</td><td>Queries are not saved automatically.</td><td>Save the query with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</td></tr>
+<tr><td>Connection</td><td>One connection for each server and login.</td><td>Open more query tabs. Each tab has its own session.</td></tr>
+<tr><td>Connection</td><td>Always Encrypted columns are read-only.</td><td>Use the application that owns the data.</td></tr>
+<tr><td>Results</td><td>The grid shows 100,000 rows for each result by default.</td><td>Use Export CSV, or change the <a href="#settings">setting</a>.</td></tr>
+<tr><td>Results</td><td>A copy to the clipboard has a maximum of 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
+<tr><td>Results</td><td><code>geography</code>, <code>geometry</code> and <code>hierarchyid</code> show raw data.</td><td>Use <code>Column.ToString()</code> in the query.</td></tr>
+<tr><td>JSON</td><td>The viewer opens JSON only from results.</td><td>Run <code>SELECT N'{…}' AS Json</code> to open your own text.</td></tr>
+<tr><td>JSON</td><td>OPENJSON needs compatibility level 130.</td><td>Use <b>Extract field</b>.</td></tr>
+<tr><td>Visual Query</td><td>Only SELECT statements.</td><td>Use a query tab.</td></tr>
+<tr><td>Visual Query</td><td>No Undo on the canvas.</td><td>Save the SQL before a large change.</td></tr>
+<tr><td>Visual Query</td><td>One Visual Query uses one server.</td><td>–</td></tr>
+<tr><td>Visual Query</td><td>Some SQL is kept as written.</td><td>See <a href="#open-kept">Open existing SQL</a>.</td></tr>
+<tr><td>Variables</td><td>No table variables.</td><td>Use a CTE.</td></tr>
+<tr><td>Variables</td><td>LeanSQL does not ask for values.</td><td>Change the value in the section, then run again.</td></tr>
+<tr><td>Run one part</td><td>A subselect that uses the outer query cannot run alone.</td><td>Use the preview in the flow view.</td></tr>
+<tr><td>Table Organizer</td><td>No views, and folders are on one computer only.</td><td>See <a href="#organizer-limits">Table Organizer</a>.</td></tr>
+<tr><td>Performance</td><td>Plans need the SHOWPLAN permission.</td><td>Ask your administrator.</td></tr>
+<tr><td>Database Analyzer</td><td>No views.</td><td>Use the object explorer.</td></tr>
+<tr><td>Security</td><td>You cannot change single permissions.</td><td>Use <code>GRANT</code> and <code>DENY</code> in a query tab.</td></tr>
+</tbody></table></div>
+</article>

@@ -1,0 +1,67 @@
+<article id="json">
+<h1>JSON viewer and JSON writers</h1>
+<p class="lead">LeanSQL finds JSON in text columns. The viewer shows it as a tree. The writers make a query that reads its values as columns.</p>
+<dl class="facts">
+<dt>Location</dt><dd>A result cell with the mark <b>{ }</b>: double-click it, or press <kbd>Ctrl</kbd>+<kbd>J</kbd></dd>
+<dt>Data source</dt><dd>Results of a query. You cannot paste JSON into the viewer.</dd>
+</dl>
+
+<h2 id="json-view">Read a JSON value</h2>
+<figure><div class="pic"><div class="ui pane" style="width:400px"><div style="display:flex;gap:6px"><span class="b p">Tree</span><span class="b">Text</span><span class="b">Copy ▾</span><span class="sp"></span><span class="b">◂</span><span class="b">▸</span></div><div style="margin-top:6px;color:var(--good)">Valid JSON · 1.2 KB</div><div style="margin-top:8px;font:12.5px/1.8 var(--code)">⌄ <span class="k">payment</span> <span class="mu">{ 3 }</span><br>&nbsp;&nbsp;&nbsp;<span class="k">price</span>: <span class="n">3500.50</span><br>&nbsp;&nbsp;&nbsp;<span class="k">method</span>: <span class="s">"card"</span><br>&nbsp;&nbsp;&nbsp;<span class="k">paidOn</span>: <span class="s">"2026-12-21"</span><br>⌄ <span style="background:var(--sel);padding:0 4px;border-radius:3px"><span class="k">items</span> <span class="mu">[ 2 ]</span></span></div><div class="card"><div class="hd">SELECTED · ARRAY OF 2</div><div style="font-family:var(--code);margin:6px 0">$.items</div><div style="display:flex;gap:6px"><span class="b">Copy path</span><span class="b p">Write OPENJSON query ▾</span></div></div></div></div><figcaption>The list “items” is selected. The part at the bottom shows its path and its commands.</figcaption></figure>
+<ul>
+<li><b>Tree</b> shows the levels. <b>Text</b> shows the JSON with indents.</li>
+<li><b>◂</b> and <b>▸</b> go to the same column in a different row. With <b>Follow the grid</b>, the viewer shows the row that you select.</li>
+<li><b>Copy path</b> copies the position of the value, for example <code>$.payment.price</code>.</li>
+<li>If a text contains JSON, click <b>Parse inner</b> to open it.</li>
+</ul>
+
+<h2 id="json-which">Select a writer</h2>
+<div class="scroll"><table><thead><tr><th>You select</th><th>Button</th><th>Result</th></tr></thead><tbody>
+<tr><td>One value</td><td><b>Extract field</b></td><td>One new column. The number of rows stays the same.</td></tr>
+<tr><td>An object</td><td><b>Extract fields</b></td><td>One column for each field. The number of rows stays the same.</td></tr>
+<tr><td>A list</td><td><b>Write OPENJSON query</b></td><td>One row for each item of the list</td></tr>
+</tbody></table></div>
+
+<h2 id="json-extract">Extract fields</h2>
+<ol>
+<li>In the tree, select a value or an object.</li>
+<li>Click <b>Extract field</b> or <b>Extract fields</b>. The writer opens.</li>
+<li>Select the fields. Correct the column names and types.</li>
+<li>Select what occurs if a value does not fit its type: <b>Stop with an error · CAST</b> or <b>Become NULL · TRY_CAST</b>.</li>
+<li>Click <b>Preview top 100</b> to examine the result.</li>
+<li>Click <b>Open in new query</b> or <b>Open in Visual Query</b>.</li>
+</ol>
+<div class="sql"><pre><code>WITH src AS (
+    SELECT o.OrderId, o.Payload
+    FROM dbo.Orders AS o
+)
+SELECT src.OrderId,
+       JSON_VALUE(src.Payload, '$.payment.method') AS PaymentMethod
+FROM src;</code></pre></div>
+
+<h2 id="json-openjson">Read a list as rows</h2>
+<ol>
+<li>In the tree, select the list.</li>
+<li>Click <b>Write OPENJSON query</b>. To use only some keys, first hold <kbd>Ctrl</kbd> and click their column headings in the table of the viewer.</li>
+<li>Select the columns to read, and the columns to keep from your result.</li>
+<li>For rows with an empty list, select <b>Drop them · CROSS APPLY</b> or <b>Keep them · OUTER APPLY</b>.</li>
+<li>Click <b>Preview top 100</b>, then open the query.</li>
+</ol>
+<p>A list inside a list needs its own level. The writer adds the levels automatically.</p>
+
+<h2 id="json-rules">Rules</h2>
+<ul>
+<li>LeanSQL looks at some rows of your result to find the keys and types. If different rows contain longer values, change the type.</li>
+<li>In a number or date column, an empty text becomes <code>NULL</code>.</li>
+<li><code>JSON_VALUE</code> returns a maximum of 4,000 characters. A longer text becomes <code>NULL</code>.</li>
+</ul>
+
+<h2 id="json-messages">Messages</h2>
+<div class="scroll"><table><thead><tr><th>Message</th><th>Cause and solution</th></tr></thead><tbody>
+<tr><td>Not valid JSON: stops at line …, position …</td><td>The text has an error at this position. The writers do not operate on this value.</td></tr>
+<tr><td>Not valid JSON for SQL Server (comment or trailing comma)</td><td>LeanSQL can show the value, but SQL Server cannot read it.</td></tr>
+<tr><td>OPENJSON needs compatibility level 130 …</td><td>The database uses an older level. Use <b>Extract field</b>, or ask your administrator.</td></tr>
+<tr><td>LeanSQL can't tell which query of the script gave this result</td><td>The script has more than one query. Select only one query, run it, then try again.</td></tr>
+<tr><td>Your query reads a #temp table, which only its own tab can see</td><td>Click <b>Copy SQL</b> and run the SQL in the tab that made the table.</td></tr>
+</tbody></table></div>
+</article>

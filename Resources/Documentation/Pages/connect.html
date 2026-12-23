@@ -1,0 +1,57 @@
+<article id="connect">
+<h1>Connect to a server</h1>
+<p class="lead">The connect window opens a server in the object explorer. You can save each connection as a favourite.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Toolbar, <b>⇄ Connect…</b>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></dd>
+<dt>More than one server</dt><dd>Possible at the same time</dd>
+</dl>
+<figure><div class="pic"><div class="ui pane" style="width:400px"><div style="font-size:16px;font-weight:600">Connect to server</div><div class="r" style="margin-top:12px"><span class="mk side">1</span><span class="hd" style="font-size:12px">★ Favourites</span></div><div class="card" style="display:flex;align-items:center;gap:8px;background:var(--app);border:1px solid var(--line)"><span style="color:var(--warn)">★</span><span><b>Sales (test)</b><br><span class="mu">sqlserver01 · SalesDb</span></span><span class="sp"></span><span class="b">Connect</span></div><div class="hd" style="margin-top:14px;font-size:12px">Server</div><div class="r"><span class="mk side">2</span><span class="box">sqlserver01</span></div><div class="hd" style="margin-top:10px;font-size:12px">Authentication</div><div class="r"><span class="mk side">3</span><span class="b p">Windows</span><span class="b">SQL login</span><span class="b">Entra MFA</span><span class="b">Entra password</span></div><div class="hd" style="margin-top:10px;font-size:12px">Encryption</div><div class="r"><span class="mk side">4</span><span class="b">Optional</span><span class="b p">Mandatory</span><span class="b">Strict</span></div><div class="r" style="margin-top:8px">☐ Trust server certificate&nbsp;&nbsp; ☐ Always Encrypted</div><div class="card r"><span class="mk side" style="left:-54px">5</span>☑ ★ Add to favourites as <span class="box">Sales (test)</span></div><div class="r" style="justify-content:flex-end;margin-top:12px"><span class="b">Cancel</span><span class="b p">Connect</span></div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>Saved connections.</span></li><li><span class="mk">2</span><span>Server name. For a named instance, use <code>server\instance</code>.</span></li><li><span class="mk">3</span><span>Type of authentication.</span></li><li><span class="mk">4</span><span>Encryption of the connection.</span></li><li><span class="mk">5</span><span>Save the connection when you connect.</span></li></ul></figure>
+
+<h2 id="connect-auth">Types of authentication</h2>
+<div class="scroll"><table><thead><tr><th>Type</th><th>Use</th></tr></thead><tbody>
+<tr><td><b>Windows</b></td><td>Your Windows account. No user name and password are necessary.</td></tr>
+<tr><td><b>SQL login</b></td><td>A user name and password of SQL Server.</td></tr>
+<tr><td><b>Entra MFA</b></td><td>A Microsoft Entra account. The sign-in opens in your web browser. You sign in one time for each account while LeanSQL is open.</td></tr>
+<tr><td><b>Entra password</b></td><td>A Microsoft Entra account with a password, without a second sign-in step.</td></tr>
+</tbody></table></div>
+
+<h2 id="connect-options">Options</h2>
+<div class="scroll"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Database (optional)</td><td>The database where the connection starts.</td></tr>
+<tr><td>Network packet size</td><td>A larger size can make large results faster on a VPN or a slow network. The default is 8 KB.</td></tr>
+<tr><td>Encryption: <b>Optional</b></td><td>LeanSQL encrypts the connection only if the server requires it.</td></tr>
+<tr><td>Encryption: <b>Mandatory</b></td><td>LeanSQL always encrypts the connection. This is the default.</td></tr>
+<tr><td>Encryption: <b>Strict</b></td><td>Encryption with TDS 8. It needs SQL Server 2022 or later, or Azure. It always examines the certificate.</td></tr>
+<tr><td>Trust server certificate</td><td>LeanSQL does not examine the certificate. Use this only for a server that you know. It has no effect with <b>Strict</b>.</td></tr>
+<tr><td>Always Encrypted</td><td>Decrypts columns that use Always Encrypted. You need access to the key of the column.</td></tr>
+</tbody></table></div>
+<div class="note caution"><b>Trust server certificate</b><p>If this option is on, LeanSQL cannot detect a server that pretends to be your server. Ask your administrator for a valid certificate if you can.</p></div>
+
+<h2 id="connect-favourites">Favourites</h2>
+<ul>
+<li><b>Connect:</b> double-click the favourite, or click its <b>Connect</b> button.</li>
+<li><b>Save:</b> select <b>★ Add to favourites as</b>, type a name, then connect.</li>
+<li><b>Change:</b> click the favourite one time. Change the values, then connect.</li>
+<li><b>Start a new connection:</b> click <b>Clear</b>.</li>
+</ul>
+<p><b>Remember password</b> saves the password in Windows Credential Manager. Only your Windows account can read it. LeanSQL never writes a password to a file.</p>
+
+<h2 id="connect-again">Connect to the same server again</h2>
+<p>LeanSQL keeps one connection for each server and login. If you connect again with the same login, LeanSQL refreshes the open connection and shows a message. It does not open a second one.</p>
+<p>To disconnect, right-click the server in the object explorer, then click <b>Disconnect</b>.</p>
+
+<h2 id="connect-problems">Problems</h2>
+<div class="scroll"><table><thead><tr><th>Problem</th><th>Solution</th></tr></thead><tbody>
+<tr><td>The certificate chain was issued by an authority that is not trusted</td><td>The server has a certificate that Windows does not know. Ask your administrator. For an internal server that you know, select <b>Trust server certificate</b>.</td></tr>
+<tr><td>Login failed for user …</td><td>Examine the type of authentication, the user name and the password. Make sure that the login can use the database.</td></tr>
+<tr><td>A network-related or instance-specific error</td><td>Examine the server name. Make sure that your VPN is connected, and that the server is available.</td></tr>
+<tr><td>The Entra sign-in does not finish</td><td>Finish the sign-in in the browser window. Your organization can block this type of sign-in. In this case, ask your administrator.</td></tr>
+</tbody></table></div>
+
+<h2 id="connect-limits">Limitations</h2>
+<ul>
+<li>Always Encrypted columns are read-only. LeanSQL cannot write to them.</li>
+<li>For keys in Azure Key Vault, your account needs the permission to unwrap keys.</li>
+</ul>
+</article>

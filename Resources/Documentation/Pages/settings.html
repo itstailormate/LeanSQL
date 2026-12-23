@@ -1,0 +1,39 @@
+<article id="settings">
+<h1>Settings</h1>
+<p class="lead">The settings apply to all servers and queries on this computer, for your Windows account.</p>
+<dl class="facts">
+<dt>Location</dt><dd><b>☰ › Settings</b></dd>
+<dt>File</dt><dd><code>%APPDATA%\LeanSQL\settings.json</code></dd>
+</dl>
+
+<h2 id="settings-general">General</h2>
+<input class="filter" type="search" id="settings-filter" aria-label="Filter the settings" placeholder="Filter the settings">
+<div class="scroll"><table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Rows kept in memory per result set</td><td>100,000</td><td>The number of rows that the grid shows for each result. A higher number uses more memory. Export CSV always contains all rows.</td></tr>
+<tr><td>SmartAssist: underline mistakes as you type</td><td>On</td><td>Red and yellow underlines in the editor. You can set each colour on or off.</td></tr>
+<tr><td>Autocomplete while typing</td><td>On</td><td>If it is off, the list opens only with <kbd>Ctrl</kbd>+<kbd>Space</kbd>.</td></tr>
+<tr><td>Function help</td><td>On</td><td>Parameters while you type, and descriptions when you point to a function.</td></tr>
+<tr><td>Default TOP value</td><td>100</td><td>The number in the TOP box of a new Visual Query. TOP itself starts off.</td></tr>
+<tr><td>Save the canvas layout in the SQL</td><td>On</td><td>Adds a comment with the positions of the boxes to the SQL of Visual Query.</td></tr>
+<tr><td>Show the filter box in the Table Organizer</td><td>On</td><td>If it is off, the filter box is available only in the Servers view.</td></tr>
+<tr><td>Show guessed links in Schema map</td><td>Off</td><td>Dashed lines between tables without a foreign key.</td></tr>
+<tr><td>Show guessed links in</td><td>Both</td><td>The map modes that show guessed links: around a table, whole database, or both.</td></tr>
+<tr><td>Only guess links between tables with the same app prefix</td><td>Off</td><td>The prefix is the text before the first <code>_</code>, for example <code>SHOP</code> in <code>SHOP_ORDERS</code>.</td></tr>
+<tr><td>Compare runs across SQL changes</td><td>On</td><td>Client statistics compare a run with the previous run, also if you changed the SQL.</td></tr>
+<tr><td>Windows notification when a query finishes</td><td>When I'm not looking at it</td><td>You can also select Always or Never.</td></tr>
+</tbody></table></div>
+
+<h2 id="settings-shortcuts">Keyboard shortcuts</h2>
+<p>See <a href="#shortcuts-change">Change a shortcut</a>.</p>
+
+<h2 id="settings-theme">Light and dark mode</h2>
+<p>Use the switch <b>Light mode</b> in the toolbar. LeanSQL remembers it.</p>
+
+<h2 id="settings-reset">Go back to the default settings</h2>
+<ol>
+<li>Close LeanSQL.</li>
+<li>Delete <code>%APPDATA%\LeanSQL\settings.json</code>.</li>
+<li>Start LeanSQL.</li>
+</ol>
+<p>Your favourites and Table Organizer folders stay, because they are in different files.</p>
+</article>

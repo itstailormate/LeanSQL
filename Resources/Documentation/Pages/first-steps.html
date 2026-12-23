@@ -1,0 +1,52 @@
+<article id="first-steps">
+<h1>First steps</h1>
+<p class="lead">LeanSQL is a Windows program for SQL Server and Azure SQL. You connect to a server, write or build a query, and read the results.</p>
+
+<h2 id="first-window">The window</h2>
+<figure><div class="pic wide"><div class="ui win sm"><div class="tb rel" style="padding-top:34px"><span class="mk at" style="left:12px;top:6px">1</span><span class="b">☰</span><span class="b">+ New query</span><span class="b">⧉ Visual Query</span><span class="b">⇢ Open in Visual Query</span><span class="rel b p"><span class="mk at" style="left:0;top:-29px">2</span>▶ Execute ▾</span><span class="b mu">■ Cancel</span><span class="box" style="flex:0 0 90px">SalesDb ⌄</span><span class="sp"></span><span class="b">⇄ Connect…</span></div>
+<div style="display:grid;grid-template-columns:204px 1fr"><div class="tree rel" style="border-right:1px solid var(--line)"><span class="mk at" style="right:8px;top:8px">3</span><div class="hd">OBJECT EXPLORER</div><div>⌄ sqlserver01</div><div class="l1">⌄ SalesDb</div><div class="l2">⌄ Tables</div><div class="l3 on" style="color:var(--text)">dbo.Customers</div><div class="l3">dbo.Orders</div><div class="l2">› Views</div><div class="l2">› Stored procedures</div></div>
+<div><div class="tabs"><span class="on">Query 1 ✕</span><span>Visual Query 1 ✕</span></div><div class="ed rel"><span class="mk at" style="right:12px;top:12px">4</span><span class="k">SELECT</span> c.CustomerId, c.Name
+<span class="k">FROM</span> dbo.Customers <span class="k">AS</span> c;
+</div><div class="tb rel" style="border-top:1px solid var(--line)"><span class="hd">⌄ RESULTS</span><span class="mu">Query completed · 2 rows</span><span class="mk" style="margin-left:auto">5</span></div><table><tr><th></th><th>CustomerId</th><th>Name</th></tr><tr><td>1</td><td>1007</td><td>Alfa Kft.</td></tr><tr><td>2</td><td>1042</td><td>Beta Zrt.</td></tr></table></div></div>
+<div style="padding:5px 12px;background:var(--chrome);border-top:1px solid var(--line)" class="mu"><span style="color:var(--good)">●</span> Connected</div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>Menu: Settings, Documentation and About.</span></li><li><span class="mk">2</span><span>Run the query, cancel it, and select the database.</span></li><li><span class="mk">3</span><span>Object explorer with servers, databases and tables.</span></li><li><span class="mk">4</span><span>Editor. Each query has its own tab.</span></li><li><span class="mk">5</span><span>Results and messages.</span></li></ul></figure>
+
+<h2 id="first-connect">1. Connect to a server</h2>
+<ol>
+<li>Click <b>⇄ Connect…</b>.</li>
+<li>Type the name of the server.</li>
+<li>Select the type of authentication. <b>Windows</b> uses your Windows account.</li>
+<li>To save the connection, select <b>★ Add to favourites as</b> and type a name.</li>
+<li>Click <b>Connect</b>.</li>
+</ol>
+<p>The server appears in the object explorer. For all options, see <a href="#connect">Connect to a server</a>.</p>
+
+<h2 id="first-query">2. Run a query</h2>
+<ol>
+<li>Click <b>+ New query</b>, or press <kbd>Ctrl</kbd>+<kbd>N</kbd>.</li>
+<li>In the toolbar, select the database.</li>
+<li>Type a query, for example:</li>
+</ol>
+<div class="sql"><pre><code>SELECT TOP (100) *
+FROM dbo.Customers;</code></pre></div>
+<p>Then press <kbd>F5</kbd>. If you select a part of the text, LeanSQL runs only that part.</p>
+<p>To see a table without typing, right-click it in the object explorer, then click <b>Select top 1000 rows</b>.</p>
+
+<h2 id="first-results">3. Use the results</h2>
+<ul>
+<li>To copy cells, select them and press <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+<li>To copy the cells with the column names, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>.</li>
+<li>To save all rows in a file, click <b>Export CSV</b>.</li>
+</ul>
+<p>See <a href="#results">Results</a>.</p>
+
+<h2 id="first-visual">4. Build a query without typing SQL</h2>
+<p>Right-click a table, then click <b>Add to Visual Query</b>. Select columns, drag lines between tables, and add filters. See <a href="#visual-query-basics">Build a query</a>.</p>
+
+<h2 id="first-next">More information</h2>
+<ul>
+<li><a href="#how-to">How do I …</a>: short instructions for frequent tasks</li>
+<li><a href="#shortcuts">Keyboard shortcuts</a></li>
+<li><a href="#limits">Limitations</a></li>
+</ul>
+</article>

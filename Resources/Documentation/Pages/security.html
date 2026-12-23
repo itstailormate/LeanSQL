@@ -1,0 +1,36 @@
+<article id="security">
+<h1>Security</h1>
+<p class="lead">The security pages show who can do what on a server or in a database. You can also change the membership of roles.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Object explorer, folder <b>Security</b> of a server or a database</dd>
+<dt>Changes on the server</dt><dd>Only when you run the change script</dd>
+</dl>
+
+<h2 id="security-open">Open a login, user or role</h2>
+<ul>
+<li>Under the server: <b>Logins</b> and <b>Server roles</b></li>
+<li>Under a database: <b>Users</b> and <b>Roles</b></li>
+</ul>
+<p>Double-click an item to open it.</p>
+<div class="note"><b>Login and user</b><p>A <b>login</b> gives access to the server. A <b>user</b> gives access to one database. Usually, a person has one login, and one user in each database.</p></div>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><b>report_reader</b><span class="mu">Database user · SalesDb</span><span class="sp"></span><span class="b">⟳ Refresh</span></div><div style="display:grid;grid-template-columns:200px 1fr;gap:16px;padding:12px"><div><div class="hd">MEMBER OF</div><div style="line-height:2;margin-top:6px">☑ db_datareader<br>☐ db_datawriter<br>☑ report_users</div></div><div><div class="hd">EFFECTIVE PERMISSIONS</div><table style="margin-top:8px"><tr><th>Object</th><th>Permission</th><th>State</th><th>From</th></tr><tr><td>All tables and views</td><td>SELECT</td><td style="color:var(--good)">GRANT</td><td>db_datareader</td></tr><tr><td>dbo.Salaries</td><td>SELECT</td><td style="color:var(--error)">DENY</td><td>report_users</td></tr></table></div></div></div></div><figcaption>The user can read all tables, except dbo.Salaries. The column From shows the role that gives the permission.</figcaption></figure>
+
+<h2 id="security-permissions">Effective permissions</h2>
+<p>The list contains permissions that the item has directly, through its roles, and through <code>public</code>. If one line has <code>DENY</code> and a different line has <code>GRANT</code>, <code>DENY</code> is stronger.</p>
+
+<h2 id="security-change">Change role membership</h2>
+<ol>
+<li>Select or clear the check box of a role. For a role, you can also use <b>+ Add member</b>.</li>
+<li>Examine the SQL in <b>CHANGE SCRIPT</b>.</li>
+<li>Click <b>Run in a transaction</b>, or click <b>Open in query tab</b> to run it later.</li>
+</ol>
+<p>If one statement fails, SQL Server changes nothing. To cancel your changes, click <b>Discard</b>.</p>
+<p>For a login, you can also select or clear <b>Login enabled</b>.</p>
+
+<h2 id="security-limits">Limitations</h2>
+<ul>
+<li>You cannot grant or deny single permissions on this page. Use <code>GRANT</code> and <code>DENY</code> in a query tab.</li>
+<li>You cannot create logins or users on this page.</li>
+<li>You see only the items that your login can see. To change a role, you need the permission for it.</li>
+</ul>
+</article>
