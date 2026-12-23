@@ -21,7 +21,6 @@ Current version: **1.19.0**
 | **[Database Analyzer](https://itstailormate.github.io/LeanSQL/#database-analyzer)** | An overview and a schema map of a whole database, without reading its tables |
 | **[Security](https://itstailormate.github.io/LeanSQL/#security)** | Logins, users, roles and effective permissions. Changes become a script first |
 
-Everything works in a **dark and a light theme**.
 
 ## Install
 
