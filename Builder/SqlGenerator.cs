@@ -36,6 +36,18 @@ public static partial class SqlGenerator
     /// <summary>The DECLARE statements, and an empty line. Empty if the query has no variables.</summary>
     internal static string VariablesText(Query q) => q.Variables.Text() is { Length: > 0 } text ? text + "\n\n" : "";
 
+    /// <summary>
+    /// The SQL for a preview. The row limit of a preview is SET ROWCOUNT, which also limits a SELECT that sets a variable. Thus, the
+    /// limit is off for the variables. The line numbers stay the same.
+    /// </summary>
+    public static string ForPreview(Query q, string sql)
+    {
+        var variables = q.Variables.Text();
+        var at = variables.Length == 0 ? -1 : sql.IndexOf(variables, StringComparison.Ordinal);
+        return at < 0 ? sql
+            : $"{sql[..at]}SET ROWCOUNT 0; {variables} SET ROWCOUNT {Services.Plans.RunModes.PreviewRows};{sql[(at + variables.Length)..]}";
+    }
+
     private static string WithClause(Query q) => WithText(q, q.Ctes);
 
     /// <summary>"WITH …" for some of the CTEs. Empty if there are none.</summary>

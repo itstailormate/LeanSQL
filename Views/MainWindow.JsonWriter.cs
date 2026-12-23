@@ -75,7 +75,7 @@ public partial class MainWindow
     {
         writer.IsEnabled = false; // no second click during the read
         ImportResult? result;
-        try { result = await ImportForBuilderAsync(writer, writer.Session, database, () => sql); }
+        try { result = await ImportForBuilderAsync(writer, writer.Session, database, () => new ScriptQuery(sql)); }
         finally { writer.IsEnabled = true; }
 
         // The user can close the app or disconnect the server during the read.

@@ -48,7 +48,7 @@ public sealed class VariableRow : INotifyPropertyChanged
     }
 
     private bool IsTaken(string name) =>
-        !string.Equals(name, Model.Name, StringComparison.OrdinalIgnoreCase) && _query.Variables.Names.Contains(name);
+        !string.Equals(name, Model.Name, StringComparison.OrdinalIgnoreCase) && _query.Variables.Declared.Contains(name);
 
     public IReadOnlyList<string> Types => Formatting.Types;
 
@@ -72,6 +72,7 @@ public sealed class VariableRow : INotifyPropertyChanged
         {
             _nameProblem = null;
             Model.Value = value ?? "";
+            _query.Variables.LeftOut.Remove(Model.Name); // the user looked at it
             _changed();
         }
     }

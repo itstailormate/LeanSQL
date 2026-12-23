@@ -124,6 +124,47 @@ public class VariableSqlTests
         Assert.Contains($"DECLARE @b {type} = {sql};\n", Sql());
     }
 
+    [Theory]
+    [InlineData("NVARCHAR(50)", "Győr", "N'Győr'")]
+    [InlineData("[nvarchar](50)", "Győr", "N'Győr'")]
+    [InlineData("sysname", "Orders", "N'Orders'")]
+    [InlineData("VARCHAR(50)", "Pest", "'Pest'")]
+    [InlineData("INT", "5", "5")]
+    [InlineData("dbo.UpdateNote", "a(b)", "'a(b)'")] // not a date type
+    public void The_type_can_have_capitals_and_brackets(string type, string value, string sql)
+    {
+        Declare("@x", type, value);
+        Assert.StartsWith($"DECLARE @x {type} = {sql};\n", Sql());
+    }
+
+    [Fact]
+    public void A_name_that_goes_from_the_setup_sql_stays_a_variable()
+    {
+        _query.Variables.Setup = "DECLARE @c nchar(2) = N'HU'";
+        Assert.Equal("o.Country = @c", Where(CompareOp.Equal, "@c"));
+        Assert.Null(VariableUses.SetupProblem(_query));
+
+        _query.Variables.Setup = "DECLARE @cc nchar(2) = N'HU'";
+        Assert.Equal("o.Country = @c", Where(CompareOp.Equal, "@c")); // SQL Server tells that it is not declared
+        Assert.Equal("@c is still used (WHERE of Main query), but it isn't declared any more.", VariableUses.SetupProblem(_query));
+        Assert.Equal(new[] { "@cc" }, VariableChoices.Of(_query.Variables).Select(v => v.Name));
+
+        Declare("@c", "nchar(2)", "DK");
+        Assert.Null(VariableUses.SetupProblem(_query));
+    }
+
+    [Fact]
+    public void A_preview_does_not_limit_the_variables()
+    {
+        _query.Variables.Setup = "DECLARE @s int = 0;\nSELECT @s = @s + Id FROM dbo.Orders;";
+        var sql = Sql();
+        var preview = SqlGenerator.ForPreview(_query, sql);
+        Assert.StartsWith("SET ROWCOUNT 0; DECLARE @s int = 0;\nSELECT @s = @s + Id FROM dbo.Orders; SET ROWCOUNT 100;\n\nSELECT *", preview);
+        Assert.Equal(sql.Split('\n').Length, preview.Split('\n').Length); // the lines of an error stay correct
+        _query.Variables.Setup = "";
+        Assert.Equal(Sql(), SqlGenerator.ForPreview(_query, Sql()));
+    }
+
     [Fact]
     public void Variables_work_in_case_coalesce_join_having_and_top()
     {

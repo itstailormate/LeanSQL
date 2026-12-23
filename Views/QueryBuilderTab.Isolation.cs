@@ -24,8 +24,7 @@ public partial class QueryBuilderTab
             BlockRole.Subquery => "SUB",
             _ => ""
         };
-        _ = Results.RunAsync(Isolation.Sql(_query, block), database: _query.Database,
-            mode: preview ? RunMode.Preview : RunMode.Normal, alone: new RunAlone(kind, _query.Label(block)));
+        _ = RunHereAsync(Isolation.Sql(_query, block), preview ? RunMode.Preview : RunMode.Normal, new RunAlone(kind, _query.Label(block)));
     }
 
     /// <summary>"Preview up to this step" is off for a subselect that uses the query around it.</summary>

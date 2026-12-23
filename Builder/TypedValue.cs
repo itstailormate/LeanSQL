@@ -18,7 +18,7 @@ public static class TypedValue
     /// </summary>
     /// <param name="variables">The declared variables. "@x" is a variable only if it is one of them. If not, it is text.</param>
     public static string ForColumn(string typed, string type, bool numeric = false, IReadOnlySet<string>? variables = null) =>
-        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext", variables);
+        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext" or "sysname", variables);
 
     /// <summary>
     /// A THEN or ELSE value, or a COALESCE fallback. There is no column type: numbers stay bare, and text is Unicode.
@@ -77,5 +77,6 @@ public static class TypedValue
     private static bool IsNumber(string v) =>
         decimal.TryParse(v, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _);
 
-    private static string BaseType(string type) => type.Split('(')[0].Trim();
+    /// <summary>"[NVARCHAR](50)" → "nvarchar". SQL Server accepts a type in upper case and in brackets.</summary>
+    internal static string BaseType(string type) => type.Split('(')[0].Trim().Trim('[', ']').ToLowerInvariant();
 }

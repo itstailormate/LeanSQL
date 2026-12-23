@@ -16,8 +16,8 @@ public sealed class QueryVariable
     /// True for a number, a date or a GUID. A literal of these types never contains a bracket or an @. Thus, a value such as
     /// DATEADD(DAY, 1, @x) can only be SQL, also without the "=".
     /// </summary>
-    public bool HasPlainType => TypedValue.IsNumericType(Type) || Type.Contains("date", StringComparison.OrdinalIgnoreCase) ||
-                                Type.Split('(')[0].Trim().ToLowerInvariant() is "time" or "uniqueidentifier";
+    public bool HasPlainType => TypedValue.IsNumericType(Type) || TypedValue.BaseType(Type) is "date" or "datetime" or "datetime2"
+        or "smalldatetime" or "datetimeoffset" or "time" or "uniqueidentifier";
 
     /// <summary>True if the value is SQL, not a literal.</summary>
     public bool HoldsSql => Value.TrimStart() is ['=', ..] ||
@@ -36,21 +36,58 @@ public sealed class QueryVariable
 /// </summary>
 public sealed class VariableList
 {
+    private string _setup = "";
+    private IReadOnlyList<string> _setupNames = Array.Empty<string>(); // the generator asks for the names many times
+    private readonly HashSet<string> _earlierNames = new(StringComparer.OrdinalIgnoreCase);
+
     public List<QueryVariable> Items { get; } = new();
 
     /// <summary>
     /// DECLARE and SET statements that the import kept as written, because rows cannot show them. They come before the rows.
     /// </summary>
-    public string Setup { get; set; } = "";
+    public string Setup
+    {
+        get => _setup;
+        set
+        {
+            _earlierNames.UnionWith(_setupNames);
+            _setup = value;
+            _setupNames = VariableText.NamesIn(value);
+        }
+    }
 
-    /// <summary>All names. Upper case and lower case are the same.</summary>
-    public IReadOnlySet<string> Names => NamesIn(Items);
+    /// <summary>The variables of the setup SQL.</summary>
+    public IReadOnlyList<string> SetupNames => _setupNames;
 
-    /// <summary>The names that the value of <paramref name="variable"/> can use: those of the setup SQL, and of the rows above it.</summary>
-    public IReadOnlySet<string> NamesAbove(QueryVariable variable) => NamesIn(Items.TakeWhile(v => v != variable));
+    /// <summary>The variables that the query declares. Upper case and lower case are the same.</summary>
+    public IReadOnlySet<string> Declared => DeclaredBy(Items);
 
-    private HashSet<string> NamesIn(IEnumerable<QueryVariable> rows) =>
-        VariableText.NamesIn(Setup).Concat(rows.Select(v => v.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The declared variables that the value of <paramref name="variable"/> can use: the setup SQL, and the rows above it.</summary>
+    public IReadOnlySet<string> DeclaredAbove(QueryVariable variable) => DeclaredBy(Items.TakeWhile(v => v != variable));
+
+    /// <summary>
+    /// The names that are variables in a value box. A name that the user removed from the setup SQL stays one of them. If it became
+    /// a text, the query would return different rows with no error. Now SQL Server tells that it is not declared.
+    /// </summary>
+    public IReadOnlySet<string> Names => WithEarlier(DeclaredBy(Items));
+
+    /// <summary>The names that the setup SQL does not have now, and that no row declares.</summary>
+    public IReadOnlyList<string> RemovedNames => _earlierNames.Except(Declared, StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// Variables whose value the import could not take along, because the query does not use them and their value needs a different
+    /// part of the script. If the user starts to use such a variable, its value is not the value of the script.
+    /// </summary>
+    public HashSet<string> LeftOut { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private HashSet<string> DeclaredBy(IEnumerable<QueryVariable> rows) =>
+        _setupNames.Concat(rows.Select(v => v.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private HashSet<string> WithEarlier(HashSet<string> names)
+    {
+        names.UnionWith(_earlierNames);
+        return names;
+    }
 
     /// <summary>The statements that go before the query. Empty if there are no variables.</summary>
     public string Text()
@@ -62,7 +99,7 @@ public sealed class VariableList
 
     private string Declaration(QueryVariable v)
     {
-        var value = v.Value.Trim().Length == 0 ? "" : " = " + TypedValue.ForColumn(v.MarkedValue, v.Type, variables: NamesAbove(v));
+        var value = v.Value.Trim().Length == 0 ? "" : " = " + TypedValue.ForColumn(v.MarkedValue, v.Type, variables: WithEarlier(DeclaredBy(Items.TakeWhile(i => i != v))));
         return $"DECLARE {v.Name} {v.Type.Trim()}{value};";
     }
 
@@ -94,7 +131,7 @@ public static partial class VariableRules
     /// <summary>"@Variable1", or the next number that is free.</summary>
     public static string NewName(VariableList list)
     {
-        var names = list.Names;
+        var names = list.Declared;
         for (var n = 1; ; n++)
             if (!names.Contains($"@Variable{n}")) return $"@Variable{n}";
     }
@@ -104,21 +141,27 @@ public static partial class VariableRules
     {
         var type = v.Type.Trim();
         if (type.Length == 0) return "Pick or type a type.";
-        if (list.Items.Any(o => o != v && Same(o.Name, v.Name)) || VariableText.NamesIn(list.Setup).Any(n => Same(n, v.Name)))
+        if (list.Items.Any(o => o != v && Same(o.Name, v.Name)) || list.SetupNames.Any(n => Same(n, v.Name)))
             return $"{v.Name} is declared twice.";
         if (ValueProblem(list, v) is { } problem) return problem;
-        if (NeedLength.Contains(type)) return $"{type} without a length keeps only 1 character. Type a length, for example {type}(100).";
+        if (list.LeftOut.Contains(v.Name)) return $"Your script gives {v.Name} its value in a part that was left out. Check the value.";
+        if (!type.Contains('(') && NeedLength.Contains(TypedValue.BaseType(type))) return $"{type} without a length keeps only 1 character. Type a length, for example {type}(100).";
         return v.IsUndeclared ? "Not declared in your SQL: check the type." : null;
     }
 
     private static string? ValueProblem(VariableList list, QueryVariable v)
     {
-        var above = list.NamesAbove(v);
+        var above = list.DeclaredAbove(v);
+        var declared = list.Declared;
         foreach (var name in VariableText.NamesInValue(v.MarkedValue, list.Names))
         {
-            if (above.Contains(name)) continue;
+            if (above.Contains(name))
+            {
+                if (list.LeftOut.Contains(name)) return $"Uses {name}, whose value was left out. Check it.";
+                continue;
+            }
             if (Same(name, v.Name)) return $"The value of {v.Name} uses {v.Name} itself.";
-            return list.Names.Contains(name)
+            return declared.Contains(name)
                 ? $"Uses {name}, which is declared below it. Move this row down."
                 : $"Uses {name}, which isn't declared.";
         }

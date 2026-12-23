@@ -710,8 +710,15 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// Runs in the database of the query (the database of the first table). Thus, the SQL has the meaning that the
     /// canvas shows.
     /// </summary>
-    private Task RunHereAsync(string sql, RunMode mode = RunMode.Normal) =>
-        _query.IsEmpty ? Task.CompletedTask : Results.RunAsync(sql, database: _query.Database, mode: mode);
+    private Task RunHereAsync(string sql, RunMode mode = RunMode.Normal, RunAlone? alone = null)
+    {
+        if (_query.IsEmpty || Results.IsRunning) return Task.CompletedTask;
+        _ranSql = sql;
+        var script = mode == RunMode.Preview ? SqlGenerator.ForPreview(_query, sql) : sql;
+        return Results.RunAsync(script, database: _query.Database, mode: mode, alone: alone);
+    }
+
+    private string _ranSql = "";
 
     // ───────────────────────────── panes ─────────────────────────────
 
@@ -739,9 +746,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void SidePanelStrip_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => FoldSidePanel(false);
 
-    /// <summary>The line of an error, in the SQL below the canvas.</summary>
+    /// <summary>The line of an error, in the SQL below the canvas. The line has no meaning if that SQL is not the SQL that ran.</summary>
     private void GoToSqlLine(int line)
     {
+        if (SqlView.Text != _ranSql) return;
         line = Math.Clamp(line, 1, SqlView.Document.LineCount);
         SqlView.TextArea.Caret.Line = line;
         SqlView.TextArea.Caret.Column = 1;

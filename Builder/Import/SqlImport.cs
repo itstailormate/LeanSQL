@@ -4,7 +4,11 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace LeanSQL.Builder.Import;
 
 /// <summary>The query as a builder model, and the items that must stay as written.</summary>
-public sealed record ImportResult(Query Query, IReadOnlyList<string> Notes);
+public sealed record ImportResult(Query Query, IReadOnlyList<string> Notes)
+{
+    /// <summary>Statements of the script that can change the result, and that are not in the query.</summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>The builder cannot open the SQL (a syntax error, or the SQL is not a SELECT).</summary>
 public sealed class ImportException(string message) : Exception(message);
@@ -23,9 +27,14 @@ public static partial class SqlImport
     /// Imports one SELECT statement, with the DECLARE and SET statements before it. <paramref name="columnsOf"/>(database, schema,
     /// table) returns the columns of a table. It returns null if it cannot read them. Then the import uses the columns that the query names.
     /// </summary>
-    public static async Task<ImportResult> ImportAsync(string sql, string database,
+    public static Task<ImportResult> ImportAsync(string sql, string database,
+        Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf) => ImportAsync(new ScriptQuery(sql), database, columnsOf);
+
+    /// <summary>The same, for a query that <see cref="QueryAt"/> took out of a script.</summary>
+    public static async Task<ImportResult> ImportAsync(ScriptQuery script, string database,
         Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf)
     {
+        var sql = script.Sql;
         var (setters, statement) = ParseScript(sql);
         var cteNames = statement.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value) ?? Array.Empty<string>();
         var columns = await CatalogAsync(statement, database, cteNames, columnsOf);
@@ -37,8 +46,12 @@ public static partial class SqlImport
         VariableImport.AddUndeclared(variables, used, name => VariableUses.TypeFor(result.Query, name));
         result.Query.Variables.Setup = variables.Setup;
         result.Query.Variables.Items.AddRange(variables.Items);
+        result.Query.Variables.LeftOut.UnionWith(script.LeftOutValues);
         CanvasLayout.Apply(result.Query, result.Query.AllBlocks(), CanvasLayout.Read(sql));
-        return variables.Setup.Length == 0 ? result : result with { Notes = result.Notes.Prepend(SetupNote).ToList() };
+        return new ImportResult(result.Query, variables.Setup.Length == 0 ? result.Notes : result.Notes.Prepend(SetupNote).ToList())
+        {
+            LeftOut = script.LeftOutStatements
+        };
     }
 
     /// <summary>

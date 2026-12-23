@@ -118,6 +118,8 @@
                                 <TextBox x:Name="SetupBox" Margin="0,6,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
                                          AcceptsReturn="True" TextChanged="Setup_TextChanged"
                                          ToolTip="DECLARE and SET statements, run before the query" />
+                                <TextBlock x:Name="SetupWarning" Margin="0,6,0,0" FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Lean.WarningBrush}" Visibility="Collapsed" />
                             </StackPanel>
                         </Border>
                         <ItemsControl x:Name="VariablesList" Margin="0,8,0,0">

@@ -104,7 +104,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     // ───────────────────────────── files ─────────────────────────────
 
     /// <summary>The SQL to open in the query builder: the selection, or the statement at the cursor, with its variables.</summary>
-    public string BuilderSource() => Editor.SelectionLength > 0
+    public ScriptQuery BuilderSource() => Editor.SelectionLength > 0
         ? SqlImport.QueryAt(Editor.Text, Editor.SelectionStart, Editor.SelectionLength)
         : SqlImport.QueryAt(Editor.Text, Editor.CaretOffset, 0);
 

@@ -382,7 +382,7 @@ public partial class MainWindow : Window
 
     /// <summary>Reads a SELECT for Visual Query. If Visual Query cannot open it, shows the reason and returns null.</summary>
     /// <param name="sql">Gives the SQL. It can throw an <see cref="ImportException"/> with a reason for the user.</param>
-    private static async Task<ImportResult?> ImportForBuilderAsync(Window owner, ServerSession session, string database, Func<string> sql)
+    private static async Task<ImportResult?> ImportForBuilderAsync(Window owner, ServerSession session, string database, Func<ScriptQuery> sql)
     {
         string problem;
         Mouse.OverrideCursor = Cursors.Wait;
@@ -406,13 +406,18 @@ public partial class MainWindow : Window
     private void ShowInBuilder(ServerSession session, ImportResult result)
     {
         OpenBuilder(session, result.Query);
-        if (result.Notes.Count == 0) return;
+        if (result.Notes.Count == 0 && result.LeftOut.Count == 0) return;
         const int shown = 12;
         var lines = result.Notes.Take(shown).Select(n => "• " + n);
         var more = result.Notes.Count > shown ? $"\n…and {result.Notes.Count - shown} more." : "";
-        ThemedDialog.Notify(this, DialogKind.Info, "Opened in Visual Query",
-            "Everything else is editable visually. These parts are kept as written, so the SQL still means the same:\n\n" +
-            string.Join("\n", lines) + more);
+        var kept = result.Notes.Count == 0 ? null
+            : "Everything else is editable visually. These parts are kept as written, so the SQL still means the same:\n\n" +
+              string.Join("\n", lines) + more;
+        var leftOut = result.LeftOut.Count == 0 ? null
+            : "A Visual Query can't hold these statements of your script. Without them, the result can be different:\n\n" +
+              string.Join("\n", result.LeftOut.Select(s => "• " + s));
+        ThemedDialog.Notify(this, leftOut == null ? DialogKind.Info : DialogKind.Warning, "Opened in Visual Query",
+            string.Join("\n\n", new[] { kept, leftOut }.OfType<string>()));
     }
 
     private async void ExecuteButton_Run(object? sender, RunMode mode) { if (ActiveRunnable is { } t) await t.ExecuteAsync(mode); }

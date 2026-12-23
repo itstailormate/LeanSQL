@@ -89,6 +89,7 @@ public class IsolationTests
     [InlineData("SELECT c.Id FROM dbo.Customers AS c WHERE c.Id + o.CustomerId > 1", "o.CustomerId")]
     [InlineData("SELECT o.CustomerId + 1 AS X FROM dbo.Customers AS c", "o.CustomerId")]
     [InlineData("SELECT c.Id FROM dbo.Customers AS c WHERE c.Id = o.CustomerId UNION SELECT 1", "o.CustomerId")]
+    [InlineData("SELECT c.Id FROM dbo.Customers AS c WHERE c.Id = o.CustomerId AND EXISTS (SELECT o.Id FROM dbo.Orders AS o)", "o.CustomerId")]
     [InlineData("SELECT s.value FROM dbo.Customers AS c CROSS APPLY STRING_SPLIT(o.Tags, ',') AS s", "o.Tags")]
     public async Task A_subselect_that_uses_the_outer_query_is_refused(string subselect, string column)
     {

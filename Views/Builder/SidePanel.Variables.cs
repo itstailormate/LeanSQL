@@ -26,14 +26,22 @@ public partial class SidePanel
         }
 
         VariablesTitle.Text = Titled("VARIABLES", variables.Items.Count);
-        SetupPanel.Visibility = variables.Setup.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (SetupBox.Text != variables.Setup) SetupBox.Text = variables.Setup;
+        ShowSetupProblem();
+        SetupPanel.Visibility = variables.Setup.Trim().Length > 0 || SetupWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The SQL changed: tells again which variables are not used, and what is wrong with their values.</summary>
     public void RefreshVariables()
     {
         foreach (var row in _variableRows) row.Refresh();
+        ShowSetupProblem();
+    }
+
+    private void ShowSetupProblem()
+    {
+        SetupWarning.Text = VariableUses.SetupProblem(_query) ?? "";
+        SetupWarning.Visibility = SetupWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddVariable_Click(object sender, RoutedEventArgs e)

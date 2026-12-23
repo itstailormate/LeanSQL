@@ -22,8 +22,19 @@ public static class VariableUses
     {
         var used = Slots(q).Where(s => Uses(s, variable.Name)).ToList();
         foreach (var slot in used) slot.Write(Renamed(slot, variable.Name, name));
+        if (q.Variables.LeftOut.Remove(variable.Name)) q.Variables.LeftOut.Add(name);
         variable.Name = name;
         return used.Count > 0;
+    }
+
+    /// <summary>What is wrong with the setup SQL, in words for the user. Null if there is nothing wrong.</summary>
+    public static string? SetupProblem(Query q)
+    {
+        var problems = q.Variables.RemovedNames.Select(name => (Name: name, Places: Of(q, name))).Where(r => r.Places.Count > 0)
+            .Select(r => $"{r.Name} is still used ({string.Join(", ", r.Places)}), but it isn't declared any more.")
+            .Concat(q.Variables.SetupNames.Where(q.Variables.LeftOut.Contains)
+                .Select(name => $"Your script gives {name} its value in a part that was left out. Check the value.")).ToList();
+        return problems.Count == 0 ? null : string.Join("\n", problems);
     }
 
     /// <summary>
@@ -37,7 +48,7 @@ public static class VariableUses
             .Concat(b.Outputs.Where(o => o.Case != null).SelectMany(o => o.Case!.Legs).SelectMany(l => l.When))).OfType<ColumnCondition>();
         var type = comparisons.Where(c => SlotsOf(c, "").Any(s => s.IsWritten && Uses(s, name)))
             .Select(c => c.Agg is Aggregate.Count or Aggregate.CountDistinct ? "int" : c.Left.Table.Column(c.Left.Column)?.Type)
-            .FirstOrDefault(t => !string.IsNullOrEmpty(t));
+            .FirstOrDefault(t => !string.IsNullOrEmpty(t) && t != "expression"); // the placeholder of a calculated column
         return type ?? (blocks.Any(b => b.UseTop && VariableText.Uses(b.TopValue, name)) ? "int" : "nvarchar(100)");
     }
 

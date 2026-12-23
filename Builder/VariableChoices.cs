@@ -14,7 +14,7 @@ public static class VariableChoices
     public static IReadOnlyList<VariableChoice> Of(VariableList list, QueryVariable? before = null)
     {
         var rows = before == null ? list.Items : list.Items.TakeWhile(v => v != before);
-        return VariableText.NamesIn(list.Setup).Select(name => new VariableChoice(name, ""))
+        return list.SetupNames.Select(name => new VariableChoice(name, ""))
             .Concat(rows.Select(v => new VariableChoice(v.Name, v.Type))).ToList();
     }
 
@@ -55,7 +55,7 @@ public static class VariableChoices
 
     private static string Family(string type)
     {
-        var name = type.Split('(')[0].Trim().ToLowerInvariant();
+        var name = TypedValue.BaseType(type);
         return TypedValue.IsNumericType(type) ? "number"
             : name.Contains("char") || name.Contains("text") ? "text"
             : name.Contains("date") || name == "time" ? "date"

@@ -115,13 +115,15 @@ public class VariableImportTests
     // ───────────────────────────── what comes out of the script ─────────────────────────────
 
     /// <summary>The query at the | in the script, or the text between two |.</summary>
-    private static string At(string script)
+    private static ScriptQuery Take(string script)
     {
         var start = script.IndexOf('|');
         script = script.Remove(start, 1);
         var end = script.IndexOf('|');
         return end < 0 ? SqlImport.QueryAt(script, start, 0) : SqlImport.QueryAt(script.Remove(end, 1), start, end - start);
     }
+
+    private static string At(string script) => Take(script).Sql;
 
     private static string Reason(string script) => Assert.Throws<ImportException>(() => At(script)).Message;
 
@@ -163,6 +165,58 @@ public class VariableImportTests
     [InlineData("DECLARE @x int; SET @x = @@ROWCOUNT; |SELECT @x AS A|")]
     [InlineData("|SELECT SCOPE_IDENTITY() AS A|")]
     public void A_query_that_needs_an_earlier_statement_is_refused(string script) => Assert.Contains("earlier statement", Reason(script));
+
+    [Theory]
+    [InlineData("DECLARE @x int = 5; BEGIN TRY SET @x = 10; |SELECT @x AS A;| END TRY BEGIN CATCH END CATCH", "DECLARE @x int = 5;\nSET @x = 10;")]
+    [InlineData("CREATE PROCEDURE p AS BEGIN DECLARE @x int = 5; |SELECT @x AS A;| SET @x = 6; END", "DECLARE @x int = 5;")]
+    [InlineData("DECLARE @x int; IF 1 = 1 BEGIN SET @x = 1; BEGIN |SELECT @x AS A;| END END", "DECLARE @x int;\nSET @x = 1;")]
+    public void Statements_in_the_same_block_come_along(string script, string setters) =>
+        Assert.Equal(setters + "\nSELECT @x AS A", At(script).TrimEnd(';'));
+
+    [Theory]
+    [InlineData("DECLARE @x int = 1; WHILE @x < 5 BEGIN |SELECT @x AS A;| SET @x = @x + 1; END")] // the next round
+    [InlineData("DECLARE @x int = 1; BEGIN TRY SET @x = 2; END TRY BEGIN CATCH |SELECT @x AS A;| END CATCH")]
+    [InlineData("DECLARE @x int = 1; BEGIN IF 1 = 1 SET @x = 2; |SELECT @x AS A;| END")]
+    public void A_block_that_can_set_the_variable_in_more_than_one_way_is_refused(string script) =>
+        Assert.Contains("earlier statement", Reason(script));
+
+    [Fact]
+    public void A_selection_with_a_go_takes_only_the_last_batch() =>
+        Assert.Equal("DECLARE @x int = 2;\nSELECT @x AS A", At("DECLARE @y int; |DECLARE @x int = 1;\nGO\nDECLARE @x int = 2; SELECT @x AS A|"));
+
+    [Theory]
+    [InlineData("DECLARE @x int = 1; SELECT @x = MAX(Id) FROM Big; |SELECT 1 AS A|", "@x")]
+    [InlineData("DECLARE @x int = 1; IF 1 = 1 SET @x = 2; |SELECT 1 AS A|", "@x")]
+    [InlineData("DECLARE @x int = 1; SELECT @x = MAX(Id) FROM Big; SET @x = 3; |SELECT 1 AS A|", "")] // the last value stays
+    [InlineData("DECLARE @x int = 1; SET @x = 3; |SELECT 1 AS A|", "")]
+    public void A_value_that_does_not_come_along_is_reported(string script, string names) =>
+        Assert.Equal(names, string.Join(" ", Take(script).LeftOutValues));
+
+    [Fact]
+    public async Task A_row_tells_that_its_value_was_left_out()
+    {
+        var script = "DECLARE @a int = 1; SELECT @a = MAX(Id) FROM dbo.Orders; DECLARE @b int = @a; " + Select;
+        var query = (await SqlImport.ImportAsync(SqlImport.QueryAt(script, script.Length, 0), "Shop", Check.Columns)).Query;
+        var (a, b) = (query.Variables.Items[0], query.Variables.Items[1]);
+        Assert.Equal("Your script gives @a its value in a part that was left out. Check the value.", VariableRules.Problem(query.Variables, a));
+        Assert.Equal("Uses @a, whose value was left out. Check it.", VariableRules.Problem(query.Variables, b));
+        VariableUses.Rename(query, a, "@max");
+        Assert.Contains("@max its value", VariableRules.Problem(query.Variables, a));
+        query.Variables.LeftOut.Remove("@max");
+        Assert.Null(VariableRules.Problem(query.Variables, b));
+    }
+
+    [Theory]
+    [InlineData("SET DATEFORMAT dmy; |SELECT 1 AS A|", "SET DATEFORMAT dmy")]
+    [InlineData("|SET LANGUAGE Hungarian; SET NOCOUNT ON; SELECT 1 AS A|", "SET LANGUAGE Hungarian")]
+    [InlineData("SET ROWCOUNT 10; |SELECT 1 AS A|", "SET ROWCOUNT 10")]
+    [InlineData("SET ROWCOUNT 0; SET LOCK_TIMEOUT 5; |SELECT 1 AS A|", "")]
+    public void Settings_that_change_the_result_are_reported(string script, string statements) =>
+        Assert.Equal(statements, string.Join(" ", Take(script).LeftOutStatements));
+
+    [Fact]
+    public async Task A_calculated_column_gives_no_type_to_an_undeclared_variable() => Assert.Equal("@min nvarchar(100) =  (undeclared)",
+        await Variables("WITH a AS (SELECT o.Id + 1 AS N FROM dbo.Orders AS o) SELECT a.N FROM a WHERE a.N > @min"));
 
     [Fact]
     public void A_table_variable_is_refused() =>

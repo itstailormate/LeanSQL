@@ -383,7 +383,7 @@ Right-click a chip to rename or remove it.
 **⇢ Open in Visual Query** (Ctrl+Shift+B) opens the SELECT in the active query tab (the selection, or the statement at the cursor) in a new Visual Query.
 - CTEs, UNION parts, subselects, joins, CROSS / OUTER APPLY, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
 - Whatever Visual Query can't show is **kept as written**: a single condition, sort or column (as a calculated column), a whole SELECT (`.nodes()` on XML, a CTE with UNION, GROUP BY ROLLUP …; edited as SQL and marked ≡ in the strip), or OFFSET / FOR / OPTION after the ORDER BY.
-- **DECLARE and SET** above the query (since the last `GO`) become variables. What rows can't show, such as a value that is set twice, is kept as SQL at the top of the panel. A variable that your SQL doesn't declare gets a row to check.
+- **DECLARE and SET** above the query (since the last `GO`) become variables. What rows can't show, such as a value that is set twice, is kept as SQL at the top of the panel. A variable that your SQL doesn't declare gets a row to check, and so does one whose value needs a part of the script that can't come along.
 - Table hints such as `WITH (NOLOCK)` are kept.
 - A summary lists what was kept as written. WHERE and HAVING conditions aren't listed, because you can edit them as SQL conditions in the panel.
 - SQL written by Visual Query starts with `/*Created with LeanSQL*/` and a `-- LeanSQL layout:` line, so opening it again puts every box back where it was (turn this off in Settings). Without a layout line, tables are arranged by their joins.
