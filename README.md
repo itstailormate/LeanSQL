@@ -14,7 +14,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **Built-in documentation:** ☰ › Documentation, or `F1`. It opens in your browser and works offline.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.18.9**
+Current version: **1.19.0**
 
 ## Contents
 
