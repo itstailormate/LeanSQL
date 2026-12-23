@@ -39,8 +39,7 @@ public partial class QueryBuilderTab
         var before = new Addition(_query, _block, takenOut);
         ShowQuery(merged.Query, merged.Block);
         _addition = before;
-        var isSource = merged.Block.Tables.Contains(merged.Box);
-        AdditionText.Text = $"{name} was added to {merged.Query.Label(merged.Block)}{(isSource ? "" : " as a filter")}.";
+        AdditionText.Text = $"{name} was added {merged.Place}.";
         AdditionBar.Visibility = Visibility.Visible;
         // The box exists after the redraw, which has a higher priority.
         Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>

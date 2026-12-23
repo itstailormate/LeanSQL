@@ -81,7 +81,7 @@ internal static class JoinSuggestion
     private static bool IsKey(BuilderColumn? column) => column is { IsPrimaryKey: true } or { IsForeignKey: true };
 
     /// <summary>The types can be compared without an error. A type that the app does not know fits with all types.</summary>
-    private static bool Fits(string a, string b) => Family(a) is not { } first || Family(b) is not { } second || first == second;
+    internal static bool Fits(string a, string b) => Family(a) is not { } first || Family(b) is not { } second || first == second;
 
     private static string? Family(string type) => TypedValue.BaseType(type) switch
     {

@@ -59,7 +59,10 @@ public sealed class QueryCopy
     internal static QueryBlock AddAsSubselect(Query from, Query to, QueryBlock parent, string name, int position) =>
         AddMain(from, to, () => to.NewSubquery(parent), name, position);
 
-    private static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string name, int position)
+    /// <summary>The same as <see cref="AddAsCte"/>, but the first part becomes the last part of the result.</summary>
+    internal static QueryBlock AddAsPart(Query from, Query to) => AddMain(from, to, to.AddPart, name: null, to.Ctes.Count);
+
+    private static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string? name, int position)
     {
         var before = to.Ctes.Count;
         var copy = new QueryCopy(to);
@@ -67,7 +70,7 @@ public sealed class QueryCopy
         var block = newBlock(); // after the CTEs that it reads
         copy.AddBlock(from.Parts[0], block);
         copy.Fill();
-        block.Name = name;
+        if (name != null) block.Name = name;
 
         var added = to.Ctes.Skip(before).ToList();
         to.Ctes.RemoveRange(before, added.Count);

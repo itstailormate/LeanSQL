@@ -13,7 +13,7 @@ public class QueryMergeTests
 
     private static readonly BuilderColumn[] Orders =
         { Col("Id", key: true), Col("CustomerId"), Col("Status"), Col("EndDate", "date"), Col("Tags", "nvarchar(20)") };
-    private static readonly BuilderColumn[] Customers =
+    internal static readonly BuilderColumn[] Customers =
         { Col("CustomerId", key: true), Col("Name", "nvarchar(50)"), Col("Status"), Col("EndDate", "date") };
 
     internal static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)

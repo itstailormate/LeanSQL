@@ -139,8 +139,8 @@ internal sealed class AddedQuery
         if (Ready.OrderBy.Count > 0 && !selectsRows)
         {
             Ready.OrderBy.Clear();
-            _notes.Add(new MergeNote($"The sort of {_fromTitle} is left out. SQL Server doesn't allow ORDER BY in a CTE or subselect without TOP. " +
-                                     $"Sort in {_toTitle} instead.", IsWarning: true));
+            _notes.Add(new MergeNote($"The sort of {_fromTitle} is left out. SQL Server doesn't allow ORDER BY in a CTE, subselect or UNION part " +
+                                     $"without TOP. Sort in {_toTitle} instead.", IsWarning: true));
         }
         if (end.Option.Length > 0)
             _notes.Add(new MergeNote($"{end.Option} is left out, because it can only be at the end of the full query.", IsWarning: true));

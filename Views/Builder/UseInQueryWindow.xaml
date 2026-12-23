@@ -78,10 +78,12 @@
                                              Checked="Kind_Checked" />
                                 <RadioButton x:Name="AsFilter" GroupName="useAs" Content="Filter" Style="{StaticResource Segment}"
                                              Checked="Kind_Checked" ToolTipService.ShowOnDisabled="True" />
+                                <RadioButton x:Name="AsUnion" GroupName="useAs" Content="UNION part" Style="{StaticResource Segment}"
+                                             Checked="Kind_Checked" ToolTipService.ShowOnDisabled="True" />
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="KindHelp" Style="{StaticResource Quiet}" Margin="0,6,0,8" />
-                        <Grid>
+                        <Grid x:Name="NamePanel">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="*" />
@@ -163,6 +165,64 @@
                             <TextBlock x:Name="FilterProblem" Style="{StaticResource Quiet}" Margin="0,8,0,0" Visibility="Collapsed"
                                        Text="Select both columns. LeanSQL found no two that certainly belong together."
                                        Foreground="{DynamicResource Lean.WarningBrush}" />
+                        </StackPanel>
+
+                        <!-- Only for a UNION part, in place of the join and the columns -->
+                        <StackPanel x:Name="UnionPanel" Visibility="Collapsed">
+                            <TextBlock Text="3 · COMBINE THE ROWS" Style="{StaticResource PanelHeading}" Margin="0,22,0,8" />
+                            <Border HorizontalAlignment="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="OpUnionAll" GroupName="useUnion" Content="UNION ALL" IsChecked="True"
+                                                 Style="{StaticResource Segment}" Checked="Operator_Checked" />
+                                    <RadioButton x:Name="OpUnion" GroupName="useUnion" Content="UNION" Style="{StaticResource Segment}"
+                                                 Checked="Operator_Checked" />
+                                    <RadioButton x:Name="OpExcept" GroupName="useUnion" Content="EXCEPT" Style="{StaticResource Segment}"
+                                                 Checked="Operator_Checked" />
+                                    <RadioButton x:Name="OpIntersect" GroupName="useUnion" Content="INTERSECT" Style="{StaticResource Segment}"
+                                                 Checked="Operator_Checked" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="OperatorHelp" Style="{StaticResource Quiet}" Margin="0,6,0,0" />
+
+                            <TextBlock Text="4 · COLUMNS, BY POSITION" Style="{StaticResource PanelHeading}" Margin="0,22,0,4" />
+                            <TextBlock Style="{StaticResource Quiet}" Margin="0,0,0,8"
+                                       Text="The first goes with the first, the second with the second, and so on. The names come from the left." />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="UnionTarget" Style="{StaticResource Quiet}" FontWeight="SemiBold" />
+                                <TextBlock x:Name="UnionSource" Grid.Column="2" Style="{StaticResource Quiet}" FontWeight="SemiBold" />
+                            </Grid>
+                            <ItemsControl x:Name="UnionList" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Target.Name}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Target.Type}" />
+                                            <TextBlock x:Name="Mark" Grid.Column="1" Text="+" HorizontalAlignment="Center"
+                                                       Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Added.Name}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Added.Type}" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Fits}" Value="False">
+                                                <Setter TargetName="Mark" Property="Text" Value="!" />
+                                                <Setter TargetName="Mark" Property="FontWeight" Value="Bold" />
+                                                <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
                         <StackPanel x:Name="ShowPanel">
