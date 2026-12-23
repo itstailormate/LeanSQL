@@ -19,25 +19,30 @@ public static class AliasUse
     /// True if the SQL uses a column of <paramref name="alias"/>, and has no source of its own with that name. False if the SQL does
     /// not parse, for example because the user did not complete it.
     /// </summary>
-    public static bool Uses(string sql, string alias)
+    public static bool Uses(string sql, string alias) => ColumnOf(sql, alias) != null;
+
+    /// <summary>The first column of <paramref name="alias"/> that the SQL uses, for example "o.Total". Null if there is none.</summary>
+    public static string? ColumnOf(string sql, string alias)
     {
         var names = new Names();
         try { SqlImport.Parse(sql).Accept(names); }
-        catch (ImportException) { return false; }
-        return names.Used.Contains(alias) && !names.Own.Contains(alias);
+        catch (ImportException) { return null; }
+        return names.Own.Contains(alias) ? null : names.Used.GetValueOrDefault(alias);
     }
 
     private sealed class Names : TSqlFragmentVisitor
     {
-        /// <summary>The names in front of the columns: "o" of o.Id, o.* and o.Payload.nodes(…).</summary>
-        public HashSet<string> Used { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The names in front of the columns ("o" of o.Id, o.* and o.Payload.nodes(…)), with the first column of each.</summary>
+        public Dictionary<string, string> Used { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The names of the sources in the SQL.</summary>
         public HashSet<string> Own { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         private void Use(MultiPartIdentifier? name, int fromEnd)
         {
-            if (name != null && name.Identifiers.Count >= fromEnd) Used.Add(name.Identifiers[^fromEnd].Value);
+            if (name == null || name.Identifiers.Count < fromEnd) return;
+            var source = name.Identifiers[^fromEnd].Value;
+            Used.TryAdd(source, $"{source}.{(fromEnd == 1 ? "*" : name.Identifiers[^(fromEnd - 1)].Value)}");
         }
 
         public override void Visit(ColumnReferenceExpression node) => Use(node.MultiPartIdentifier, 2);

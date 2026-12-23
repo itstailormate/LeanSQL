@@ -56,6 +56,12 @@ public sealed class TableBox : Border
     /// <summary>Uses the subquery as a joined source (None) or with an APPLY.</summary>
     public event EventHandler<ApplyKind>? UseAsRequested;
 
+    /// <summary>"Run in isolation" for the CTE or subselect of the box. The value is true for a preview.</summary>
+    public event EventHandler<bool>? RunAloneRequested;
+
+    /// <summary>Gives the reason why the CTE or subselect of the box cannot run alone, or null.</summary>
+    public Func<string?>? WhyNotAlone { get; set; }
+
     public TableBox(QueryBlock block, BuilderTable table)
     {
         _block = block;
@@ -205,6 +211,7 @@ public sealed class TableBox : Border
         else if (Table.Kind != SourceKind.Table)
         {
             Add(Table.Kind == SourceKind.Cte ? "Open CTE" : "Open subselect", () => OpenRequested?.Invoke(this, EventArgs.Empty));
+            IsolationMenu.AddTo(menu, () => WhyNotAlone?.Invoke(), preview => RunAloneRequested?.Invoke(this, preview));
             if (Table.Kind == SourceKind.Subquery)
             {
                 Add("Rename subselect…", () => RenameBlockRequested?.Invoke(this, EventArgs.Empty));

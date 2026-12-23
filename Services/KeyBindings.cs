@@ -6,8 +6,8 @@ namespace LeanSQL.Services;
 /// <summary>The commands of the app that have a keyboard shortcut. The user can change these shortcuts in Settings.</summary>
 public enum AppCommand
 {
-    Execute, ExecuteAnalyzer, ExecuteDetailed, EstimatedPlan, Cancel, ToggleResults, NewQuery, NewConnection, NewVisualQuery, OpenInVisualQuery,
-    OpenFile, Save, SaveAs, CloseTab,
+    Execute, ExecuteBlock, ExecuteAnalyzer, ExecuteDetailed, EstimatedPlan, Cancel, ToggleResults, NewQuery, NewConnection, NewVisualQuery,
+    OpenInVisualQuery, OpenFile, Save, SaveAs, CloseTab,
     CommentOut, RemoveComment, Beautify, Find, Replace, FindNext, FindPrevious, Autocomplete,
     CopyWithHeaders, OpenJson
 }
@@ -112,6 +112,7 @@ public static class KeyBindings
     public static IReadOnlyList<CommandInfo> All { get; } = new CommandInfo[]
     {
         new(AppCommand.Execute, "Running", "Execute", new[] { S(Key.F5), S(Key.E, Ctrl) }),
+        new(AppCommand.ExecuteBlock, "Running", "Execute only the open CTE or subselect", new[] { S(Key.F5, ModifierKeys.Shift) }),
         new(AppCommand.ExecuteAnalyzer, "Running", "Execute with Performance Analyzer", new[] { S(Key.F5, Ctrl) }),
         new(AppCommand.ExecuteDetailed, "Running", "Execute with Detailed Performance Analyzer", new[] { S(Key.F5, CtrlShift) }),
         new(AppCommand.EstimatedPlan, "Running", "Show estimated plan (doesn't run the query)", new[] { S(Key.L, Ctrl) }),

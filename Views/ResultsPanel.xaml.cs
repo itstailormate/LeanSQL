@@ -32,6 +32,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     private readonly RunLifetime _run = new();
     private DateTime _runStarted;
     private RunMode _runMode; // of the current run, or of the last run
+    private RunAlone? _alone; // the block of that run, if it did not run the full query
 
     /// <summary>The messages of the last run of a script. An estimated plan puts its messages below them.</summary>
     private IReadOnlyList<MessageLine> _runMessages = Array.Empty<MessageLine>();
@@ -43,6 +44,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     {
         InitializeComponent();
         _grids = new ResultGridTabs(ResultTabs);
+        _aloneGrids = new ResultGridTabs(ResultTabs, after: _grids);
         _runTimer.Tick += (_, _) => OnRunTick();
         JsonViewer.CloseRequested += (_, _) => ShowJsonViewer(false);
         JsonViewer.JsonQueryRequested += (_, request) => JsonQueryRequested?.Invoke(this, request);
@@ -105,14 +107,15 @@ public partial class ResultsPanel : UserControl, IDisposable
     /// Runs a script (split on GO), in <paramref name="database"/> if given. It never throws an exception: all failures
     /// go to Messages. The method adds <paramref name="lineOffset"/> to error line numbers.
     /// </summary>
-    public async Task RunAsync(string script, int lineOffset = 0, string? database = null, RunMode mode = RunMode.Normal)
+    /// <param name="alone">Set if the script is only one block of the query. Then its rows go beside the last results.</param>
+    public async Task RunAsync(string script, int lineOffset = 0, string? database = null, RunMode mode = RunMode.Normal, RunAlone? alone = null)
     {
         if (IsRunning || string.IsNullOrWhiteSpace(script)) return;
         var ct = _run.Begin();
         QueryRunResult result;
         try
         {
-            BeginRun(mode);
+            BeginRun(mode, alone);
             var onResultSet = new Progress<ResultSet>(AddResultTab); // created here, so that it reports on the UI thread
             result = await Connection.RunAsync(script, lineOffset, database, mode, App.Settings.MaxRowsPerResult, onResultSet, ct);
         }
@@ -159,17 +162,20 @@ public partial class ResultsPanel : UserControl, IDisposable
         Raise();
     }
 
-    private void BeginRun(RunMode mode)
+    private void BeginRun(RunMode mode, RunAlone? alone)
     {
         _runMode = mode;
+        _alone = alone;
         RunState = RunState.Running;
         _settleTimer.Stop();
         LastRunFailed = false;
         LastRowCount = null;
-        StatusText = mode.ReplacesResults() ? "Executing query…" : "Getting the estimated plan…";
+        StatusText = alone != null ? $"Executing {alone.Name} only…"
+            : mode.ReplacesResults() ? "Executing query…" : "Getting the estimated plan…";
         _runStarted = DateTime.Now;
         _runTimer.Start();
-        if (mode.ReplacesResults())
+        if (alone != null) BeginAlone(alone);
+        else if (mode.ReplacesResults())
         {
             ClearResults();
             ShowWaiting(true);
@@ -194,8 +200,8 @@ public partial class ResultsPanel : UserControl, IDisposable
         LastElapsed = elapsed;
         if (_runMode.ReplacesResults())
         {
-            _grids.Pump(PumpBudget);
-            LastRowCount = _grids.RowCount;
+            RunningGrids.Pump(PumpBudget);
+            LastRowCount = RunningGrids.RowCount;
             if (LastRowCount is > 0 and var rows)
                 StatusText = $"Receiving rows · {rows / Math.Max(elapsed.TotalSeconds, 0.001):N0} rows/s";
         }
@@ -213,16 +219,17 @@ public partial class ResultsPanel : UserControl, IDisposable
         }
 
         ShowWaiting(false);
-        if (_runMode.ReplacesResults()) ShowRun(result, script);
+        if (_alone != null) ShowAlone(_alone, result);
+        else if (_runMode.ReplacesResults()) ShowRun(result, script);
         else ShowEstimate(result);
         ContentArrived?.Invoke(this, EventArgs.Empty);
 
         LastElapsed = DateTime.Now - _runStarted;
-        GoIdle(
+        GoIdle((_alone == null ? "" : $"{_alone.Name} only · ") + (
             result.Cancelled ? "Query cancelled"
                 : result.HadErrors ? "Query completed with errors"
                 : _runMode == RunMode.EstimatedPlan ? "Estimated plan ready (not run)"
-                : "Query completed",
+                : "Query completed"),
             result.Cancelled ? RunState.Idle : result.HadErrors ? RunState.Failed : RunState.Succeeded,
             failed: result.HadErrors);
         if (!result.Cancelled) RunFinished?.Invoke(this, EventArgs.Empty);
@@ -265,7 +272,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         }
 
         ShowWaiting(false);
-        var grid = _grids.Add(rs);
+        var grid = RunningGrids.Add(rs);
         grid.JsonRequested += (_, cell) =>
         {
             ShowJsonViewer(true);
@@ -279,6 +286,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     private void ClearResults()
     {
         _grids.Clear();
+        _aloneGrids.Clear();
         RemovePerformanceTabs();
         GridActions.Visibility = Visibility.Collapsed;
         MessagesList.ItemsSource = null;
@@ -287,11 +295,11 @@ public partial class ResultsPanel : UserControl, IDisposable
         ShowJsonViewer(false);
     }
 
-    private void CopyWithHeaders_Click(object sender, RoutedEventArgs e) => _grids.Current?.Copy(includeHeaders: true);
+    private void CopyWithHeaders_Click(object sender, RoutedEventArgs e) => CurrentGrid?.Copy(includeHeaders: true);
 
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
-        if (_grids.Current is not { Result: var rs }) return;
+        if (CurrentGrid is not { Result: var rs }) return;
         if (!rs.IsComplete)
         {
             ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Info, "Still loading",

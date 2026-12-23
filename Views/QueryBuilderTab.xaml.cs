@@ -110,6 +110,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.OpenRequested += (_, block) => SwitchTo(block);
         _strip.RenameRequested += (_, block) => RenameBlock(block);
         _strip.RemoveRequested += (_, block) => RemoveBlock(block);
+        _strip.RunAloneRequested += (_, run) => RunBlock(run.Block, run.Preview);
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
         _strip.AddApplyRequested += (_, _) => AddApply();
 
@@ -121,7 +122,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Results.StateChanged += (_, _) =>
         {
             // One query at a time. Execute and the previews wait while it runs. The border shows the result.
-            ExecuteButton.IsEnabled = PreviewButton.IsEnabled = PreviewStepButton.IsEnabled = !Results.IsRunning;
+            ExecuteButton.IsEnabled = PreviewButton.IsEnabled = !Results.IsRunning;
+            UpdatePreviewStep();
             ExecuteFrame.State = Results.RunState;
             StateChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -402,6 +404,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             box.RenameBlockRequested += (_, _) => { if (table.Block != null) RenameBlock(table.Block); };
             box.EditApplyRequested += (_, _) => EditApply(table);
             box.UseAsRequested += (_, kind) => UseAs(block, table, kind);
+            box.WhyNotAlone = () => table.Block is { } own ? Isolation.WhyNot(_query, own) : null;
+            box.RunAloneRequested += (_, preview) => { if (table.Block != null) RunBlock(table.Block, preview); };
             _boxes[table] = box;
             Surface.Children.Add(box);
         }
@@ -462,6 +466,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         SqlSubtitle.Text = "   " + StepLabel(step);
         SqlView.Text = SqlGenerator.StepText(_query, step.Stage, step.Block);
         EditStepButton.IsEnabled = step.Block != null;
+        UpdatePreviewStep();
     }
 
     private string StepLabel(FlowStep step)

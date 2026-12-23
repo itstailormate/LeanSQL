@@ -32,7 +32,14 @@ public static class AnalyzerMessages
 
     /// <summary>The messages of an estimated plan, below the messages of the last run (if there are any).</summary>
     public static IReadOnlyList<MessageLine> WithEstimate(IReadOnlyList<MessageLine> lastRun, IReadOnlyList<MessageLine> estimate) =>
-        lastRun.Count == 0 ? estimate : lastRun.Append(new MessageLine(EstimateHeading, false)).Concat(estimate).ToList();
+        Below(lastRun, EstimateHeading, estimate);
+
+    /// <summary>The line above the messages of a block that ran alone.</summary>
+    public static string AloneHeading(string name) => $"── {name} only ──";
+
+    /// <summary>The messages of a run that keeps the last results, below the messages of the last run (if there are any).</summary>
+    public static IReadOnlyList<MessageLine> Below(IReadOnlyList<MessageLine> lastRun, string heading, IReadOnlyList<MessageLine> messages) =>
+        lastRun.Count == 0 ? messages : lastRun.Append(new MessageLine(heading, false)).Concat(messages).ToList();
 
     private static string Summary(IoStatistics io)
     {

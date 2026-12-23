@@ -483,6 +483,7 @@ public partial class MainWindow : Window
 
     private Dictionary<AppCommand, Action> OtherWindowCommands() => new()
     {
+        [AppCommand.ExecuteBlock] = () => (ActiveDocument as QueryBuilderTab)?.ExecuteBlock(),
         [AppCommand.Cancel] = () => ActiveRunnable?.Results.Cancel(),
         [AppCommand.ToggleResults] = () => ActiveRunnable?.ToggleResults(),
         [AppCommand.NewQuery] = NewQuery,

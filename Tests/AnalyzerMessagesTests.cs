@@ -61,6 +61,15 @@ public class AnalyzerMessagesTests
         Assert.Same(estimate, AnalyzerMessages.WithEstimate(Array.Empty<MessageLine>(), estimate));
     }
 
+    [Fact]
+    public void The_messages_of_a_block_go_below_those_of_the_last_run()
+    {
+        var run = new[] { Line("(5 rows affected)") };
+        var block = new[] { Line("(2 rows affected)") };
+        Assert.Equal(new[] { "(5 rows affected)", "── src only ──", "(2 rows affected)" },
+            AnalyzerMessages.Below(run, AnalyzerMessages.AloneHeading("src"), block).Select(m => m.Text));
+    }
+
     [Theory]
     [InlineData(RunMode.Normal, true)]
     [InlineData(RunMode.Analyzer, true)]

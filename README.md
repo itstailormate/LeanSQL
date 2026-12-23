@@ -13,7 +13,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **JSON parsing:** Automatic JSON parsing for JSON elements, with clear beautification and indentation. JSON elements are also extractable.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.16.1**
+Current version: **1.17.0**
 
 ## Contents
 
@@ -336,6 +336,7 @@ Plans need the **SHOWPLAN** permission. Without it, the query runs normally and 
 
 #### Customizing panel
 The right panel has a section for each part of the query. Click a heading to hide or show it. A section with more than 5 items starts hidden when you open a block.
+- **Variables** (whole query): name, type and value, written as `DECLARE` before the query. Type `@` in any value to pick one. Renaming one updates everything that uses it; one that is still used can't be removed. A value can use the variables above it.
 - **Output columns:** order, aliases and **COUNT / SUM / AVG / MIN / MAX** (which group the query by the other columns).
 - **Calculated columns** with any SQL expression.
 - **CASE columns,** built leg by leg in their own dialog: WHEN conditions with AND / OR, THEN, ELSE and AS.
@@ -361,6 +362,8 @@ The strip above the canvas holds:
 
 Right-click a chip to rename or remove it.
 
+**Run one block alone:** open a CTE or subselect and press **Shift+F5**, or right-click its chip or box › **Run in isolation** / **Preview top 100 in isolation**. Its rows open in their own tab beside the last results. A part of a UNION can run alone too. A subselect that uses a column of the query around it can't; the menu says which column. Execute (F5) always runs the whole query.
+
 #### Canvas
 - **Pan** with the middle mouse button anywhere, or by dragging the empty canvas with the left button.
 - The canvas grows as you move boxes outward.
@@ -380,6 +383,7 @@ Right-click a chip to rename or remove it.
 **⇢ Open in Visual Query** (Ctrl+Shift+B) opens the SELECT in the active query tab (the selection, or the statement at the cursor) in a new Visual Query.
 - CTEs, UNION parts, subselects, joins, CROSS / OUTER APPLY, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
 - Whatever Visual Query can't show is **kept as written**: a single condition, sort or column (as a calculated column), a whole SELECT (`.nodes()` on XML, a CTE with UNION, GROUP BY ROLLUP …; edited as SQL and marked ≡ in the strip), or OFFSET / FOR / OPTION after the ORDER BY.
+- **DECLARE and SET** above the query (since the last `GO`) become variables. What rows can't show, such as a value that is set twice, is kept as SQL at the top of the panel. A variable that your SQL doesn't declare gets a row to check.
 - Table hints such as `WITH (NOLOCK)` are kept.
 - A summary lists what was kept as written. WHERE and HAVING conditions aren't listed, because you can edit them as SQL conditions in the panel.
 - SQL written by Visual Query starts with `/*Created with LeanSQL*/` and a `-- LeanSQL layout:` line, so opening it again puts every box back where it was (turn this off in Settings). Without a layout line, tables are arranged by their joins.
@@ -427,6 +431,7 @@ Every command can have up to two shortcuts: change them in **Settings › Keyboa
 | Keys | Action |
 |---|---|
 | `F5` / `Ctrl+E` | Execute selection or whole query |
+| `Shift+F5` | Execute only the open CTE or subselect (Visual Query) |
 | `Ctrl+F5` | Execute with Performance Analyzer |
 | `Ctrl+Shift+F5` | Execute with Detailed Performance Analyzer |
 | `Ctrl+L` | Show the estimated plan (doesn't run the query) |
@@ -490,7 +495,7 @@ Services/
                            IoStatistics, ClientStatistics, RunBoard
   Security                 logins, roles, effective permissions, change scripts
   FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme
-Builder/                   Visual Query model + SqlGenerator, Formatting; Import/ (SQL → model with ScriptDom), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
+Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation; Import/ (SQL → model with ScriptDom), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
   MainWindow (+ .Organizer, .Analysis, .Selection)
   Organizer/               OrganizerPanel (+ DragDrop), OrganizerItems, ColourPicker, FolderMenu
@@ -499,7 +504,7 @@ Views/
   Editing/                 SmartAssist, autocomplete, function help, Beautify, find bar
   Performance/             PlanView, ReadsTimeView, ClientStatsView
   Json/                    JSON viewer, JSON writer window
-  QueryTab, ResultsPanel (+ .Performance), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
+  QueryTab, ResultsPanel (+ .Performance, .Alone), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
 Resources/                 TSQL.xshd syntax rules, app icon
 Tests/                     xUnit tests (cd Tests; dotnet test)
 ```

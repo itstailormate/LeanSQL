@@ -40,6 +40,9 @@ public partial class JsonPanel : UserControl
         Unloaded += (_, _) => FreeDocuments();
     }
 
+    /// <summary>The grid whose cell the panel shows. Null if it shows nothing.</summary>
+    public ResultGrid? ShownGrid => _grid;
+
     /// <summary>✕: the host hides the panel.</summary>
     public event EventHandler? CloseRequested;
 

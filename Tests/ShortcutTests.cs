@@ -42,6 +42,13 @@ public class ShortcutTests
         Assert.Equal(allowed, KeyBindings.WhyNot(Shortcut.Parse(text)!.Value) == null);
 
     [Fact]
+    public void One_block_has_its_own_shortcut_and_execute_keeps_f5()
+    {
+        Assert.Equal(new[] { "Shift+F5" }, KeyBindings.Info(AppCommand.ExecuteBlock).Defaults.Select(s => s.ToString()));
+        Assert.Contains("F5", KeyBindings.Info(AppCommand.Execute).Defaults.Select(s => s.ToString()));
+    }
+
+    [Fact]
     public void Built_in_shortcuts_are_all_allowed_and_never_shared()
     {
         var all = KeyBindings.All.SelectMany(c => c.Defaults).ToList();

@@ -118,7 +118,7 @@
                                             Click="EditStep_Click" />
                                     <Button x:Name="PreviewStepButton" Content="Preview top 100 up to this step" Style="{StaticResource SmallButton}" Margin="0,0,6,0"
                                             Click="PreviewStep_Click"
-                                            ToolTip="Run the query only up to the selected step and show the first 100 rows below: where do rows disappear?" />
+                                            ToolTipService.ShowOnDisabled="True" />
                                 </StackPanel>
                                 <Button Content="Open in new query" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="OpenInQuery_Click"
                                         ToolTip="Copy the SQL into a new query tab to edit it by hand" />

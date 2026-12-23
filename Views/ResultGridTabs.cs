@@ -6,14 +6,24 @@ namespace LeanSQL.Views;
 
 /// <summary>
 /// The result sets of one run: a tab with a grid for each, before the other tabs of the results panel. Rows come in while the
-/// query runs. <see cref="Pump"/> moves them into the grids.
+/// query runs. <see cref="Pump"/> moves them into the grids. A block that runs alone has its own tabs after those of the full query.
 /// </summary>
 public sealed class ResultGridTabs
 {
     private readonly TabControl _tabs;
     private readonly List<(ResultSet Rs, TabItem Tab, ResultGrid Grid)> _items = new();
 
-    public ResultGridTabs(TabControl tabs) => _tabs = tabs;
+    private readonly ResultGridTabs? _after;
+
+    /// <param name="after">The tabs that come before these tabs. Null: these tabs are the first.</param>
+    public ResultGridTabs(TabControl tabs, ResultGridTabs? after = null)
+    {
+        _tabs = tabs;
+        _after = after;
+    }
+
+    /// <summary>The text of the tabs before the number of rows, for example "CTE src". If this is null, it is "Results 1".</summary>
+    public string? Label { get; set; }
 
     public bool IsEmpty => _items.Count == 0;
 
@@ -28,8 +38,9 @@ public sealed class ResultGridTabs
     public ResultGrid Add(ResultSet rs)
     {
         var grid = new ResultGrid(rs);
-        var tab = new TabItem { Content = grid, Header = Header(rs, _items.Count + 1) };
-        _tabs.Items.Insert(_items.Count, tab);
+        var tab = new TabItem { Content = grid };
+        SetHeader(tab, Header(rs, _items.Count + 1));
+        _tabs.Items.Insert((_after?._items.Count ?? 0) + _items.Count, tab);
         _items.Add((rs, tab, grid));
         if (_items.Count == 1) _tabs.SelectedItem = tab;
         return grid;
@@ -46,8 +57,7 @@ public sealed class ResultGridTabs
             int chunk;
             while (clock.Elapsed < budget && (chunk = rs.Publish(1_000)) > 0) moved += chunk;
             if (moved > 0) grid.RowsAdded();
-            var header = Header(rs, i + 1);
-            if (!Equals(tab.Header, header)) tab.Header = header; // only if the text changed, to prevent an unnecessary layout of the tab
+            SetHeader(tab, Header(rs, i + 1));
         }
     }
 
@@ -69,8 +79,28 @@ public sealed class ResultGridTabs
         _items.Clear();
     }
 
-    private static string Header(ResultSet rs, int number) =>
-        !rs.IsComplete ? $"Results {number} ({rs.TotalRows:N0}…)"
-        : rs.Truncated ? $"Results {number} ({rs.KeptRows:N0} of {rs.TotalRows:N0})"
-        : $"Results {number} ({rs.TotalRows:N0})";
+    /// <summary>True if <paramref name="grid"/> is in one of these tabs.</summary>
+    public bool Contains(ResultGrid? grid) => grid != null && _items.Any(i => i.Grid == grid);
+
+    private string Header(ResultSet rs, int number)
+    {
+        var name = Label ?? $"Results {number}";
+        return !rs.IsComplete ? $"{name} ({rs.TotalRows:N0}…)"
+            : rs.Truncated ? $"{name} ({rs.KeptRows:N0} of {rs.TotalRows:N0})"
+            : $"{name} ({rs.TotalRows:N0})";
+    }
+
+    /// <summary>
+    /// Sets the text only if it changed, to prevent an unnecessary layout of the tab. A label goes into a TextBlock, because a
+    /// plain header does not show the underscore of a name.
+    /// </summary>
+    private void SetHeader(TabItem tab, string text)
+    {
+        if (Label == null)
+        {
+            if (!Equals(tab.Header, text)) tab.Header = text;
+        }
+        else if (tab.Header is not TextBlock shown) tab.Header = new TextBlock { Text = text };
+        else if (shown.Text != text) shown.Text = text;
+    }
 }

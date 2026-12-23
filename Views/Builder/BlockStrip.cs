@@ -24,6 +24,9 @@ public sealed class BlockStrip
     public event EventHandler<QueryBlock>? RenameRequested;
     public event EventHandler<QueryBlock>? RemoveRequested;
 
+    /// <summary>"Run in isolation", or its preview.</summary>
+    public event EventHandler<(QueryBlock Block, bool Preview)>? RunAloneRequested;
+
     /// <summary>"+ Subselect": adds one to the block that the user edits (the owner puts it on the canvas).</summary>
     public event EventHandler? AddSubselectRequested;
 
@@ -204,6 +207,11 @@ public sealed class BlockStrip
             menu.Items.Add(item);
         }
         Add("Open", () => Open(block));
+        if (block.Role != BlockRole.Part || query.Parts.Count > 1)
+        {
+            IsolationMenu.AddTo(menu, () => Isolation.WhyNot(query, block), preview => RunAloneRequested?.Invoke(this, (block, preview)));
+            menu.Items.Add(new Separator());
+        }
         if (block.Role != BlockRole.Part) Add("Rename…", () => RenameRequested?.Invoke(this, block));
         if (block.Role == BlockRole.Cte) Add("Remove CTE", () => RemoveRequested?.Invoke(this, block));
         if (block.Role == BlockRole.Part && query.Parts.Count > 1) Add("Remove part", () => RemoveRequested?.Invoke(this, block));

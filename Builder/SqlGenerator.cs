@@ -34,12 +34,13 @@ public static partial class SqlGenerator
     }
 
     /// <summary>The DECLARE statements, and an empty line. Empty if the query has no variables.</summary>
-    private static string VariablesText(Query q) => q.Variables.Text() is { Length: > 0 } text ? text + "\n\n" : "";
+    internal static string VariablesText(Query q) => q.Variables.Text() is { Length: > 0 } text ? text + "\n\n" : "";
 
-    private static string WithClause(Query q) =>
-        q.Ctes.Count == 0
-            ? ""
-            : "WITH " + string.Join(",\n", q.Ctes.Select(c => CteText(q, c))) + "\n";
+    private static string WithClause(Query q) => WithText(q, q.Ctes);
+
+    /// <summary>"WITH …" for some of the CTEs. Empty if there are none.</summary>
+    internal static string WithText(Query q, IReadOnlyList<QueryBlock> ctes) =>
+        ctes.Count == 0 ? "" : "WITH " + string.Join(",\n", ctes.Select(c => CteText(q, c))) + "\n";
 
     /// <summary>"name AS (SELECT …)", or "name (column names) AS (SELECT …)".</summary>
     private static string CteText(Query q, QueryBlock cte)
