@@ -67,6 +67,8 @@ internal sealed class AddedQuery
         MergeVariables.Add(Ready, Target.Query, _notes);
         NoteDatabase();
         MakeOneSelect(end);
+        if (Ready.Parts[0].RawSql is { } text && TextColumns.WhyNot(text) is { } column)
+            return $"{_fromTitle} can't go into another query yet: {column}";
         TakenNames = fromNames.Concat(toNames).Concat(Ready.Ctes.Select(c => c.Name!))
             .Concat(_to.AllBlocks().Where(b => b.Role == BlockRole.Subquery).Select(b => b.Name!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return null;
@@ -75,7 +77,7 @@ internal sealed class AddedQuery
     // ───────────────────────────── names ─────────────────────────────
 
     /// <summary>The database of the added query, if the target runs in a different one.</summary>
-    private string? OtherDatabase => _from.Database is { } a && _to.Database is { } b && !Same(a, b) ? a : null;
+    public string? OtherDatabase => _from.Database is { } a && _to.Database is { } b && !Same(a, b) ? a : null;
 
     /// <summary>
     /// Each name in FROM must have the same meaning after the merge. A CTE gets a new name if the target already has that name. A table
@@ -88,7 +90,8 @@ internal sealed class AddedQuery
             renamed[cte.Name!] = QueryMerge.Free(cte.Name!, n => toNames.Contains(n) || fromNames.Contains(n) || renamed.ContainsValue(n));
         var hidden = fromNames.Where(n => !HasCte(_from, n) && HasCte(_to, n)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        SqlNames.Rewrite(Ready, new NameRules(renamed, _from.Database, OtherDatabase != null, hidden));
+        var schemas = OtherDatabase != null ? DatabaseNames.SchemasIn(SqlGenerator.Generate(_from)) : new HashSet<string>();
+        SqlNames.Rewrite(Ready, new NameRules(renamed, _from.Database, OtherDatabase != null, hidden, schemas));
         foreach (var cte in Ready.Ctes.Where(c => renamed.ContainsKey(c.Name!)))
         {
             _notes.Add(new MergeNote($"{_toTitle} already has a CTE {cte.Name}. The one of {_fromTitle} becomes {renamed[cte.Name!]}."));
@@ -99,8 +102,12 @@ internal sealed class AddedQuery
         var left = NamesWithoutSchema(Ready);
         if (left.FirstOrDefault(n => !HasCte(Ready, n) && (HasCte(_to, n) || renamed.ContainsKey(n))) is { } table)
             return $"{_fromTitle} reads the table {table} without its schema, and {_toTitle} has a CTE with that name. Rename the CTE first.";
+        if (OtherDatabase == null && hidden.Count > 0)
+            _notes.Add(new MergeNote($"{_toTitle} has a CTE with the name {string.Join(" and ", hidden)}, so the table with that name gets the " +
+                                     $"name of its database ({_from.Database}). If {_toTitle} goes to a different database later, change it there too."));
+
         var ctes = Ready.Ctes.Select(c => c.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return OtherDatabase is { } database && DatabaseNames.FirstIn(SqlGenerator.Generate(Ready), ctes) is { } name
+        return OtherDatabase is { } database && DatabaseNames.FirstIn(SqlGenerator.Generate(Ready), ctes, schemas) is { } name
             ? $"{_fromTitle} uses {name}, which depends on the database {database}. {_toTitle} runs in {_to.Database}, where it would have a " +
               "different meaning."
             : null;

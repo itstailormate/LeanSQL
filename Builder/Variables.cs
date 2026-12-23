@@ -86,6 +86,14 @@ public sealed class VariableList
     /// <summary>The same as <see cref="QueryVariable.IsValueLeftOut"/>, for the variables of the setup SQL.</summary>
     public IReadOnlyList<string> LeftOutInSetup { get; private set; } = Array.Empty<string>();
 
+    /// <summary>Changes the setup SQL for the user (new names). The user did not look at it, thus the warnings stay.</summary>
+    internal void ChangeSetup(string sql, IEnumerable<string> leftOut)
+    {
+        var names = leftOut.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Setup = sql;
+        LeftOutInSetup = _setupNames.Where(names.Contains).ToList();
+    }
+
     /// <summary>Marks the variables whose value the import could not take along.</summary>
     public void MarkLeftOut(IReadOnlySet<string> names)
     {

@@ -145,6 +145,11 @@ public class QueryMergeTextTests
 
     [Theory]
     [InlineData($"{Orders} WHERE dbo.IsLate(o.Id) = 1", "Other.dbo.IsLate(o.Id) = 1")]
+    [InlineData($"{Orders} WHERE dbo.STATUS_TEXT(o.Id) = 'x'", "Other.dbo.STATUS_TEXT(o.Id)")]
+    [InlineData($"{Orders} WHERE dbo.Filter(o.Id) = 1", "Other.dbo.Filter(o.Id) = 1")]
+    [InlineData($"{Orders} WHERE Tags.value('.', 'int') = 1", " Tags.value('.', 'int') = 1")]
+    [InlineData($"{Orders} WHERE CAST(o.Tags AS sysname) + 'a' = 'x'", "CAST(o.Tags AS sysname)")]
+    [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(k.[RANK]) FROM CONTAINSTABLE(dbo.Docs, *, 'x') AS k)", "CONTAINSTABLE(Other.dbo.Docs, *")]
     [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(x.Id) FROM dbo.Orders AS x)", "FROM Other.dbo.Orders AS x")]
     [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(x.Id) FROM Orders AS x)", "FROM Other..Orders AS x")]
     [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(x.Id) FROM Third.dbo.Orders AS x)", "FROM Third.dbo.Orders AS x")]
@@ -163,12 +168,19 @@ public class QueryMergeTextTests
     }
 
     [Fact]
+    public async Task A_table_on_the_canvas_without_a_schema_gets_the_database() =>
+        Assert.Contains("FROM Other..Orders AS o", Sql(await Merge("SELECT o.CustomerId FROM Orders AS o", database: "Other")));
+
+    [Fact]
     public async Task A_name_with_special_characters_gets_brackets() =>
         Assert.Contains("[prod-dwh].dbo.IsLate(o.Id)", Sql(await Merge($"{Orders} WHERE dbo.IsLate(o.Id) = 1", database: "prod-dwh")));
 
     [Theory]
     [InlineData($"{Orders} WHERE o.Id = OBJECT_ID('dbo.Orders')", "OBJECT_ID")]
     [InlineData("SELECT o.CustomerId, CAST(o.Tags AS dbo.Tag) AS T FROM dbo.Orders AS o", "dbo.Tag")]
+    [InlineData("SELECT o.CustomerId, CAST(o.Tags AS Tag) AS T FROM dbo.Orders AS o", "Tag")]
+    [InlineData("SELECT o.CustomerId, l.Price FROM dbo.Orders AS o CROSS APPLY LinesOf(o.Id) AS l (Price)", "LinesOf")]
+    [InlineData($"{Orders} WHERE o.Id + 1 > (SELECT MAX(k.[RANK]) FROM CONTAINSTABLE(Docs, *, 'x') AS k)", "Docs")]
     public async Task Sql_that_depends_on_its_database_is_refused_in_a_different_one(string from, string name)
     {
         Assert.Null(await WhyNot(from, All));
@@ -180,6 +192,7 @@ public class QueryMergeTextTests
     [Theory]
     [InlineData("", "", "", "")]
     [InlineData("OPTION (MAXDOP 1)", "", "", "OPTION (MAXDOP 1)")]
+    [InlineData("-- a note\nOPTION (MAXDOP 1)", "", "", "OPTION (MAXDOP 1)")]
     [InlineData("OFFSET 5 ROWS\nFOR JSON PATH\nOPTION (MAXDOP 1)", "OFFSET 5 ROWS", "FOR JSON PATH", "OPTION (MAXDOP 1)")]
     [InlineData("OFFSET 5 ROWS OPTION (OPTIMIZE FOR UNKNOWN)", "OFFSET 5 ROWS", "", "OPTION (OPTIMIZE FOR UNKNOWN)")]
     public void The_parts_of_the_end(string suffix, string offset, string output, string option) =>

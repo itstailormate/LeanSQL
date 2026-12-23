@@ -64,6 +64,10 @@ public class JsonTableTests
     }
 
     [Fact]
+    public void A_key_that_only_a_later_item_has_is_a_column() =>
+        Assert.Equal(new[] { "id", "late" }, Table($"[{string.Join(",", Enumerable.Repeat("{\"id\":1}", 500))},{{\"late\":2}}]")!.Columns);
+
+    [Fact]
     public void Many_keys_and_long_values_are_cut()
     {
         var table = Table($"[{{{string.Join(",", Enumerable.Range(0, 150).Select(i => $"\"k{i}\":\"{new string('x', 5_000)}\""))}}}]")!;

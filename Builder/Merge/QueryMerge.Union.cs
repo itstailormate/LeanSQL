@@ -57,6 +57,8 @@ public sealed partial class QueryMerge
         var to = QueryCopy.Full(_added.Target.Query, staysInDatabase: true).Query;
         NoteColumns(notes);
         NoteIntersect(to, choices.Operator, notes);
+        NoteCollation(UnionColumns().Select(p => (p.Target.Name, p.Target.Type, p.Added.Type)),
+            "add the step COLLATE to it under ƒ Formatting", notes);
         if (to.Parts.Count == 1) SortByResult(to, notes); // with more parts, this is done
 
         var part = UnionNeedsCte ? AddPartWithCte(to, choices.Name.Trim(), notes) : QueryCopy.AddAsPart(_added.Ready, to);

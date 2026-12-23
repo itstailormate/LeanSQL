@@ -47,6 +47,7 @@ public sealed partial class QueryMerge
                 notes.Add(new MergeNote($"Rows of {to.Label(block)} where {choices.Pair.Target} is empty (NULL) don't show. SQL Server can't tell " +
                                         "if they are in the list.", IsWarning: true));
         }
+        NoteCollation(new[] { choices.Pair }, "open the subselect of the filter, and add the step COLLATE to its column under ƒ Formatting", notes);
         if (block.Role == BlockRole.Part && to.Parts.Count > 1)
             notes.Add(new MergeNote($"Only {to.Label(block)} is filtered. The other parts keep all their rows."));
         return new MergeResult(to, block, box, $"to {to.Label(block)} as a filter", notes);

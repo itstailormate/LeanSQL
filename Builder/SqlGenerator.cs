@@ -58,7 +58,7 @@ public static partial class SqlGenerator
     private static string CteText(Query q, QueryBlock cte)
     {
         var columns = cte.ColumnList == null ? "" : ColumnNames(cte.ColumnList);
-        return $"{Name(cte.Name!)}{columns} AS (\n{Indented(Block(q, cte))}\n)";
+        return $"{Name(cte.Name!)}{columns} AS (\n{SqlIndent.Of(Block(q, cte))}\n)";
     }
 
     private static string ColumnNames(IEnumerable<string> names) => $" ({string.Join(", ", names.Select(Name))})";
@@ -260,7 +260,7 @@ public static partial class SqlGenerator
     private static string SourceText(Query q, BuilderTable t) => t.Kind switch
     {
         SourceKind.Cte => Name(t.Name),
-        SourceKind.Subquery => $"(\n{Indented(Block(q, t.Block!))}\n)",
+        SourceKind.Subquery => $"(\n{SqlIndent.Of(Block(q, t.Block!))}\n)",
         SourceKind.Function => t.Call!.Text(),
         _ => TableName(q, t)
     };
@@ -306,12 +306,12 @@ public static partial class SqlGenerator
             i == 0 ? ConditionText(q, c) : $"\n{indent}{c.Connector.PadLeft(3)} {ConditionText(q, c)}"));
 
     /// <summary>The conditions as one condition: "(a OR b)". The brackets have their own lines, because SQL can end with a comment.</summary>
-    internal static string InBrackets(Query q, IReadOnlyList<Condition> conditions) => $"(\n{Indented(ConditionList(q, conditions, ""))}\n)";
+    internal static string InBrackets(Query q, IReadOnlyList<Condition> conditions) => $"(\n{SqlIndent.Of(ConditionList(q, conditions, ""))}\n)";
 
     public static string ConditionText(Query q, Condition c) => c switch
     {
         SqlCondition s => s.Sql.Trim() is { Length: > 0 } sql ? sql : "1 = 1", // an empty SQL condition keeps the SQL valid
-        SubqueryCondition s => $"{SubqueryHead(s)} (\n{Indented(Block(q, s.Subquery))}\n)",
+        SubqueryCondition s => $"{SubqueryHead(s)} (\n{SqlIndent.Of(Block(q, s.Subquery))}\n)",
         ColumnCondition k => ComparisonText(q, k),
         _ => throw new InvalidOperationException($"Unknown condition {c.GetType().Name}.")
     };
@@ -361,14 +361,13 @@ public static partial class SqlGenerator
 
     // ───────────────────────────── names and layout ─────────────────────────────
 
-    private static string Indented(string sql) => string.Join("\n", sql.Split('\n').Select(line => "    " + line));
-
     public static string Column(ColumnRef c) => $"{Name(c.Table.Alias)}.{Name(c.Column)}";
 
     private static string TableName(Query q, BuilderTable t)
     {
-        var name = t.Schema.Length > 0 ? $"{Name(t.Schema)}.{Name(t.Name)}" : Name(t.Name); // #temp tables do not have a schema
-        return string.Equals(t.Database, q.Database, StringComparison.OrdinalIgnoreCase) ? name : $"{Name(t.Database)}.{name}";
+        var name = t.Schema.Length > 0 ? $"{Name(t.Schema)}.{Name(t.Name)}" : Name(t.Name);
+        if (t.Name.StartsWith('#') || string.Equals(t.Database, q.Database, StringComparison.OrdinalIgnoreCase)) return name;
+        return $"{Name(t.Database)}.{(t.Schema.Length > 0 ? "" : ".")}{name}"; // SalesDb..Orders: the default schema of that database
     }
 
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]

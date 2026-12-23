@@ -6,7 +6,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 
 - **Fast start-up and streaming results:** rows appear within moments and keep counting up while the rest arrive.
 - **Table Organizer:** your own coloured folders of the tables you use most, next to the server tree.
-- **Visual Query:** build SELECTs by dragging tables and columns, or open existing SQL as boxes and joins.
+- **Visual Query:** build SELECTs by dragging tables and columns, open existing SQL as boxes and joins, or use a finished query inside another one.
 - **Performance Analyzer:** execution plans, reads per table and a run-by-run comparison board utilizing client statistics.
 - **Database Analyzer:** an overview and an automatic schema map of a whole database, from one catalog read.
 - **SmartAssist, autocomplete and function help** in the editor.
@@ -14,7 +14,7 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **Built-in documentation:** ☰ › Documentation, or `F1`. It opens in your browser and works offline.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.18.8**
+Current version: **1.18.9**
 
 ## Contents
 
@@ -380,6 +380,14 @@ Right-click a chip to rename or remove it.
 - The SQL and Results panes fold to their heading (click it, or Ctrl+R for the results) and resize by dragging their top edge. The right panel folds to a strip at the edge (› in its top bar).
 - **Copy** or **Open in new query** take the SQL elsewhere.
 
+#### Using a query in another one
+**Use in another query…** (above the SQL) or **+ From another query…** (in the strip) adds a copy of one Visual Query to another one on the same server and login.
+- **Use it as** a CTE, a subselect, a filter (is in / is not in), or a UNION part (UNION ALL, UNION, EXCEPT, INTERSECT). A choice that isn't possible is grey and says why.
+- The window suggests the join and shows the full SQL and everything that changes: shared or renamed variables and CTEs, database names for tables of another database, a sort that SQL Server doesn't allow there. Nothing changes until you click Add.
+- **Take it out** goes back to the query as it was, until your next change.
+- A query with UNION parts, OFFSET, or TOP with a sort is added as SQL text. You can edit it as SQL, but not in the canvas view.
+- The other way: right-click a CTE, subselect or part › **Open as its own Visual Query**.
+
 #### Opening existing SQL
 **⇢ Open in Visual Query** (Ctrl+Shift+B) opens the SELECT in the active query tab (the selection, or the statement at the cursor) in a new Visual Query.
 - CTEs, UNION parts, subselects, joins, CROSS / OUTER APPLY, columns, aggregates, CASE, WHERE, GROUP BY / HAVING, ORDER BY, TOP and DISTINCT all become editable. Formatting wrappers are read back as formatting steps.
@@ -498,7 +506,7 @@ Services/
                            IoStatistics, ClientStatistics, RunBoard
   Security                 logins, roles, effective permissions, change scripts
   FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
-Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation; Import/ (SQL → model with ScriptDom), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
+Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation, QueryCopy; Import/ (SQL → model with ScriptDom), Merge/ (a query in another one), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
   MainWindow (+ .Organizer, .Analysis, .Selection)
   Organizer/               OrganizerPanel (+ DragDrop), OrganizerItems, ColourPicker, FolderMenu

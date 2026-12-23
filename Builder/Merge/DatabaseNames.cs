@@ -10,15 +10,21 @@ namespace LeanSQL.Builder.Merge;
 internal sealed class DatabaseNames : TSqlFragmentVisitor
 {
     /// <summary>
-    /// The methods of a column (xml, hierarchyid, geography). They look the same as a function with a schema: Payload.value(…). The
-    /// other methods of geography start with ST.
+    /// The methods of a column (xml, hierarchyid, geography, geometry). They look the same as a function with a schema: Payload.value(…).
+    /// In these names, upper case and lower case are different.
     /// </summary>
-    private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> Methods = new(StringComparer.Ordinal)
     {
-        "value", "query", "exist", "ToString", "GetAncestor", "GetDescendant", "GetLevel", "IsDescendantOf", "GetReparentedValue",
-        "AsTextZM", "AsGml", "BufferWithTolerance", "BufferWithCurves", "CurveToLineWithTolerance", "EnvelopeAngle", "EnvelopeCenter",
-        "Filter", "InstanceOf", "IsNull", "IsValidDetailed", "MakeValid", "MinDbCompatibilityLevel", "NumRings", "ReorientObject",
-        "RingN", "ShortestLineTo", "AsBinaryZM"
+        "value", "query", "exist", "nodes",
+        "ToString", "GetAncestor", "GetDescendant", "GetLevel", "GetReparentedValue", "IsDescendantOf",
+        "AsBinaryZM", "AsGml", "AsTextZM", "BufferWithCurves", "BufferWithTolerance", "CurveToLineWithTolerance", "EnvelopeAngle",
+        "EnvelopeCenter", "Filter", "InstanceOf", "IsNull", "IsValidDetailed", "MakeValid", "MinDbCompatibilityLevel", "NumRings", "Reduce",
+        "ReorientObject", "RingN", "ShortestLineTo",
+        "STArea", "STAsBinary", "STAsText", "STBoundary", "STBuffer", "STCentroid", "STContains", "STConvexHull", "STCrosses", "STCurveN",
+        "STCurveToLine", "STDifference", "STDimension", "STDisjoint", "STDistance", "STEndPoint", "STEndpoint", "STEnvelope", "STEquals",
+        "STExteriorRing", "STGeometryN", "STGeometryType", "STInteriorRingN", "STIntersection", "STIntersects", "STIsClosed", "STIsEmpty",
+        "STIsRing", "STIsSimple", "STIsValid", "STLength", "STNumCurves", "STNumGeometries", "STNumInteriorRing", "STNumPoints",
+        "STOverlaps", "STPointN", "STPointOnSurface", "STRelate", "STStartPoint", "STSymDifference", "STTouches", "STUnion", "STWithin"
     };
 
     /// <summary>These functions use the current database. In a different one, they return a different value without an error.</summary>
@@ -31,63 +37,113 @@ internal sealed class DatabaseNames : TSqlFragmentVisitor
         "FILEGROUP_ID", "FILEGROUP_NAME", "FILEGROUPPROPERTY", "FULLTEXTCATALOGPROPERTY"
     };
 
+    /// <summary>The table functions of SQL Server. All other ones without a schema are functions of the database.</summary>
+    private static readonly HashSet<string> TableFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "STRING_SPLIT", "GENERATE_SERIES", "OPENJSON", "REGEXP_MATCHES", "REGEXP_SPLIT_TO_TABLE", "AI_GENERATE_CHUNKS"
+    };
+
+    /// <summary>These types have no schema, but the parser reads them as types of the user.</summary>
+    private static readonly HashSet<string> Types = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sysname", "geography", "geometry", "hierarchyid", "json", "vector"
+    };
+
     private readonly IReadOnlySet<string> _ctes;
+    private readonly IReadOnlySet<string> _schemas;
+    private readonly HashSet<SchemaObjectName> _columns = new(); // x.Payload.nodes(…) has the form of a name of the database
     private string? _found;
 
-    private DatabaseNames(IReadOnlySet<string> ctes) => _ctes = ctes;
+    private DatabaseNames(IReadOnlySet<string> ctes, IReadOnlySet<string> schemas) => (_ctes, _schemas) = (ctes, schemas);
 
     /// <summary>The first name that depends on the current database. Null if there is none.</summary>
     /// <param name="ctes">The names that are CTEs, not tables.</param>
-    public static string? FirstIn(string sql, IReadOnlySet<string> ctes)
+    /// <param name="schemas">The names that are certainly schemas: <see cref="SchemasIn"/>.</param>
+    public static string? FirstIn(string sql, IReadOnlySet<string> ctes, IReadOnlySet<string> schemas)
     {
-        var names = new DatabaseNames(ctes);
+        var names = new DatabaseNames(ctes, schemas);
         SqlImport.Parse(sql).Accept(names);
         return names._found;
     }
 
-    /// <summary>The schema before a function of the user: dbo in dbo.IsLate(…). Null for all other functions.</summary>
-    public static Identifier? SchemaOf(FunctionCall call)
+    /// <summary>The schemas that the tables and functions in FROM tell, and the schemas that each database has.</summary>
+    public static IReadOnlySet<string> SchemasIn(string sql)
     {
-        var name = call.FunctionName.Value;
-        return call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { Count: 1 } before } &&
-               !Methods.Contains(name) && !name.StartsWith("ST", StringComparison.Ordinal)
-            ? before[0]
-            : null;
+        var schemas = new Schemas();
+        SqlImport.Parse(sql).Accept(schemas);
+        return schemas.Found;
     }
+
+    /// <summary>
+    /// The schema before a function of the user: dbo in dbo.IsLate(…). Null for all other functions. A name such as "value" is a method of a
+    /// column, but not if the name before it is a schema.
+    /// </summary>
+    public static Identifier? SchemaOf(FunctionCall call, IReadOnlySet<string> schemas) =>
+        call.CallTarget is MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: [var before] } &&
+        (!Methods.Contains(call.FunctionName.Value) || schemas.Contains(before.Value))
+            ? before
+            : null;
 
     public override void Visit(NamedTableReference node)
     {
         var name = node.SchemaObject;
         var table = name.BaseIdentifier.Value;
-        var isLocal = name.SchemaIdentifier == null && name.DatabaseIdentifier == null && (table.StartsWith('#') || _ctes.Contains(table));
-        if (!isLocal) Check(name);
+        if (name.SchemaIdentifier == null && name.DatabaseIdentifier == null && !table.StartsWith('#') && !_ctes.Contains(table)) _found ??= table;
     }
 
     public override void Visit(SchemaObjectFunctionTableReference node)
     {
-        // A function without a schema is a function of SQL Server, for example STRING_SPLIT.
-        if (node.SchemaObject.SchemaIdentifier != null && !CallReader.IsXmlNodes(node.SchemaObject)) Check(node.SchemaObject);
+        var name = node.SchemaObject;
+        if (CallReader.IsXmlNodes(name)) _columns.Add(name);
+        else if (name.SchemaIdentifier == null && !TableFunctions.Contains(name.BaseIdentifier.Value)) _found ??= name.BaseIdentifier.Value;
     }
 
-    public override void Visit(NextValueForExpression node) => Check(node.SequenceName);
+    public override void Visit(FullTextTableReference node) => CheckTable(node.TableName);
+
+    public override void Visit(SemanticTableReference node) => CheckTable(node.TableName);
+
+    /// <summary>All names with a schema: tables, functions, sequences and types. A type cannot have the name of a database.</summary>
+    public override void Visit(SchemaObjectName node)
+    {
+        if (node.SchemaIdentifier != null && node.DatabaseIdentifier == null && !_columns.Contains(node)) _found ??= Text(node);
+    }
+
+    public override void Visit(NextValueForExpression node) => CheckTable(node.SequenceName);
 
     public override void Visit(FunctionCall node)
     {
         var name = node.FunctionName.Value;
-        if (SchemaOf(node) is { } schema) _found ??= $"{schema.Value}.{name}";
+        if (SchemaOf(node, _schemas) is { } schema) _found ??= $"{schema.Value}.{name}";
         else if (node.CallTarget == null && OfCurrentDatabase.Contains(name)) _found ??= name;
     }
 
-    /// <summary>A type with a schema is a type of the database. It cannot have the name of a database.</summary>
     public override void Visit(UserDataTypeReference node)
     {
-        if (node.Name.SchemaIdentifier != null) _found ??= Text(node.Name);
+        if (node.Name.SchemaIdentifier == null && !Types.Contains(node.Name.BaseIdentifier.Value)) _found ??= node.Name.BaseIdentifier.Value;
     }
 
-    private void Check(SchemaObjectName name)
+    /// <summary>A name that must tell its database. The method for all names finds the ones with a schema.</summary>
+    private void CheckTable(SchemaObjectName name)
     {
-        if (name.DatabaseIdentifier == null) _found ??= Text(name);
+        if (name.SchemaIdentifier == null && name.DatabaseIdentifier == null) _found ??= name.BaseIdentifier.Value;
     }
 
     private static string Text(SchemaObjectName name) => string.Join(".", name.Identifiers.Select(i => i.Value));
+
+    private sealed class Schemas : TSqlFragmentVisitor
+    {
+        public HashSet<string> Found { get; } = new(StringComparer.OrdinalIgnoreCase) { "dbo", "sys" };
+
+        public override void Visit(NamedTableReference node) => Add(node.SchemaObject);
+
+        public override void Visit(SchemaObjectFunctionTableReference node)
+        {
+            if (!CallReader.IsXmlNodes(node.SchemaObject)) Add(node.SchemaObject);
+        }
+
+        private void Add(SchemaObjectName name)
+        {
+            if (name.SchemaIdentifier is { Value.Length: > 0 } schema) Found.Add(schema.Value);
+        }
+    }
 }

@@ -122,11 +122,13 @@ public sealed partial class QueryMerge
         var hadSources = block.Tables.Count > 0;
         var groups = block.IsGrouped || block.Distinct;
         var show = ShownColumns(to, block, choices, hadSources, notes);
+        if (hadSources) TypedColumns.WriteAliases(to, block, Columns.Select(c => c.Name), choices.Name.Trim(), notes);
 
         var box = block.AddSource(source,
             hadSources ? block.Tables.Max(t => t.X) + CanvasLayout.BoxWidth + CanvasLayout.ColumnGap : CanvasLayout.Margin,
             hadSources ? block.Tables.Min(t => t.Y) : CanvasLayout.Margin);
-        block.Outputs.AddRange(show.Select(column => new OutputColumn { Ref = new ColumnRef(box, column) }));
+        MakeAliasFree(to, block, box);
+        AddOutputs(to, block, box, show, notes);
         if (show.Count > 0 && groups)
             notes.Add(new MergeNote($"{to.Label(block)} groups its rows or removes duplicates. The new columns take part in that, so the number of " +
                                     "rows can change.", IsWarning: true));
@@ -142,7 +144,60 @@ public sealed partial class QueryMerge
                     .ToList<Condition>()
             });
         NoteOnRows(to, block, choices, hadSources, notes);
+        NoteCollation(choices.Pairs, "open the join and click + COLLATE", notes);
         return box;
+    }
+
+    /// <summary>
+    /// The alias must also be free in the subselects around the block and inside it, because they can read each other's sources. Typed SQL can
+    /// have an alias that the app does not know. Thus, the box does not take a name that is before a dot there.
+    /// </summary>
+    private static void MakeAliasFree(Query q, QueryBlock block, BuilderTable box)
+    {
+        var top = Query.TopLevel(block);
+        var others = q.AllBlocks().Where(b => Query.TopLevel(b) == top && b != box.Block && b.Parent != box.Block).ToHashSet();
+        var typed = QueryTexts.Of(q).Where(t => t.IsWritten && t.Block is { } own && others.Contains(own));
+        var taken = others.SelectMany(b => b.Tables).Where(t => t != box).Select(t => t.Alias)
+            .Concat(typed.SelectMany(t => TypedColumns.NamesBeforeDots(t.Text))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        box.Alias = Free(box.Alias, taken.Contains);
+    }
+
+    /// <summary>
+    /// Shows the columns. The columns that the block already shows keep their names, because other blocks can read them. If a new one has
+    /// the same name, it gets a different one.
+    /// </summary>
+    private static void AddOutputs(Query q, QueryBlock block, BuilderTable box, IReadOnlyList<string> show, List<MergeNote> notes)
+    {
+        var taken = block.OutputNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var renamed = new List<string>();
+        foreach (var column in show)
+        {
+            var output = new OutputColumn { Ref = new ColumnRef(box, column) };
+            if (!taken.Add(column))
+            {
+                output.Alias = Free($"{column}_{box.Alias}", n => taken.Contains(n) || show.Contains(n, StringComparer.OrdinalIgnoreCase));
+                taken.Add(output.Alias);
+                renamed.Add($"{column} becomes {output.Alias}");
+            }
+            block.Outputs.Add(output);
+        }
+        if (renamed.Count > 0)
+            notes.Add(new MergeNote($"{q.Label(block)} already shows columns with the same name. The new ones get a different name: " +
+                                    $"{string.Join(", ", renamed)}."));
+    }
+
+    /// <summary>The app does not know the collation of a column. Two databases often have a different one.</summary>
+    private void NoteCollation(IEnumerable<JoinPair> pairs, string solution, List<MergeNote> notes) =>
+        NoteCollation(pairs.Select(p => (p.Column, Columns.FirstOrDefault(c => c.Name == p.Column)?.Type ?? "",
+            p.Target.Table.Column(p.Target.Column)?.Type ?? "")), solution, notes);
+
+    private void NoteCollation(IEnumerable<(string Name, string Type, string OtherType)> columns, string solution, List<MergeNote> notes)
+    {
+        if (_added.OtherDatabase == null) return;
+        var texts = columns.Where(c => JoinSuggestion.AreTexts(c.Type, c.OtherType)).Select(c => c.Name).ToList();
+        if (texts.Count > 0)
+            notes.Add(new MergeNote($"{string.Join(" and ", texts)}: text from two databases. If SQL Server reports a collation conflict, " +
+                                    $"{solution}."));
     }
 
     private void NoteOnRows(Query to, QueryBlock block, MergeChoices choices, bool hadSources, List<MergeNote> notes)
@@ -160,24 +215,25 @@ public sealed partial class QueryMerge
     }
 
     /// <summary>
-    /// The columns to show. A block without ticks shows all columns. With only the new ticks it would lose its own columns, so they get
-    /// ticks first.
+    /// The columns to show. A block without ticks shows all columns, also those of a new source. So its own columns get ticks first, and only
+    /// the selected new ones come after them.
     /// </summary>
     private IReadOnlyList<string> ShownColumns(Query to, QueryBlock block, MergeChoices choices, bool hadSources, List<MergeNote> notes)
     {
-        if (choices.Show.Count == 0) return choices.Show;
-        if (FixedColumns(choices.Target) is { } reason)
-            notes.Add(new MergeNote($"{to.Label(block)} gets more columns, but {reason}. SQL Server gives an error.", IsWarning: true));
-        if (block.Outputs.Count > 0 || !hadSources) return choices.Show;
-        if (!block.HasAllColumns)
+        var showsAll = hadSources && block.Outputs.Count == 0;
+        if (showsAll && block.HasAllColumns)
         {
-            notes.Add(new MergeNote($"{to.Label(block)} shows all columns (*), and LeanSQL doesn't know all of them. So the new columns are " +
-                                    "part of the * too, without ticks."));
-            return Array.Empty<string>();
+            block.Outputs.AddRange(block.AllColumns().Select(c => new OutputColumn { Ref = c }));
+            notes.Add(new MergeNote($"{to.Label(block)} shows all columns (*). They get ticks now, so that only the new columns that you select " +
+                                    "come along."));
+            showsAll = false;
         }
-        block.Outputs.AddRange(block.AllColumns().Select(c => new OutputColumn { Ref = c }));
-        notes.Add(new MergeNote($"{to.Label(block)} shows all columns (*). They get ticks now, so that you can add the new ones."));
-        return choices.Show;
+        if (showsAll)
+            notes.Add(new MergeNote($"{to.Label(block)} shows all columns (*), and LeanSQL doesn't know all of them. So all columns of " +
+                                    $"{choices.Name.Trim()} show too, also without a tick.", IsWarning: true));
+        if ((showsAll || choices.Show.Count > 0) && FixedColumns(choices.Target) is { } reason)
+            notes.Add(new MergeNote($"{to.Label(block)} gets more columns, but {reason}. SQL Server gives an error.", IsWarning: true));
+        return showsAll ? Array.Empty<string>() : choices.Show;
     }
 
     // ───────────────────────────── names ─────────────────────────────

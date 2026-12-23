@@ -16,7 +16,9 @@ internal sealed record QueryEnd(string Offset, string For, string Option)
         int Start(TSqlTokenType type, int otherwise) => tokens.FirstOrDefault(t => t.TokenType == type)?.Offset ?? otherwise;
         var option = Start(TSqlTokenType.Option, suffix.Length);
         var output = Math.Min(Start(TSqlTokenType.For, option), option);
-        return new QueryEnd(suffix[..output].Trim(), suffix[output..option].Trim(), suffix[option..].Trim());
+        var hasOffset = tokens.Any(t => t.Offset < output && t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
+            or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile));
+        return new QueryEnd(hasOffset ? suffix[..output].Trim() : "", suffix[output..option].Trim(), suffix[option..].Trim());
     }
 
     /// <summary>True if a SELECT that is kept as written has a TOP. Then its ORDER BY selects the rows.</summary>

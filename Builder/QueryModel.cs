@@ -375,11 +375,15 @@ public sealed class QueryBlock
     public bool TopPercent { get; set; }
     public bool TopWithTies { get; set; }
 
-    /// <summary>Takes DISTINCT, TOP, the kept SELECT and the column names of a different block, but not its name or its items.</summary>
+    /// <summary>
+    /// Takes DISTINCT, TOP, the kept SELECT and the column names of a different block, but not its name or its items. A TOP in use keeps
+    /// its number, because the other query can have a different default value.
+    /// </summary>
     internal void CopyOptions(QueryBlock from)
     {
         (RawSql, RawReason, RawColumns, ColumnList) = (from.RawSql, from.RawReason, from.RawColumns, from.ColumnList);
-        (Distinct, UseTop, _topValue, TopPercent, TopWithTies) = (from.Distinct, from.UseTop, from._topValue, from.TopPercent, from.TopWithTies);
+        (Distinct, UseTop, TopPercent, TopWithTies) = (from.Distinct, from.UseTop, from.TopPercent, from.TopWithTies);
+        _topValue = from.UseTop ? from.TopValue : from._topValue;
     }
 
     /// <summary>

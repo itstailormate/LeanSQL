@@ -83,6 +83,9 @@ internal static class JoinSuggestion
     /// <summary>The types can be compared without an error. A type that the app does not know fits with all types.</summary>
     internal static bool Fits(string a, string b) => Family(a) is not { } first || Family(b) is not { } second || first == second;
 
+    /// <summary>The two columns are certainly texts, so SQL Server compares them with a collation.</summary>
+    internal static bool AreTexts(string a, string b) => Family(a) == "text" && Family(b) == "text";
+
     private static string? Family(string type) => TypedValue.BaseType(type) switch
     {
         "" or "expression" => null,

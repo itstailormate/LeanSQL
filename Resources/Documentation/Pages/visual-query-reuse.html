@@ -110,6 +110,9 @@ WHERE c.CustomerId NOT IN (
 <tr><td>The two queries have the same variable with the same value</td><td>They share it.</td></tr>
 <tr><td>The two queries have a variable with the same name, but a different value or type</td><td>The added one gets a new name, for example <code>@from2</code>.</td></tr>
 <tr><td>The two queries have a CTE with the same name</td><td>The added one gets a new name, for example <code>src2</code>. SQL that you typed uses the new name too.</td></tr>
+<tr><td>The two queries show a column with the same name</td><td>The added column gets a new name, for example <code>Status_l</code>. Your own columns keep their names.</td></tr>
+<tr><td>The query that gets it shows all columns (<code>SELECT *</code>)</td><td>Its own columns are selected first. If not, all columns of the added query would show too.</td></tr>
+<tr><td>SQL that you typed uses a column without an alias, and the added query has the same column</td><td>The alias is written before it, for example <code>LEN(c.Name)</code>. If LeanSQL is not sure, it warns you.</td></tr>
 <tr><td>The queries run in different databases</td><td>The tables get the name of their database, for example <code>SalesDb.dbo.Orders</code>.</td></tr>
 <tr><td>The added query has a sort, but no <code>TOP</code></td><td>The sort is left out. SQL Server does not allow it inside a query.</td></tr>
 <tr><td>The added query has <code>OPTION (…)</code></td><td>It is left out. It can only be at the end of the full query.</td></tr>
@@ -128,6 +131,8 @@ WHERE c.CustomerId NOT IN (
 <li>A filter compares one column of each query. For more columns, use a CTE with <b>INNER JOIN</b>, or a filter with <code>EXISTS</code>.</li>
 <li>A query with <code>FOR JSON</code> or <code>FOR XML</code> cannot be added.</li>
 <li>Azure SQL Database cannot read two databases in one query.</li>
+<li>Two databases can have different rules for text (a collation). If SQL Server reports a collation conflict, add <code>COLLATE</code>. <b>WHAT CHANGES</b> tells you where.</li>
+<li>In a query that is kept as SQL, each column must have its own name, for example <code>COUNT(*) AS Total</code>.</li>
 <li>A query that depends on its database, for example with <code>DB_NAME()</code> or <code>OBJECT_ID()</code>, cannot go to a query in a different database.</li>
 <li>A <code>UNION</code> part is not possible if the other query uses <code>OFFSET</code>, or <code>TOP</code> with a sort. It would then return different rows.</li>
 </ul>

@@ -68,10 +68,23 @@ public class QueryMergeEveryUseTests
                 var variables = Regex.Matches(sql, @"DECLARE (@\w+)").Select(m => m.Groups[1].Value).ToList();
                 Assert.Equal(variables.Count, variables.Distinct().Count());
 
+                Assert.All(result.Query.AllBlocks(), CheckColumns);
+                Assert.Single(result.Query.Parts.Select(p => p.ColumnCount).Distinct());
                 Assert.Equal(OwnTables(before.To) + (otherDatabase ? 0 : OwnTables(before.From)), OwnTables(sql));
                 Assert.Equal(sql, SqlGenerator.Generate(QueryCopy.Of(result.Query)));
             }
         Assert.Equal(before, (SqlGenerator.Generate(from), SqlGenerator.Generate(to)));
+    }
+
+    /// <summary>Each column that the block reads still exists in its source, and each source has its own alias.</summary>
+    private static void CheckColumns(QueryBlock block)
+    {
+        var used = block.Outputs.Where(o => o.Ref != null).Select(o => o.Ref!)
+            .Concat(block.Filters.Concat(block.GroupFilters).Concat(block.Joins.SelectMany(j => j.Conditions)).SelectMany(c => c.UsedColumns));
+        Assert.All(used, c => Assert.True(!c.Table.HasAllColumns || c.Table.Column(c.Column) != null, $"{c} is not there now."));
+        Assert.Equal(block.Tables.Count, block.Tables.Select(t => t.Alias).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        var columns = block.ResultColumns();
+        Assert.Equal(columns.Count, columns.Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
     /// <summary>All uses that are possible for this block.</summary>

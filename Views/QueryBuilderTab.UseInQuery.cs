@@ -52,6 +52,7 @@ public partial class QueryBuilderTab
     private void ShowQuery(Query query, QueryBlock block)
     {
         _query.Changed -= OnQueryChanged;
+        query.DefaultTop = _query.DefaultTop;
         _query = query;
         _query.Changed += OnQueryChanged;
         VariableSuggest.SetQuery(this, _query);

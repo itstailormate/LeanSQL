@@ -14,9 +14,6 @@ public sealed record JsonTable(IReadOnlyList<string> Columns, IReadOnlyList<stri
     public const int MaxItems = 1_000;
     public const int MaxColumns = 100;
 
-    /// <summary>The columns come from this number of items at the start of the array.</summary>
-    private const int SampleItems = 200;
-
     /// <summary>Returns null if <paramref name="array"/> is not an array, is empty, or has an item that is not an object.</summary>
     public static JsonTable? From(JsonElement array)
     {
@@ -24,7 +21,7 @@ public sealed record JsonTable(IReadOnlyList<string> Columns, IReadOnlyList<stri
         var items = array.EnumerateArray().ToList();
         if (items.Count == 0 || items.Any(i => i.ValueKind != JsonValueKind.Object)) return null;
 
-        var all = JsonKey.ColumnsOf(items.Take(SampleItems));
+        var all = JsonKey.ColumnsOf(items.Take(MaxItems)); // of all rows that show
         var columns = all.Take(MaxColumns).ToList();
         var note = (items.Count > MaxItems ? $" · first {MaxItems:N0} of {items.Count:N0} items" : "") +
                    (all.Count > MaxColumns ? $" · first {MaxColumns} of {all.Count:N0} columns" : "");

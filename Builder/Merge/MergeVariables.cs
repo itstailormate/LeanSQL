@@ -12,6 +12,9 @@ internal static class MergeVariables
     /// </summary>
     public static string? WhyNot(Query from, string fromTitle, Query to, string toTitle)
     {
+        if (from.Variables.RemovedNames.FirstOrDefault(n => VariableUses.Of(from, n).Count > 0) is { } removed)
+            return $"{fromTitle} uses {removed}, but its DECLARE is not there now. Add the variable again. If it is a text, put it in quotes.";
+
         var own = from.Variables.Names;
         return to.Variables.Declared.FirstOrDefault(n => !own.Contains(n) && VariableUses.Of(from, n).Count > 0) is { } name
             ? $"{fromTitle} uses {name} without a variable, and {toTitle} has a variable {name}. If it is a text, put it in quotes. " +
@@ -52,15 +55,17 @@ internal static class MergeVariables
             notes.Add(new MergeNote("The DECLARE and SET statements that are kept as written are the same, so the queries share them."));
             return;
         }
+        var leftOut = from.Variables.LeftOutInSetup;
         foreach (var old in from.Variables.SetupNames.Where(n => IsTaken(to, n)).ToList())
         {
             var name = FreeName(from, to, old);
             VariableUses.Rename(from, new QueryVariable { Name = old }, name);
             setup = VariableText.Rename(setup, old, name);
+            leftOut = leftOut.Select(n => Same(n, old) ? name : n).ToList();
             notes.Add(new MergeNote($"{old} is in both queries. The new one becomes {name}."));
         }
         // A new line, because the last line can end with a comment.
-        to.Variables.Setup = there.Length == 0 ? setup : there + "\n" + setup;
+        to.Variables.ChangeSetup(there.Length == 0 ? setup : there + "\n" + setup, to.Variables.LeftOutInSetup.Concat(leftOut));
     }
 
     private static bool IsEqual(QueryVariable a, QueryVariable b) =>
