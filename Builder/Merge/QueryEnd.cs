@@ -1,5 +1,4 @@
 using System.IO;
-using LeanSQL.Builder.Import;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Merge;
@@ -20,9 +19,4 @@ internal sealed record QueryEnd(string Offset, string For, string Option)
             or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile));
         return new QueryEnd(hasOffset ? suffix[..output].Trim() : "", suffix[output..option].Trim(), suffix[option..].Trim());
     }
-
-    /// <summary>True if a SELECT that is kept as written has a TOP. Then its ORDER BY selects the rows.</summary>
-    public static bool HasTop(string select) =>
-        SqlImport.Parse(select).Batches.SelectMany(b => b.Statements).FirstOrDefault() is
-            SelectStatement { QueryExpression: QuerySpecification { TopRowFilter: not null } };
 }

@@ -16,10 +16,10 @@ public static partial class CanvasLayout
     public const string Signature = "/*Created with LeanSQL*/";
 
     private const string Marker = "-- LeanSQL layout: ";
-    internal const double BoxWidth = 270;
-    internal const double ColumnGap = 90;
+    private const double BoxWidth = 270;
+    private const double ColumnGap = 90;
     private const double RowGap = 40;
-    internal const double Margin = 40;
+    private const double Margin = 40;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
@@ -74,6 +74,10 @@ public static partial class CanvasLayout
                 Arrange(block, rest, placed.Count == 0 ? Margin : placed.Max(t => t.X) + BoxWidth + ColumnGap);
         }
     }
+
+    /// <summary>A position to the right of these boxes, at the height of the top one. For no boxes, it is the start of the canvas.</summary>
+    internal static (double X, double Y) RightOf(IReadOnlyCollection<BuilderTable> tables) =>
+        tables.Count == 0 ? (Margin, Margin) : (tables.Max(t => t.X) + BoxWidth + ColumnGap, tables.Min(t => t.Y));
 
     /// <summary>
     /// Puts the tables in columns by join distance. The first table is on the left. The tables that join to it are in the next

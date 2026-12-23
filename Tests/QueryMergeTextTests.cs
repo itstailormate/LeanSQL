@@ -26,15 +26,15 @@ public class QueryMergeTextTests
     private static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
 
     /// <summary>The merged query. If <paramref name="database"/> is set, the added query runs in that database.</summary>
-    private static async Task<MergeResult> Merge(string from, string to = All, string? database = null, MergeKind kind = MergeKind.Cte)
+    private static async Task<MergeResult> Merge(string from, string to = All, string? database = null, bool isCte = true)
     {
         var query = await Open(from);
         if (database != null) query.MoveTo(database);
         var before = SqlGenerator.Generate(query);
-        var merge = new QueryMerge(query, "Late", await Open(to), "Customers");
-        Assert.Null(merge.WhyNot);
+        var merge = QueryMergeTests.Prepare(query, await Open(to));
+        var use = isCte ? merge.Cte : merge.Subselect;
         var target = merge.Targets[^1];
-        var result = merge.Apply(new MergeChoices(kind, target, "Late", JoinKind.Left, merge.SuggestedPairs(target), Array.Empty<string>()));
+        var result = use.Apply(new SourceChoices(target, "Late", JoinKind.Left, use.SuggestedPairs(target), Array.Empty<string>()));
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         Assert.Equal(before, SqlGenerator.Generate(query));
         return result;
@@ -46,18 +46,18 @@ public class QueryMergeTextTests
     {
         var query = await Open(from);
         if (database != null) query.MoveTo(database);
-        return new QueryMerge(query, "Late", await Open(to), "Customers").WhyNot;
+        return QueryMergeTests.Refusal(query, await Open(to));
     }
 
     // ───────────────────────────── queries that become SQL text ─────────────────────────────
 
     [Theory]
-    [InlineData(MergeKind.Cte)]
-    [InlineData(MergeKind.Subselect)]
-    public async Task A_union_becomes_sql_text_without_its_sort(MergeKind kind)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_union_becomes_sql_text_without_its_sort(bool isCte)
     {
         const string union = $"{Orders} UNION {Orders} WHERE o.Id > 5";
-        var result = await Merge($"{union} ORDER BY CustomerId", kind: kind);
+        var result = await Merge($"{union} ORDER BY CustomerId", isCte: isCte);
         Assert.Contains($"( {union} )", Sql(result));
         Assert.Contains("ON l.CustomerId = c.CustomerId", Sql(result));
         Assert.True(result.Box.Block!.IsRaw);

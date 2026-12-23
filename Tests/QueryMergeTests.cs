@@ -29,16 +29,26 @@ public class QueryMergeTests
 
     internal static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
 
-    internal static async Task<QueryMerge> Merge(string from, string to) => new(await Open(from), "Late", await Open(to), "Customers");
+    internal static async Task<QueryMerge> Merge(string from, string to) => Prepare(await Open(from), await Open(to));
+
+    internal static QueryMerge Prepare(Query from, Query to, string title = "Late")
+    {
+        Assert.True(QueryMerge.TryPrepare(from, title, to, "Customers", readsOtherDatabases: true, out var merge, out var whyNot), whyNot);
+        return merge!;
+    }
+
+    /// <summary>Why the query cannot go into the other one. Null if it can.</summary>
+    internal static string? Refusal(Query from, Query to, bool readsOtherDatabases = true) =>
+        QueryMerge.TryPrepare(from, "Late", to, "Customers", readsOtherDatabases, out _, out var whyNot) ? null : whyNot;
 
     /// <summary>The result with the suggested join, and with all other columns (or the given ones).</summary>
-    private static MergeResult Apply(QueryMerge merge, QueryBlock? target = null, string[]? show = null, MergeKind kind = MergeKind.Cte)
+    private static MergeResult Apply(QueryMerge merge, QueryBlock? target = null, string[]? show = null, bool isCte = true)
     {
-        Assert.Null(merge.WhyNot);
+        var use = isCte ? merge.Cte : merge.Subselect;
         target ??= merge.Targets[^1];
-        var pairs = merge.SuggestedPairs(target);
+        var pairs = use.SuggestedPairs(target);
         show ??= merge.Columns.Select(c => c.Name).Where(n => pairs.All(p => p.Column != n)).ToArray();
-        var result = merge.Apply(new MergeChoices(kind, target, "Late", JoinKind.Left, pairs, show));
+        var result = use.Apply(new SourceChoices(target, "Late", JoinKind.Left, pairs, show));
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         return result;
     }
@@ -52,7 +62,7 @@ public class QueryMergeTests
     {
         var (from, to) = (await Open(PerCustomer), await Open(All));
         var before = (SqlGenerator.Generate(from, true, true), SqlGenerator.Generate(to, true, true));
-        var result = Apply(new QueryMerge(from, "Late", to, "Customers"));
+        var result = Apply(Prepare(from, to));
         Assert.Equal($"WITH {Late} SELECT c.CustomerId, c.Name, l.N FROM dbo.Customers AS c {Joined};", Sql(result));
         Assert.Empty(result.Notes); // one row for each customer, thus nothing repeats
         Assert.Equal(before, (SqlGenerator.Generate(from, true, true), SqlGenerator.Generate(to, true, true)));
@@ -76,7 +86,7 @@ public class QueryMergeTests
         from.Parts[0].AddTable("Shop", "dbo", "Orders", Orders, 0, 0);
         var to = new Query();
         to.Parts[0].AddTable("Shop", "dbo", "Customers", Customers, 0, 0);
-        var result = Apply(new QueryMerge(from, "Late", to, "Customers"), show: new[] { "Tags" });
+        var result = Apply(Prepare(from, to), show: new[] { "Tags" });
         Assert.Contains("SELECT c.CustomerId, c.Name, c.Status, c.EndDate, l.Tags FROM", Sql(result));
         Assert.Equal("Shop", result.Query.Database);
     }
@@ -89,7 +99,7 @@ public class QueryMergeTests
         from.Parts[0].AddTable("Shop", "dbo", "Customers", Customers, 0, 0);
         var to = new Query();
         to.Parts[0].AddTable("Shop", "dbo", "Customers", Customers, 0, 0);
-        var merge = new QueryMerge(from, "Late", to, "Customers");
+        var merge = Prepare(from, to);
         Assert.Equal(merge.Columns.Count, merge.Columns.Select(c => c.Name).Distinct().Count());
         Assert.Contains(Apply(merge).Notes, n => n.Text.Contains("same name"));
     }
@@ -140,7 +150,7 @@ public class QueryMergeTests
         Assert.NotNull(merge.NameProblem(" "));
         Assert.Null(merge.NameProblem("Orders 2026"));
         Assert.Equal("Late2", merge.SuggestedName());
-        var longTitle = new QueryMerge(await Open(PerCustomer), new string('a', 200), await Open(All), "Customers");
+        var longTitle = Prepare(await Open(PerCustomer), await Open(All), title: new string('a', 200));
         Assert.Null(longTitle.NameProblem(longTitle.SuggestedName()));
     }
 
@@ -150,7 +160,7 @@ public class QueryMergeTests
         var from = await Open(PerCustomer);
         from.Parts[0].Filters.Add(new ColumnCondition { Left = new ColumnRef(from.Parts[0].Tables[0], "Tags"), Value = "@co" });
         var to = await Open($"DECLARE @co nvarchar(20) = N'x'; {All} WHERE c.Name = @co");
-        Assert.Contains("@co", new QueryMerge(from, "Late", to, "Customers").WhyNot);
+        Assert.Contains("@co", Refusal(from, to));
     }
 
     // ───────────────────────────── what is left out, and what cannot come along ─────────────────────────────
@@ -168,18 +178,18 @@ public class QueryMergeTests
 
     [Fact]
     public async Task For_json_cannot_come_along() =>
-        Assert.Contains("FOR JSON PATH", (await Merge("SELECT o.Id FROM dbo.Orders AS o FOR JSON PATH", All)).WhyNot);
+        Assert.Contains("FOR JSON PATH", Refusal(await Open("SELECT o.Id FROM dbo.Orders AS o FOR JSON PATH"), await Open(All)));
 
     [Fact]
     public async Task An_empty_query_is_refused() =>
-        Assert.Contains("no tables", new QueryMerge(new Query(), "Late", await Open(All), "Customers").WhyNot);
+        Assert.Contains("no tables", Refusal(new Query(), await Open(All)));
 
     // ───────────────────────────── subselect, new query ─────────────────────────────
 
     [Fact]
     public async Task A_query_becomes_a_joined_subselect()
     {
-        var result = Apply(await Merge(PerCustomer, All), kind: MergeKind.Subselect);
+        var result = Apply(await Merge(PerCustomer, All), isCte: false);
         Assert.Equal($"SELECT c.CustomerId, c.Name, l.N FROM dbo.Customers AS c LEFT JOIN ( {PerCustomer} ) AS l ON l.CustomerId = c.CustomerId;",
             Sql(result));
         Assert.Equal("Late", result.Box.Block!.Name);
@@ -192,7 +202,7 @@ public class QueryMergeTests
         var merge = await Merge("WITH a AS (SELECT o.CustomerId FROM dbo.Orders AS o) SELECT a.CustomerId FROM a AS a",
                                 "WITH x AS (SELECT c.CustomerId FROM dbo.Customers AS c) SELECT x.CustomerId FROM x AS x");
         Assert.StartsWith("WITH a AS ( SELECT o.CustomerId FROM dbo.Orders AS o ), x AS ( SELECT c.CustomerId FROM dbo.Customers AS c LEFT JOIN ( " +
-                          "SELECT a.CustomerId FROM a AS a ) AS l", Sql(Apply(merge, merge.Targets[0], kind: MergeKind.Subselect)));
+                          "SELECT a.CustomerId FROM a AS a ) AS l", Sql(Apply(merge, merge.Targets[0], isCte: false)));
     }
 
     [Fact]
@@ -206,7 +216,7 @@ public class QueryMergeTests
     public async Task An_empty_query_gets_the_database_and_the_columns()
     {
         var from = await Open($"DECLARE @n int = 1; {PerCustomer.Replace("GROUP", "WHERE o.Id > @n GROUP")}");
-        var merge = new QueryMerge(from, "Late", new Query(), "new");
+        var merge = Prepare(from, new Query());
         var result = Apply(merge);
         Assert.Equal("Shop", result.Query.Database);
         Assert.StartsWith("DECLARE @n int = 1; WITH Late AS (", Sql(result));
@@ -217,13 +227,13 @@ public class QueryMergeTests
     // ───────────────────────────── two databases ─────────────────────────────
 
     [Theory]
-    [InlineData(MergeKind.Cte)]
-    [InlineData(MergeKind.Subselect)]
-    public async Task Tables_of_a_different_database_get_its_name(MergeKind kind)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Tables_of_a_different_database_get_its_name(bool isCte)
     {
         var (from, to) = (await Open(PerCustomer), await Open(All));
         from.MoveTo("Other");
-        var result = Apply(new QueryMerge(from, "Late", to, "Customers"), kind: kind);
+        var result = Apply(Prepare(from, to), isCte: isCte);
         Assert.Equal("Shop", result.Query.Database);
         Assert.Contains("FROM Other.dbo.Orders AS o", Sql(result));
         Assert.Contains("FROM dbo.Customers AS c", Sql(result));
@@ -234,9 +244,9 @@ public class QueryMergeTests
     public async Task Azure_sql_database_cannot_read_two_databases()
     {
         var (from, to) = (await Open(PerCustomer), await Open(All));
-        Assert.Null(new QueryMerge(from, "Late", to, "Customers", readsOtherDatabases: false).WhyNot);
+        Assert.Null(Refusal(from, to, readsOtherDatabases: false));
         from.MoveTo("Other");
-        Assert.Contains("Azure", new QueryMerge(from, "Late", to, "Customers", readsOtherDatabases: false).WhyNot);
+        Assert.Contains("Azure", Refusal(from, to, readsOtherDatabases: false));
     }
 
     [Fact]
@@ -245,7 +255,7 @@ public class QueryMergeTests
         var from = await Open("SELECT o.CustomerId, s.value FROM dbo.Orders AS o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS s " +
                               "WHERE LEN(o.Tags) + 1 > 5");
         from.MoveTo("Other");
-        Assert.Null(new QueryMerge(from, "Late", await Open(All), "Customers").WhyNot);
+        Assert.Null(Refusal(from, await Open(All)));
     }
 
     // ───────────────────────────── join and rows ─────────────────────────────
@@ -254,7 +264,7 @@ public class QueryMergeTests
     public async Task Only_the_key_is_suggested_for_a_join()
     {
         var merge = await Merge("SELECT o.EndDate, o.Status, o.Id, o.CustomerId FROM dbo.Orders AS o", All);
-        Assert.Equal("CustomerId", Assert.Single(merge.SuggestedPairs(merge.Targets[0])).Column);
+        Assert.Equal("CustomerId", Assert.Single(merge.Cte.SuggestedPairs(merge.Targets[0])).Column);
         Assert.Contains(Apply(merge).Notes, n => n.IsWarning && n.Text.Contains("repeat")); // a customer can have many orders
     }
 
@@ -262,7 +272,7 @@ public class QueryMergeTests
     public async Task All_group_columns_are_suggested_together()
     {
         var merge = await Merge("SELECT o.CustomerId, o.EndDate, COUNT(o.Id) AS N FROM dbo.Orders AS o GROUP BY o.CustomerId, o.EndDate", All);
-        Assert.Equal(new[] { "CustomerId", "EndDate" }, merge.SuggestedPairs(merge.Targets[0]).Select(p => p.Column));
+        Assert.Equal(new[] { "CustomerId", "EndDate" }, merge.Cte.SuggestedPairs(merge.Targets[0]).Select(p => p.Column));
         Assert.Empty(Apply(merge).Notes);
     }
 
@@ -270,7 +280,7 @@ public class QueryMergeTests
     public async Task Without_a_join_there_is_a_warning()
     {
         var merge = await Merge(PerCustomer, All);
-        var result = merge.Apply(new MergeChoices(MergeKind.Cte, merge.Targets[0], "Late", JoinKind.Left, Array.Empty<JoinPair>(), new[] { "N" }));
+        var result = merge.Cte.Apply(new SourceChoices(merge.Targets[0], "Late", JoinKind.Left, Array.Empty<JoinPair>(), new[] { "N" }));
         Assert.Contains("CROSS JOIN Late AS l", Sql(result));
         Assert.True(Assert.Single(result.Notes).IsWarning);
     }
@@ -279,7 +289,7 @@ public class QueryMergeTests
     public async Task A_part_of_a_union_cannot_get_more_columns()
     {
         var merge = await Merge(PerCustomer, $"{All} UNION ALL {All}");
-        Assert.NotNull(merge.FixedColumns(merge.Targets[0]));
+        Assert.NotNull(merge.Cte.FixedColumns(merge.Targets[0]));
         Assert.Contains(Apply(merge, merge.Targets[0]).Notes, n => n.IsWarning && n.Text.Contains("UNION"));
         Assert.Empty(Apply(merge, merge.Targets[0], Array.Empty<string>()).Notes);
     }

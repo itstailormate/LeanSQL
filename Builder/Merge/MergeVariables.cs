@@ -10,20 +10,22 @@ internal static class MergeVariables
     /// A text such as @co in a value box is a variable only if the query declares it. After the merge, the text of one query must not
     /// become a variable of the other one.
     /// </summary>
-    public static string? WhyNot(Query from, string fromTitle, Query to, string toTitle)
+    /// <exception cref="MergeRefused">A name would become a text, or a text would become a variable.</exception>
+    public static void Check(MergePair pair)
     {
+        var (from, to) = (pair.From, pair.To);
         if (from.Variables.RemovedNames.FirstOrDefault(n => VariableUses.Of(from, n).Count > 0) is { } removed)
-            return $"{fromTitle} uses {removed}, but its DECLARE is not there now. Add the variable again. If it is a text, put it in quotes.";
+            throw new MergeRefused($"{pair.FromTitle} uses {removed}, but its DECLARE is not there now. Add the variable again. If it is a text, " +
+                                   "put it in quotes.");
 
         var own = from.Variables.Names;
-        return to.Variables.Declared.FirstOrDefault(n => !own.Contains(n) && VariableUses.Of(from, n).Count > 0) is { } name
-            ? $"{fromTitle} uses {name} without a variable, and {toTitle} has a variable {name}. If it is a text, put it in quotes. " +
-              "If not, add the variable."
-            : null;
+        if (to.Variables.Declared.FirstOrDefault(n => !own.Contains(n) && VariableUses.Of(from, n).Count > 0) is { } name)
+            throw new MergeRefused($"{pair.FromTitle} uses {name} without a variable, and {pair.ToTitle} has a variable {name}. If it is a text, " +
+                                   "put it in quotes. If not, add the variable.");
     }
 
     /// <summary>Adds the variables of <paramref name="from"/>, a copy that the method can change.</summary>
-    public static void Add(Query from, Query to, List<MergeNote> notes)
+    public static void Add(Query from, Query to, MergeNotes notes)
     {
         AddSetup(from, to, notes);
         // From the first to the last row. Thus, a value already has the new names of the variables above it when the method compares it.
@@ -31,28 +33,28 @@ internal static class MergeVariables
         {
             if (to.Variables.Items.FirstOrDefault(v => Same(v.Name, variable.Name)) is { } other && IsEqual(variable, other))
             {
-                notes.Add(new MergeNote($"{variable.Name} is the same in both queries, so they share it."));
+                notes.Add($"{variable.Name} is the same in both queries, so they share it.");
                 continue;
             }
             if (IsTaken(to, variable.Name))
             {
                 var old = variable.Name;
                 VariableUses.Rename(from, variable, FreeName(from, to, old));
-                notes.Add(new MergeNote($"{old} has a different type or value there. The new one becomes {variable.Name}."));
+                notes.Add($"{old} has a different type or value there. The new one becomes {variable.Name}.");
             }
             to.Variables.Items.Add(variable.Clone());
         }
     }
 
     /// <summary>The statements that are kept as written. They stay before the rows of both queries.</summary>
-    private static void AddSetup(Query from, Query to, List<MergeNote> notes)
+    private static void AddSetup(Query from, Query to, MergeNotes notes)
     {
         var setup = from.Variables.Setup.Trim();
         var there = to.Variables.Setup.Trim();
         if (setup.Length == 0) return;
         if (setup == there)
         {
-            notes.Add(new MergeNote("The DECLARE and SET statements that are kept as written are the same, so the queries share them."));
+            notes.Add("The DECLARE and SET statements that are kept as written are the same, so the queries share them.");
             return;
         }
         var leftOut = from.Variables.LeftOutInSetup;
@@ -62,7 +64,7 @@ internal static class MergeVariables
             VariableUses.Rename(from, new QueryVariable { Name = old }, name);
             setup = VariableText.Rename(setup, old, name);
             leftOut = leftOut.Select(n => Same(n, old) ? name : n).ToList();
-            notes.Add(new MergeNote($"{old} is in both queries. The new one becomes {name}."));
+            notes.Add($"{old} is in both queries. The new one becomes {name}.");
         }
         // A new line, because the last line can end with a comment.
         to.Variables.ChangeSetup(there.Length == 0 ? setup : there + "\n" + setup, to.Variables.LeftOutInSetup.Concat(leftOut));

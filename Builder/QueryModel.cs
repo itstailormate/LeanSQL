@@ -392,6 +392,23 @@ public sealed class QueryBlock
     /// </summary>
     public bool IsGrouped => GroupFilters.Count > 0 || Outputs.Any(o => o.Agg != Aggregate.None);
 
+    /// <summary>Removes all that the canvas shows: the sources and all items that use them. The name and a kept SELECT stay.</summary>
+    internal void Clear()
+    {
+        Tables.Clear();
+        Joins.Clear();
+        Outputs.Clear();
+        Filters.Clear();
+        GroupFilters.Clear();
+        Distinct = UseTop = TopPercent = TopWithTies = false;
+    }
+
+    /// <summary>SELECT * becomes a list of columns. Use this only if <see cref="HasAllColumns"/> is true.</summary>
+    internal void TickAllColumns() => Outputs.AddRange(AllColumns().Select(c => new OutputColumn { Ref = c }));
+
+    /// <summary>True for <paramref name="container"/> itself, and for all subselects in it.</summary>
+    internal bool IsIn(QueryBlock container) => this == container || Parent?.IsIn(container) == true;
+
     /// <summary>Something changed. The canvas and the SQL panel update.</summary>
     public event EventHandler? Changed;
 
@@ -414,6 +431,13 @@ public sealed class QueryBlock
     /// <summary>Adds a CTE or a subquery as a source.</summary>
     public BuilderTable AddSource(QueryBlock block, double x, double y) =>
         Add(new BuilderTable { Block = block, Alias = UniqueAlias(block.Name ?? "q"), X = x, Y = y });
+
+    /// <summary>Adds a CTE or a subquery as a source, to the right of the other boxes.</summary>
+    internal BuilderTable AddSource(QueryBlock block)
+    {
+        var (x, y) = CanvasLayout.RightOf(Tables);
+        return AddSource(block, x, y);
+    }
 
     /// <summary>Adds a function call with APPLY.</summary>
     public BuilderTable AddApply(ApplyKind kind, SourceCall call, SourceColumns columns, double x, double y)

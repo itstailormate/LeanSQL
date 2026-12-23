@@ -54,8 +54,7 @@ public class QueryMergeEveryUseTests
         var (from, to) = (await Open(added), await Open(changed));
         if (otherDatabase) from.MoveTo("Other");
         var before = (From: SqlGenerator.Generate(from), To: SqlGenerator.Generate(to));
-        var merge = new QueryMerge(from, "Late", to, "Customers");
-        Assert.Null(merge.WhyNot);
+        var merge = Prepare(from, to);
 
         foreach (var target in merge.Targets)
             foreach (var result in Uses(merge, target))
@@ -90,20 +89,20 @@ public class QueryMergeEveryUseTests
     /// <summary>All uses that are possible for this block.</summary>
     private static IEnumerable<MergeResult> Uses(QueryMerge merge, QueryBlock target)
     {
-        var pairs = merge.SuggestedPairs(target);
-        var show = merge.FixedColumns(target) != null
+        var pairs = merge.Cte.SuggestedPairs(target);
+        var show = merge.Cte.FixedColumns(target) != null
             ? new List<string>()
             : merge.Columns.Select(c => c.Name).Where(n => pairs.All(p => p.Column != n)).ToList();
-        foreach (var kind in Enum.GetValues<MergeKind>())
-            yield return merge.Apply(new MergeChoices(kind, target, "Late", JoinKind.Left, pairs, show));
+        foreach (var source in new[] { merge.Cte, merge.Subselect })
+            yield return source.Apply(new SourceChoices(target, "Late", JoinKind.Left, pairs, show));
 
-        if (merge.WhyNoFilter(target) == null && merge.SuggestedFilter(target) is { } pair)
+        if (merge.Filter.WhyNot(target) == null && merge.Filter.SuggestedPair(target) is { } pair)
             foreach (var not in new[] { false, true })
-                yield return merge.ApplyFilter(new FilterChoices(target, "Late", pair, not));
+                yield return merge.Filter.Apply(new FilterChoices(target, "Late", pair, not));
 
-        if (merge.WhyNoUnion(target) == null)
+        if (merge.Union.WhyNot(target) == null)
             foreach (var op in Enum.GetValues<SetOperator>())
-                yield return merge.ApplyUnion(new UnionChoices("Late", op));
+                yield return merge.Union.Apply("Late", op);
     }
 
     /// <summary>The number of tables in the database of the query, thus without the name of a database.</summary>

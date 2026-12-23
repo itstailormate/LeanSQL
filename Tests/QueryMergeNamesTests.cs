@@ -14,8 +14,7 @@ public class QueryMergeNamesTests
 
     private static MergeResult Add(QueryMerge merge, QueryBlock target, params string[] show)
     {
-        Assert.Null(merge.WhyNot);
-        var result = merge.Apply(new MergeChoices(MergeKind.Cte, target, "Late", JoinKind.Left, merge.SuggestedPairs(target), show));
+        var result = merge.Cte.Apply(new SourceChoices(target, "Late", JoinKind.Left, merge.Cte.SuggestedPairs(target), show));
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         return result;
     }
@@ -69,6 +68,14 @@ public class QueryMergeNamesTests
     }
 
     [Fact]
+    public async Task A_typed_method_of_a_column_gets_its_alias()
+    {
+        var merge = await Merge("SELECT o.CustomerId, o.Tags FROM dbo.Orders AS o",
+            "SELECT o.Id FROM dbo.Orders AS o WHERE Tags.value('.', 'int') + 1 > 5");
+        Assert.Contains("WHERE o.Tags.value('.', 'int') + 1 > 5", Sql(Add(merge, merge.Targets[0])));
+    }
+
+    [Fact]
     public async Task A_typed_column_that_is_not_certain_gives_a_warning()
     {
         var merge = await Merge(PerCustomer, "SELECT c.CustomerId FROM dbo.Customers AS c WHERE c.Status + 1 > N");
@@ -76,13 +83,13 @@ public class QueryMergeNamesTests
     }
 
     [Fact]
-    public async Task The_alias_is_free_in_the_blocks_around_it_and_in_typed_sql()
+    public async Task The_alias_does_not_hide_a_source_that_typed_sql_reads()
     {
         const string to = "SELECT l.CustomerId FROM dbo.Customers AS l " +
-                          "WHERE EXISTS (SELECT o.Id FROM dbo.Orders AS o WHERE o.Id + 1 = l2.CustomerId + 1)";
+                          "WHERE EXISTS (SELECT o.Id FROM dbo.Orders AS o WHERE o.Id + 1 = l.CustomerId + 1)";
         var merge = await Merge(PerCustomer, to);
         var result = Add(merge, merge.Targets.Single(b => b.Role == BlockRole.Subquery));
-        Assert.Equal("l3", result.Box.Alias);
+        Assert.Equal("l2", result.Box.Alias);
     }
 
     // ───────────────────────────── TOP ─────────────────────────────
@@ -93,7 +100,7 @@ public class QueryMergeNamesTests
         var from = new Query { DefaultTop = "500" };
         from.Parts[0].AddTable("Shop", "dbo", "Customers", Customers, 0, 0);
         from.Parts[0].UseTop = true;
-        var merge = new QueryMerge(from, "Late", new Query(), "new");
+        var merge = Prepare(from, new Query());
         Assert.Contains("TOP (500)", Sql(Add(merge, merge.Targets[0])));
     }
 
@@ -106,7 +113,7 @@ public class QueryMergeNamesTests
     [InlineData("SELECT o.CustomerId, COUNT(*) AS N FROM dbo.Orders AS o GROUP BY ROLLUP(o.CustomerId)", null)]
     public async Task Sql_text_needs_a_name_for_each_column(string from, string? reason)
     {
-        var why = (await Merge(from, All)).WhyNot;
+        var why = Refusal(await Open(from), await Open(All));
         if (reason == null) Assert.Null(why);
         else Assert.Contains(reason, why);
     }
@@ -126,6 +133,6 @@ public class QueryMergeNamesTests
         var from = await Open("DECLARE @a int = 1; SET @a = @a + 1; SELECT o.CustomerId FROM dbo.Orders AS o WHERE o.Id = @a");
         Assert.Contains("@a", from.Variables.Setup);
         from.Variables.Setup = "";
-        Assert.Contains("@a", new QueryMerge(from, "Late", await Open(All), "Customers").WhyNot);
+        Assert.Contains("@a", Refusal(from, await Open(All)));
     }
 }

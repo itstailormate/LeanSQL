@@ -16,11 +16,10 @@ public class QueryMergeFilterTests
     /// <summary>The filter with the suggested columns.</summary>
     private static MergeResult Filter(QueryMerge merge, QueryBlock? target = null, bool not = false)
     {
-        Assert.Null(merge.WhyNot);
         target ??= merge.Targets[^1];
-        Assert.Null(merge.WhyNoFilter(target));
-        var pair = Assert.IsType<JoinPair>(merge.SuggestedFilter(target));
-        var result = merge.ApplyFilter(new FilterChoices(target, "Late", pair, not));
+        Assert.Null(merge.Filter.WhyNot(target));
+        var pair = Assert.IsType<JoinPair>(merge.Filter.SuggestedPair(target));
+        var result = merge.Filter.Apply(new FilterChoices(target, "Late", pair, not));
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         return result;
     }
@@ -34,7 +33,7 @@ public class QueryMergeFilterTests
     {
         var (from, to) = (await Open(PerCustomer), await Open(All));
         var before = (SqlGenerator.Generate(from), SqlGenerator.Generate(to));
-        var result = Filter(new QueryMerge(from, "Late", to, "Customers"));
+        var result = Filter(Prepare(from, to));
         Assert.Equal($"{All} WHERE c.CustomerId {InLate};", Sql(result));
         Assert.Empty(result.Notes);
         Assert.Equal(before, (SqlGenerator.Generate(from), SqlGenerator.Generate(to)));
@@ -104,7 +103,7 @@ public class QueryMergeFilterTests
     {
         var to = await Open(All);
         to.Parts[0].Filters.Add(new SqlCondition { Sql = "c.Status = 1 OR c.Status = 2 -- both" });
-        var sql = SqlGenerator.Generate(Filter(new QueryMerge(await Open(PerCustomer), "Late", to, "Customers")).Query);
+        var sql = SqlGenerator.Generate(Filter(Prepare(await Open(PerCustomer), to)).Query);
         var again = (await Check.Import(sql)).Result.Query;
         Assert.Equal(2, again.Parts[0].Filters.Count); // the comment did not hide the bracket after it
         Assert.All(again.Parts[0].Filters, f => Assert.Equal("AND", f.Connector));
@@ -147,18 +146,18 @@ public class QueryMergeFilterTests
     public async Task Only_a_certain_pair_is_suggested(string from, string? column)
     {
         var merge = await Merge(from, All);
-        Assert.Equal(column, merge.SuggestedFilter(merge.Targets[0])?.Column);
+        Assert.Equal(column, merge.Filter.SuggestedPair(merge.Targets[0])?.Column);
     }
 
     [Fact]
     public async Task Without_known_columns_there_is_no_filter()
     {
-        var empty = new QueryMerge(await Open(PerCustomer), "Late", new Query(), "new");
-        Assert.NotNull(empty.WhyNoFilter(empty.Targets[0]));
+        var empty = Prepare(await Open(PerCustomer), new Query());
+        Assert.NotNull(empty.Filter.WhyNot(empty.Targets[0]));
 
         var from = new Query();
         from.Parts[0].AddTable("Shop", "dbo", "Unknown", SourceColumns.None, 0, 0);
-        var unknown = new QueryMerge(from, "Late", await Open(All), "Customers");
-        Assert.Contains("Late", unknown.WhyNoFilter(unknown.Targets[0]));
+        var unknown = Prepare(from, await Open(All));
+        Assert.Contains("Late", unknown.Filter.WhyNot(unknown.Targets[0]));
     }
 }

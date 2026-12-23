@@ -91,7 +91,7 @@ public sealed class QueryCopy
         if (NeedsItsName(from, block))
         {
             copy.AddCtes(ctes.Append(block).ToList());
-            to.Parts[0].AddSource(copy._blocks[block], CanvasLayout.Margin, CanvasLayout.Margin);
+            to.Parts[0].AddSource(copy._blocks[block]);
         }
         else
         {

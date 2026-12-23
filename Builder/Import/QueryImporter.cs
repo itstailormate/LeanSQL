@@ -98,7 +98,7 @@ internal sealed partial class QueryImporter
         if (block.Outputs.Count != names.Count)
         {
             _notes.Clear(); // notes about the parts that the method removes
-            Reset(block);
+            block.Clear();
             Keep(block, e, NamesAfterCte);
             return;
         }
@@ -155,7 +155,7 @@ internal sealed partial class QueryImporter
         catch (KeepWhole keep)
         {
             _notes.RemoveRange(notesBefore, _notes.Count - notesBefore); // notes about the parts that the method removed
-            Reset(block);
+            block.Clear();
             Keep(block, spec, keep.Message, statementLevel);
         }
     }
@@ -252,16 +252,6 @@ internal sealed partial class QueryImporter
         }
     }
 
-    private static void Reset(QueryBlock block)
-    {
-        block.Tables.Clear();
-        block.Joins.Clear();
-        block.Outputs.Clear();
-        block.Filters.Clear();
-        block.GroupFilters.Clear();
-        block.Distinct = block.UseTop = block.TopPercent = block.TopWithTies = false;
-    }
-
     /// <summary>Keeps a SELECT (or a combination of SELECTs) as one full item, as written.</summary>
     private void Keep(QueryBlock block, QueryExpression e, string reason, bool statementLevel = false)
     {
@@ -279,31 +269,9 @@ internal sealed partial class QueryImporter
     /// <summary>The column names that a SELECT returns, if each column has a name and no column is *.</summary>
     internal static IReadOnlyList<BuilderColumn>? NamesOf(QueryExpression e)
     {
-        while (true)
-        {
-            switch (e)
-            {
-                case BinaryQueryExpression b: e = b.FirstQueryExpression; continue;
-                case QueryParenthesisExpression p: e = p.QueryExpression; continue;
-            }
-            break;
-        }
-        if (e is not QuerySpecification spec) return null;
-
-        var names = new List<BuilderColumn>();
-        foreach (var element in spec.SelectElements)
-        {
-            var name = element switch
-            {
-                SelectScalarExpression { ColumnName: { } alias } => alias.Value,
-                SelectScalarExpression { Expression: ColumnReferenceExpression { ColumnType: ColumnType.Regular } c } =>
-                    c.MultiPartIdentifier.Identifiers[^1].Value,
-                _ => null
-            };
-            if (name == null) return null;
-            names.Add(new BuilderColumn { Name = name, Type = "" });
-        }
-        return names;
+        if (SelectColumns.FirstSelect(e) is not { } spec) return null;
+        var names = spec.SelectElements.Select(SelectColumns.NameOf).ToList();
+        return names.Contains(null) ? null : names.Select(n => new BuilderColumn { Name = n!, Type = "" }).ToList();
     }
 
     // ───────────────────────────── statement ORDER BY and what follows it ─────────────────────────────

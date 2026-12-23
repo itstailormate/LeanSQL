@@ -15,9 +15,8 @@ public class QueryMergeUnionTests
 
     private static MergeResult Union(QueryMerge merge, SetOperator op = SetOperator.UnionAll)
     {
-        Assert.Null(merge.WhyNot);
-        Assert.Null(merge.WhyNoUnion(merge.Targets[^1]));
-        var result = merge.ApplyUnion(new UnionChoices("Late", op));
+        Assert.Null(merge.Union.WhyNot(merge.Targets[^1]));
+        var result = merge.Union.Apply("Late", op);
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         return result;
     }
@@ -27,7 +26,7 @@ public class QueryMergeUnionTests
     private static async Task<string?> WhyNot(string from, string to, int target = 0)
     {
         var merge = await Merge(from, to);
-        return merge.WhyNoUnion(merge.Targets[target]);
+        return merge.Union.WhyNot(merge.Targets[target]);
     }
 
     // ───────────────────────────── the new part ─────────────────────────────
@@ -41,7 +40,7 @@ public class QueryMergeUnionTests
     {
         var (from, to) = (await Open(Ids), await Open(To));
         var before = (SqlGenerator.Generate(from), SqlGenerator.Generate(to));
-        var result = Union(new QueryMerge(from, "Late", to, "Customers"), op);
+        var result = Union(Prepare(from, to), op);
         Assert.Equal($"{To} {text} {Ids};", Sql(result));
         Assert.Empty(result.Notes);
         Assert.Equal("as Part 2", result.Place);
@@ -66,7 +65,7 @@ public class QueryMergeUnionTests
     public async Task Sql_text_becomes_a_cte_first(string from)
     {
         var merge = await Merge(from, To);
-        Assert.True(merge.UnionNeedsCte);
+        Assert.True(merge.Union.NeedsName);
         var result = Union(merge, SetOperator.Except);
         Assert.Equal($"WITH Late AS ( {from} ) {To} EXCEPT SELECT l.CustomerId, l.Status FROM Late AS l;", Sql(result));
         Assert.Contains(result.Notes, n => n.Text.Contains("CTE Late"));
@@ -77,7 +76,7 @@ public class QueryMergeUnionTests
     {
         var from = await Open(Ids);
         from.MoveTo("Other");
-        var result = Union(new QueryMerge(from, "Late", await Open(To), "Customers"));
+        var result = Union(Prepare(from, await Open(To)));
         Assert.EndsWith("UNION ALL SELECT o.CustomerId, o.Status FROM Other.dbo.Orders AS o;", Sql(result));
     }
 
@@ -111,7 +110,7 @@ public class QueryMergeUnionTests
             if (sorted) q.OrderBy.Add(new SortItem { Column = new ColumnRef(table, "Name") });
             return q;
         }
-        var result = Union(new QueryMerge(AllCustomers(sorted: false), "Late", AllCustomers(sorted: true), "Customers"));
+        var result = Union(Prepare(AllCustomers(sorted: false), AllCustomers(sorted: true)));
         Assert.Equal("SELECT c.CustomerId, c.Name, c.Status, c.EndDate FROM dbo.Customers AS c UNION ALL SELECT * FROM dbo.Customers AS c " +
                      "ORDER BY Name;", Sql(result));
     }
@@ -137,8 +136,8 @@ public class QueryMergeUnionTests
         const string withCte = $"WITH x AS ({To}) SELECT x.CustomerId, x.Status FROM x AS x";
         Assert.Contains("only a step", await WhyNot(Ids, withCte));
         Assert.Null(await WhyNot(Ids, withCte, target: 1));
-        var empty = new QueryMerge(await Open(Ids), "Late", new Query(), "new");
-        Assert.NotNull(empty.WhyNoUnion(empty.Targets[0]));
+        var empty = Prepare(await Open(Ids), new Query());
+        Assert.NotNull(empty.Union.WhyNot(empty.Targets[0]));
     }
 
     // ───────────────────────────── warnings ─────────────────────────────
@@ -147,7 +146,7 @@ public class QueryMergeUnionTests
     public async Task Types_that_do_not_fit_give_a_warning()
     {
         var merge = await Merge(Ids, All); // Status is a number, and Name is a text
-        Assert.Equal(new[] { true, false }, merge.UnionColumns().Select(p => p.Fits));
+        Assert.Equal(new[] { true, false }, merge.Union.Columns().Select(p => p.Fits));
         Assert.Contains("Name (nvarchar(50)) and Status (int)", Assert.Single(Union(merge).Notes, n => n.IsWarning).Text);
     }
 

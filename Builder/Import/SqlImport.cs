@@ -66,7 +66,7 @@ public static partial class SqlImport
         var statement = ParseSelect(sql);
         var columns = await CatalogAsync(statement, database, query.Ctes.Select(c => c.Name!), columnsOf);
         var notes = new QueryImporter(sql, database, columns, query).Rebuild(block, statement);
-        CanvasLayout.Apply(query, query.AllBlocks().Where(b => b == block || IsInside(b, block)), layout: null);
+        CanvasLayout.Apply(query, query.AllBlocks().Where(b => b.IsIn(block)), layout: null);
         return notes;
     }
 
@@ -107,13 +107,6 @@ public static partial class SqlImport
             error = "Type one call only.";
         }
         throw new ImportException(error ?? "Type a call.");
-    }
-
-    private static bool IsInside(QueryBlock block, QueryBlock container)
-    {
-        for (var b = block.Parent; b != null; b = b.Parent)
-            if (b == container) return true;
-        return false;
     }
 
     /// <summary>The column names that a SELECT returns. Returns null if the parse fails or if a column has no name.</summary>
@@ -180,6 +173,11 @@ public static partial class SqlImport
                 "Select a single SELECT statement (with its DECLARE and SET statements) to open it in Visual Query.")
         };
     }
+
+    /// <summary>The first statement of a SQL, if it is a SELECT.</summary>
+    /// <exception cref="ImportException">The SQL does not parse.</exception>
+    internal static SelectStatement? FirstSelect(string sql) =>
+        Parse(sql).Batches.SelectMany(b => b.Statements).FirstOrDefault() as SelectStatement;
 
     internal static TSqlScript Parse(string sql)
     {
