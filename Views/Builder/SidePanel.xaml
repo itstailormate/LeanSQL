@@ -53,7 +53,7 @@
                     <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove filter"
                             VerticalAlignment="Top" Click="ConditionRemove_Click" />
                     <TextBox FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
-                             Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
+                             local:VariableSuggest.Box="Sql" Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="A condition written as SQL, used as it is (from “+ SQL condition”, or kept as written from imported SQL)." />
                 </DockPanel>
             </Border>
@@ -89,7 +89,7 @@
                     CornerRadius="7" Padding="3">
                 <UniformGrid Columns="2">
                     <RadioButton x:Name="CustomizingMode" GroupName="panelMode" Content="☰  Customizing" Style="{StaticResource Segment}"
-                                 IsChecked="True" Checked="PanelMode_Checked" ToolTip="Output columns, filters, group filters and sorting" />
+                                 IsChecked="True" Checked="PanelMode_Checked" ToolTip="Variables, output columns, filters, group filters and sorting" />
                     <RadioButton x:Name="FormattingMode" GroupName="panelMode" Content="ƒ  Formatting" Style="{StaticResource Segment}"
                                  Checked="PanelMode_Checked" ToolTip="CONVERT, CAST, COALESCE, time steps and COLLATE for each output column" />
                 </UniformGrid>
@@ -100,6 +100,68 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid Margin="14,12,14,20">
                 <StackPanel x:Name="CustomizingView">
+                    <!-- The variables of the full query, in the sequence of their DECLARE statements -->
+                    <Border x:Name="VariablesHeader" Style="{StaticResource SectionHeader}">
+                        <DockPanel>
+                            <Path x:Name="VariablesChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
+                            <TextBlock DockPanel.Dock="Right" Text="whole query" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Lean.MutedBrush}" />
+                            <TextBlock x:Name="VariablesTitle" Text="VARIABLES" Style="{StaticResource PanelHeading}" />
+                        </DockPanel>
+                    </Border>
+                    <StackPanel x:Name="VariablesBody">
+                        <Border x:Name="SetupPanel" Margin="0,8,0,0" Padding="8" CornerRadius="6" Background="{DynamicResource Lean.RaisedBg}"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Kept as written: these can't be shown as rows without changing what they do." FontSize="11.5"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource Lean.MutedBrush}" />
+                                <TextBox x:Name="SetupBox" Margin="0,6,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
+                                         AcceptsReturn="True" TextChanged="Setup_TextChanged"
+                                         ToolTip="DECLARE and SET statements, run before the query" />
+                            </StackPanel>
+                        </Border>
+                        <ItemsControl x:Name="VariablesList" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="8" CornerRadius="6" Background="{DynamicResource Lean.RaisedBg}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                    <Button Content="↑" Style="{StaticResource IconButton}" ToolTip="Move up" Click="VariableUp_Click" />
+                                                    <Button Content="↓" Style="{StaticResource IconButton}" ToolTip="Move down" Click="VariableDown_Click" />
+                                                    <Button Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove variable" Click="VariableRemove_Click" />
+                                                </StackPanel>
+                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                         Loaded="VariableName_Loaded" KeyDown="VariableName_KeyDown" AutomationProperties.Name="Variable name"
+                                                         ToolTip="The name. A new name also changes everything that uses the variable." />
+                                            </DockPanel>
+                                            <ComboBox Margin="0,6,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" IsEditable="True"
+                                                      ItemsSource="{Binding Types}" Text="{Binding Type, UpdateSourceTrigger=PropertyChanged}"
+                                                      AutomationProperties.Name="Variable type" ToolTip="Type: pick one or type any, e.g. decimal(10,3)" />
+                                            <DockPanel Margin="0,6,0,0">
+                                                <TextBlock Text="Value" Margin="2,0,8,0" VerticalAlignment="Center" FontSize="11.5"
+                                                           Foreground="{DynamicResource Lean.MutedBrush}" />
+                                                <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontSize="12"
+                                                         AutomationProperties.Name="Variable value"
+                                                         ToolTip="A value (quoted for you) or SQL, e.g. DATEADD(DAY, 1, @From). For a text type, start SQL with =. Empty: no value (NULL)." />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Warning}" Margin="0,6,0,0" FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Lean.WarningBrush}" Visibility="{Binding WarningVisibility}" />
+                                            <TextBlock Text="Not used in this query" Margin="0,6,0,0" FontSize="11.5"
+                                                       Foreground="{DynamicResource Lean.MutedBrush}" Visibility="{Binding UnusedVisibility}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="+ Add variable" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Click="AddVariable_Click" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Written as DECLARE before the query. Type @ in any value to use one. A value can use the variables above it." />
+                    </StackPanel>
+
+                    <Rectangle Style="{StaticResource Divider}" />
+
+                    <StackPanel x:Name="BlockSections">
                     <Border x:Name="OutputsHeader" Style="{StaticResource SectionHeader}">
                         <DockPanel>
                             <Path x:Name="OutputsChevron" DockPanel.Dock="Right" Style="{StaticResource Chevron}" />
@@ -127,7 +189,7 @@
                                                     <Grid>
                                                         <TextBlock Text="{Binding Label}" FontFamily="{StaticResource CodeFont}" FontSize="12"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="{Binding LabelVisibility}" />
-                                                        <TextBox Text="{Binding Expression, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
+                                                        <TextBox local:VariableSuggest.Box="Sql" Text="{Binding Expression, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}"
                                                                  FontSize="12" Visibility="{Binding ExpressionVisibility}"
                                                                  ToolTip="Any SQL expression, e.g. ISNULL(r.FNAVN, '') or YEAR(r.StartDate)" />
                                                     </Grid>
@@ -182,10 +244,10 @@
                                                           ToolTip="Column to filter on" />
                                                 <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Operators}" DisplayMemberPath="Text"
                                                           SelectedValuePath="Op" SelectedValue="{Binding Op}" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                <TextBox Margin="0,6,0,0" FontSize="12" local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding ValueVisibility}"
                                                          ToolTip="Typed as a value and quoted for you. IN: a comma list. Start with = for a SQL expression, e.g. =GETDATE()" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
+                                                <TextBox Margin="0,6,0,0" FontSize="12" local:VariableSuggest.Box="Value" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding Value2Visibility}" ToolTip="Upper bound (BETWEEN … AND this)" />
                                                 <Button Margin="0,6,0,0" Content="SUB · Open subselect ▸" Style="{StaticResource SmallButton}"
                                                         HorizontalAlignment="Left" Visibility="{Binding SubqueryVisibility}" Click="FilterOpenSubquery_Click"
@@ -230,9 +292,9 @@
                                                           FontFamily="{StaticResource CodeFont}" FontSize="12" ToolTip="Column" />
                                                 <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Operators}" DisplayMemberPath="Text"
                                                           SelectedValuePath="Op" SelectedValue="{Binding Op}" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                <TextBox Margin="0,6,0,0" FontSize="12" local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding ValueVisibility}" />
-                                                <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
+                                                <TextBox Margin="0,6,0,0" FontSize="12" local:VariableSuggest.Box="Value" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"
                                                          Visibility="{Binding Value2Visibility}" />
                                             </StackPanel>
                                         </Border>
@@ -271,7 +333,7 @@
                                             <Grid>
                                                 <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Target}" FontFamily="{StaticResource CodeFont}"
                                                           FontSize="12" Visibility="{Binding PickersVisibility}" />
-                                                <TextBox Text="{Binding Raw, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                <TextBox local:VariableSuggest.Box="Sql" Text="{Binding Raw, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
                                                          Visibility="{Binding RawVisibility}" ToolTip="Sort expression kept as written from the imported SQL" />
                                             </Grid>
                                         </DockPanel>
@@ -282,12 +344,13 @@
                                     Click="AddSort_Click" />
                             <StackPanel x:Name="SuffixPanel" Margin="0,12,0,0" Visibility="Collapsed">
                                 <TextBlock Text="AFTER ORDER BY (KEPT AS WRITTEN)" Style="{StaticResource PanelHeading}" />
-                                <TextBox x:Name="SuffixBox" Margin="0,8,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
+                                <TextBox x:Name="SuffixBox" local:VariableSuggest.Box="Sql" Margin="0,8,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" TextWrapping="Wrap"
                                          AcceptsReturn="True" TextChanged="Suffix_TextChanged"
                                          ToolTip="OFFSET … FETCH, FOR XML / JSON or OPTION (…) from the imported SQL, written after the ORDER BY" />
                             </StackPanel>
                         </StackPanel>
                         <TextBlock x:Name="SortHint" Style="{StaticResource Hint}" />
+                    </StackPanel>
                     </StackPanel>
                 </StackPanel>
 
@@ -333,7 +396,7 @@
                                                             <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Styles}" DisplayMemberPath="Text"
                                                                       SelectedValuePath="Value" SelectedValue="{Binding Style}" Visibility="{Binding StyleVisibility}"
                                                                       ToolTip="CONVERT style: how dates and numbers are written as text" />
-                                                            <TextBox Margin="0,6,0,0" FontSize="12" Text="{Binding Fallbacks, UpdateSourceTrigger=PropertyChanged}"
+                                                            <TextBox Margin="0,6,0,0" FontSize="12" local:VariableSuggest.Box="Value" Text="{Binding Fallbacks, UpdateSourceTrigger=PropertyChanged}"
                                                                      Visibility="{Binding FallbacksVisibility}"
                                                                      ToolTip="Values used when the column is NULL, comma separated. Text is quoted for you; start with = for SQL, e.g. =o.OtherColumn" />
                                                             <ComboBox Margin="0,6,0,0" FontSize="12" ItemsSource="{Binding Units}" DisplayMemberPath="Text"

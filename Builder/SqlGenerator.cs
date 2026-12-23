@@ -27,11 +27,14 @@ public static partial class SqlGenerator
             sb.Append(CanvasLayout.Signature).Append('\n');
             if (layout) sb.Append(CanvasLayout.Comment(q)).Append('\n');
         }
-        sb.Append(WithClause(q)).Append(SetBody(q)).Append(OrderByClause(q));
+        sb.Append(VariablesText(q)).Append(WithClause(q)).Append(SetBody(q)).Append(OrderByClause(q));
         if (q.Suffix.Trim() is { Length: > 0 } suffix) sb.Append('\n').Append(suffix);
         sb.Append(';');
         return sb.ToString();
     }
+
+    /// <summary>The DECLARE statements, and an empty line. Empty if the query has no variables.</summary>
+    private static string VariablesText(Query q) => q.Variables.Text() is { Length: > 0 } text ? text + "\n\n" : "";
 
     private static string WithClause(Query q) =>
         q.Ctes.Count == 0
@@ -131,7 +134,7 @@ public static partial class SqlGenerator
     private static string Inner(Query q, OutputColumn o) => Formatting.Apply(o.Steps,
         o.Ref != null ? Column(o.Ref)
         : o.Case != null ? CaseText(q, o.Case)
-        : o.Expression.Trim() is { Length: > 0 } e ? e : "NULL");
+        : o.Expression.Trim() is { Length: > 0 } e ? e : "NULL", q.Variables.Names);
 
     /// <summary>
     /// CASE WHEN … THEN … ELSE … END, with one part on each line. If all conditions of a part are removed (because
@@ -140,13 +143,14 @@ public static partial class SqlGenerator
     public static string CaseText(Query q, CaseExpression c)
     {
         var legs = c.Legs.Where(l => l.When.Count > 0).ToList();
-        var otherwise = c.Else.Trim().Length > 0 ? TypedValue.ForResult(c.Else) : null;
+        var variables = q.Variables.Names;
+        var otherwise = c.Else.Trim().Length > 0 ? TypedValue.ForResult(c.Else, variables) : null;
         if (legs.Count == 0) return otherwise ?? "NULL";
 
         var sb = new StringBuilder("CASE");
         var continuation = Indent + "        "; // AND / OR lines in a WHEN
         foreach (var leg in legs)
-            sb.Append($"\n{Indent}    WHEN {ConditionList(q, leg.When, continuation)} THEN {TypedValue.ForResult(leg.Then)}");
+            sb.Append($"\n{Indent}    WHEN {ConditionList(q, leg.When, continuation)} THEN {TypedValue.ForResult(leg.Then, variables)}");
         if (otherwise != null) sb.Append($"\n{Indent}    ELSE {otherwise}");
         sb.Append($"\n{Indent}END");
         return sb.ToString();
@@ -204,12 +208,14 @@ public static partial class SqlGenerator
         return string.Join("\n", parts);
     }
 
-    /// <summary>You cannot group on a calculated column that is a literal ('History', 0, NULL). It is also not necessary.</summary>
+    /// <summary>
+    /// You cannot group on a calculated column that is a literal ('History', 0, NULL) or a variable. It is also not necessary.
+    /// </summary>
     internal static bool IsConstant(OutputColumn o)
     {
         if (!o.IsCalculated) return false;
         var e = o.Expression.Trim();
-        return e.Length == 0 || e[0] == '\'' || e.StartsWith("N'", StringComparison.OrdinalIgnoreCase) ||
+        return e.Length == 0 || VariableRules.CleanName(e) == e || e[0] == '\'' || e.StartsWith("N'", StringComparison.OrdinalIgnoreCase) ||
                char.IsDigit(e[0]) || e[0] == '-' || e.Equals("NULL", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -266,7 +272,7 @@ public static partial class SqlGenerator
     public static string PreviewUpTo(Query q, FlowStage stage, QueryBlock? b)
     {
         if (b == null) return Generate(q);
-        var with = WithClause(q);
+        var with = VariablesText(q) + WithClause(q);
         return stage switch
         {
             FlowStage.Cte => $"{with}SELECT *\nFROM {Name(b.Name!)};",
@@ -287,7 +293,7 @@ public static partial class SqlGenerator
     {
         SqlCondition s => s.Sql.Trim() is { Length: > 0 } sql ? sql : "1 = 1", // an empty SQL condition keeps the SQL valid
         SubqueryCondition s => $"{SubqueryHead(s)} (\n{Indented(Block(q, s.Subquery))}\n)",
-        ColumnCondition k => ComparisonText(k),
+        ColumnCondition k => ComparisonText(q, k),
         _ => throw new InvalidOperationException($"Unknown condition {c.GetType().Name}.")
     };
 
@@ -295,12 +301,13 @@ public static partial class SqlGenerator
     public static string SubqueryHead(SubqueryCondition c) =>
         c.Column is { } column ? $"{Column(column)} {OperatorText(c.Op)}" : OperatorText(c.Op);
 
-    private static string ComparisonText(ColumnCondition c)
+    private static string ComparisonText(Query q, ColumnCondition c)
     {
         var left = Wrap(c.Agg, Column(c.Left));
         var type = c.Left.Table.Column(c.Left.Column)?.Type ?? "";
         var counted = c.Agg is Aggregate.Count or Aggregate.CountDistinct;
-        string Value(string typed) => TypedValue.ForColumn(typed, type, counted);
+        var variables = q.Variables.Names;
+        string Value(string typed) => TypedValue.ForColumn(typed, type, counted, variables);
         return c.Op switch
         {
             CompareOp.IsNull or CompareOp.IsNotNull => $"{left} {OperatorText(c.Op)}",

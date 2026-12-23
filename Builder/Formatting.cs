@@ -41,10 +41,10 @@ public sealed class FormatStep
 public static class Formatting
 {
     /// <summary>Wraps <paramref name="value"/> in each step, from the first step to the last step.</summary>
-    public static string Apply(IEnumerable<FormatStep> steps, string value) =>
-        steps.Aggregate(value, (inner, step) => Wrap(step, inner));
+    public static string Apply(IEnumerable<FormatStep> steps, string value, IReadOnlySet<string>? variables = null) =>
+        steps.Aggregate(value, (inner, step) => Wrap(step, inner, variables));
 
-    public static string Wrap(FormatStep step, string x)
+    public static string Wrap(FormatStep step, string x, IReadOnlySet<string>? variables = null)
     {
         var style = step.Style.Trim();
         return step.Kind switch
@@ -53,15 +53,15 @@ public static class Formatting
             FormatKind.TryConvert => style.Length > 0 ? $"TRY_CONVERT({step.Type.Trim()}, {x}, {style})" : $"TRY_CONVERT({step.Type.Trim()}, {x})",
             FormatKind.Cast => $"CAST({x} AS {step.Type.Trim()})",
             FormatKind.TryCast => $"TRY_CAST({x} AS {step.Type.Trim()})",
-            FormatKind.Coalesce => $"COALESCE({string.Join(", ", new[] { x }.Concat(FallbackValues(step.Fallbacks)))})",
+            FormatKind.Coalesce => $"COALESCE({string.Join(", ", new[] { x }.Concat(FallbackValues(step.Fallbacks, variables)))})",
             FormatKind.Collate => $"{x} COLLATE {step.Collation.Trim()}",
             _ => Time(step.Unit, x)
         };
     }
 
-    private static IEnumerable<string> FallbackValues(string list)
+    private static IEnumerable<string> FallbackValues(string list, IReadOnlySet<string>? variables)
     {
-        var values = TypedValue.SplitList(list).Select(TypedValue.ForResult).ToList();
+        var values = TypedValue.SplitList(list).Select(value => TypedValue.ForResult(value, variables)).ToList();
         return values.Count > 0 ? values : new[] { "NULL" };
     }
 

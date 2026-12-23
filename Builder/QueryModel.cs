@@ -40,6 +40,10 @@ public sealed class BuilderTable
         _columns = columns;
     }
 
+    /// <summary>Changes one SQL part of the call. The columns stay the same (a variable got a new name).</summary>
+    internal void RewriteCall(int part, string sql) =>
+        Call = Call! with { Parts = Call.Parts.Select((p, i) => i == part ? p with { Sql = sql } : p).ToList() };
+
     /// <summary>True if <see cref="Columns"/> is the full list. Only then can the app write the columns in place of "*".</summary>
     public bool HasAllColumns => Block?.HasAllColumns ?? _columns.Complete;
 
@@ -589,6 +593,9 @@ public sealed class Query
     public List<SetOperator> SetOps { get; } = new();
 
     public List<SortItem> OrderBy { get; } = new();
+
+    /// <summary>The variables, declared before the query.</summary>
+    public VariableList Variables { get; } = new();
 
     /// <summary>The TOP value of a block that does not have its own value. The tab sets it from the settings.</summary>
     public string DefaultTop { get; set; } = "100";

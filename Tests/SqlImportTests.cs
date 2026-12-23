@@ -224,7 +224,7 @@ public class SqlImportTests
     public void Statement_at_the_cursor_keeps_the_layout_line_above_it()
     {
         const string script = "SELECT 1;\nGO\n/*Created with LeanSQL*/\n-- LeanSQL layout: {}\nSELECT o.Id FROM dbo.Orders o;";
-        var statement = SqlImport.StatementAt(script, script.IndexOf("o.Id", StringComparison.Ordinal));
+        var statement = SqlImport.QueryAt(script, script.IndexOf("o.Id", StringComparison.Ordinal), 0);
         Assert.StartsWith("/*Created with LeanSQL*/", statement);
         Assert.Contains("-- LeanSQL layout:", statement);
     }
@@ -234,6 +234,6 @@ public class SqlImportTests
     {
         const string script = "SELECT 1;\nSELECT o.Id FROM dbo.Orders o;\nGO\nSELECT 2;";
         var caret = script.IndexOf("o.Id", StringComparison.Ordinal);
-        Assert.StartsWith("SELECT o.Id", SqlImport.StatementAt(script, caret));
+        Assert.StartsWith("SELECT o.Id", SqlImport.QueryAt(script, caret, 0));
     }
 }

@@ -92,6 +92,9 @@ public abstract class ComparisonRow : ConditionRow
         return true;
     }
 
+    /// <summary>The type of the column that the value is compared with. Empty if the app does not know it.</summary>
+    public string ValueType => Comparison is { Left: var left } ? left.Table.Column(left.Column)?.Type ?? "" : "";
+
     public string Value
     {
         get => Comparison?.Value ?? "";

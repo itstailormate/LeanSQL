@@ -19,6 +19,7 @@ internal sealed partial class QueryImporter
     private readonly string _database;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<BuilderColumn>?> _catalog;
     private readonly Query _query;
+    private readonly IReadOnlySet<string> _variables;
     private readonly List<string> _notes = new();
     private readonly Dictionary<string, QueryBlock> _ctes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<QueryBlock, Scope> _scopes = new();
@@ -28,12 +29,15 @@ internal sealed partial class QueryImporter
 
     /// <param name="query">The query that gets the new items (when the app builds one block again). If null, the method
     /// makes a new query.</param>
-    public QueryImporter(string sql, string database, IReadOnlyDictionary<string, IReadOnlyList<BuilderColumn>?> catalog, Query? query = null)
+    /// <param name="variables">The names that are variables. If null, these are the variables of <paramref name="query"/>.</param>
+    public QueryImporter(string sql, string database, IReadOnlyDictionary<string, IReadOnlyList<BuilderColumn>?> catalog, Query? query = null,
+        IReadOnlySet<string>? variables = null)
     {
         _sql = sql;
         _database = database;
         _catalog = catalog;
         _query = query ?? new Query { DefaultDatabase = database, StaysInDatabase = database.Length > 0 };
+        _variables = variables ?? _query.Variables.Names;
     }
 
     /// <summary>The method throws this in a SELECT that must stay as one full item. <see cref="Fill"/> catches it.</summary>

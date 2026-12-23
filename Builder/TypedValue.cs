@@ -5,7 +5,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// The values that the user types in the builder, as SQL. "=expr" is SQL, text in quotes stays as typed, NULL is NULL.
-/// All other text is a number or becomes a text literal. Pure.
+/// The name of a declared variable is that variable. All other text is a number or becomes a text literal. Pure.
 /// </summary>
 public static class TypedValue
 {
@@ -16,15 +16,16 @@ public static class TypedValue
     /// A value compared with a column of <paramref name="type"/>. Numbers stay bare only for numeric columns, and for
     /// counts (<paramref name="numeric"/>).
     /// </summary>
-    public static string ForColumn(string typed, string type, bool numeric = false) =>
-        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext");
+    /// <param name="variables">The declared variables. "@x" is a variable only if it is one of them. If not, it is text.</param>
+    public static string ForColumn(string typed, string type, bool numeric = false, IReadOnlySet<string>? variables = null) =>
+        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext", variables);
 
     /// <summary>
     /// A THEN or ELSE value, or a COALESCE fallback. There is no column type: numbers stay bare, and text is Unicode.
     /// Empty means NULL.
     /// </summary>
-    public static string ForResult(string typed) =>
-        typed.Trim().Length == 0 ? "NULL" : ToSql(typed, bareNumbers: true, unicode: true);
+    public static string ForResult(string typed, IReadOnlySet<string>? variables = null) =>
+        typed.Trim().Length == 0 ? "NULL" : ToSql(typed, bareNumbers: true, unicode: true, variables);
 
     /// <summary>"decimal(18,2)" → true: the values of this column type are bare numbers in SQL.</summary>
     public static bool IsNumericType(string type) => NumericTypes.Contains(BaseType(type));
@@ -56,11 +57,12 @@ public static class TypedValue
         return parts;
     }
 
-    private static string ToSql(string typed, bool bareNumbers, bool unicode)
+    private static string ToSql(string typed, bool bareNumbers, bool unicode, IReadOnlySet<string>? variables)
     {
         var v = typed.Trim();
         if (v.StartsWith('=')) return v[1..].Trim();
         if (v.Equals("NULL", StringComparison.OrdinalIgnoreCase)) return "NULL";
+        if (variables?.Contains(v) == true) return v;
         if (IsQuoted(v) || (bareNumbers && IsNumber(v))) return v;
         return (unicode ? "N'" : "'") + v.Replace("'", "''") + "'";
     }

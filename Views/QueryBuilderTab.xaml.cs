@@ -83,6 +83,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _query = query ?? new Query();
         _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         _block = _query.Parts[0];
+        VariableSuggest.SetQuery(this, _query);
         SqlEditor.Configure(SqlView);
         SqlEditor.Configure(RawEditor);
         _rawColumnsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -321,7 +322,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
         FlowView.Visibility = FlowActions.Visibility = Show(flow);
         CanvasView.Visibility = CanvasActions.Visibility = Show(!flow);
-        SidePanelHost.Visibility = Show(!flow && !raw);
+        SidePanelHost.Visibility = Show(!flow); // for a SELECT kept as written, it has only the variables
         OptionsBar.Visibility = CanvasScroller.Visibility = Show(!raw);
         RawPanel.Visibility = Show(raw);
 
@@ -333,6 +334,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void RenderSql()
     {
+        RightPanel.RefreshVariables();
         if (IsFlow)
         {
             _flow.Render(_query);

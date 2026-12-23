@@ -334,8 +334,12 @@ internal sealed partial class QueryImporter
     private string ResultText(ScalarExpression e) => e switch
     {
         StringLiteral or IntegerLiteral or NumericLiteral or NullLiteral => Text(e),
+        _ when IsVariable(e) => Text(e),
         _ => "=" + Text(e)
     };
+
+    /// <summary>A variable of the query. In a value box, its name is sufficient.</summary>
+    private bool IsVariable(ScalarExpression e) => e is VariableReference variable && _variables.Contains(variable.Name);
 
     // ───────────────────────────── conditions ─────────────────────────────
 
@@ -427,7 +431,7 @@ internal sealed partial class QueryImporter
                     return subqueries
                         ? new SubqueryCondition { Column = left, Not = @in.NotDefined, Subquery = Subselect(scope.Block, @in.Subquery.QueryExpression) }
                         : null;
-                if (@in.Values.Any(v => v is not Literal)) return null;
+                if (@in.Values.Any(v => v is not Literal && !IsVariable(v))) return null;
                 return new ColumnCondition
                 {
                     Left = left,
@@ -484,6 +488,7 @@ internal sealed partial class QueryImporter
     {
         if (e is StringLiteral) return Text(e);
         if (e is NullLiteral) return "NULL";
+        if (IsVariable(e)) return Text(e);
         var text = Text(e);
         var numericColumn = numeric || TypedValue.IsNumericType(column.Table.Column(column.Column)?.Type ?? "");
         return e is IntegerLiteral or NumericLiteral && numericColumn ? text : "=" + text;

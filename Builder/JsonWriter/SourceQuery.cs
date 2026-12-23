@@ -22,10 +22,6 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
     private const string CannotTell =
         "LeanSQL can't tell which query of the script gave this result. Run only that query (select it first), then try again.";
 
-    private const string DependsOnEarlier =
-        "The query depends on what an earlier statement of the script did (for example, @@ROWCOUNT, SCOPE_IDENTITY() or a variable set by " +
-        "an UPDATE), so it can't run on its own.";
-
     /// <summary>
     /// The query of result number <paramref name="index"/> (from 0) of a batch. It throws an <see cref="ImportException"/>
     /// with the reason if it is not sure which query that is, or if the query cannot be in a CTE.
@@ -41,12 +37,12 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
             throw new ImportException("The query ends with FOR JSON, FOR XML or FOR BROWSE, and SQL Server doesn't allow that in a CTE.");
         if (!Returns(select.QueryExpression, resultColumns)) throw new ImportException(CannotTell);
 
-        var uses = new UseCollector();
+        var uses = new StatementUses();
         select.Accept(uses);
-        var prologue = uses.Variables ? statements.Take(at).Where(SetsVariables).ToList() : new List<TSqlStatement>();
+        var prologue = uses.Variables.Count > 0 ? statements.Take(at).Where(VariableStatements.SetsVariables).ToList() : new List<TSqlStatement>();
         foreach (var statement in prologue) statement.Accept(uses);
-        if (uses.EarlierStatement || (uses.Variables && statements.Take(at).Any(ChangesDataAndVariable)))
-            throw new ImportException(DependsOnEarlier);
+        if (uses.EarlierStatement || (uses.Variables.Count > 0 && statements.Take(at).Any(VariableStatements.ChangesDataAndVariable)))
+            throw new ImportException(VariableStatements.DependsOnEarlier);
         if (uses.TableVariable)
             throw new ImportException("The query reads a table variable, which exists only while its own script runs.");
 
@@ -68,7 +64,7 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
         if (renamed.Count > 0) notes.Add($"Columns with a repeated name or no name are now called {string.Join(", ", renamed)}.");
 
         return new SourceQuery(
-            string.Join("\n", prologue.Select(s => batch.Substring(s.StartOffset, s.FragmentLength).TrimEnd().TrimEnd(';') + ";")),
+            string.Join("\n", prologue.Select(s => VariableStatements.Text(batch, s))),
             ctes, parts.Body, parts.Option, columns, renamed.Count > 0, uses.TempTable,
             (select.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value) ?? Array.Empty<string>())
                 .Concat(uses.TablesWithoutSchema).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
@@ -100,7 +96,7 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
     /// <summary>The number of results that a statement returns (0 or 1). Null if the text does not tell it (EXEC, IF, WHILE …).</summary>
     private static int? ResultsOf(TSqlStatement statement) => statement switch
     {
-        SelectStatement select => select.Into != null || SetsVariables(select) ? 0 : 1,
+        SelectStatement select => select.Into != null || VariableStatements.SetsVariables(select) ? 0 : 1,
         InsertStatement insert => insert.InsertSpecification.OutputClause != null ? 1 : 0,
         UpdateStatement update => update.UpdateSpecification.OutputClause != null ? 1 : 0,
         DeleteStatement delete => delete.DeleteSpecification.OutputClause != null ? 1 : 0,
@@ -113,14 +109,6 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
             or BeginTransactionStatement or CommitTransactionStatement or RollbackTransactionStatement => 0,
         _ => null
     };
-
-    /// <summary>UPDATE … SET @x = Column = …: the new query cannot set the variable, because it must not change data.</summary>
-    private static bool ChangesDataAndVariable(TSqlStatement statement)
-    {
-        var assignments = new AssignmentCollector();
-        statement.Accept(assignments);
-        return assignments.Found;
-    }
 
     /// <summary>
     /// True if the SELECT can return these columns. A * agrees with one or more columns. Thus, only the columns before the first *
@@ -160,14 +148,6 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>DECLARE @x, SET @x = …, and SELECT @x = …</summary>
-    private static bool SetsVariables(TSqlStatement statement) => statement switch
-    {
-        DeclareVariableStatement or SetVariableStatement => true,
-        SelectStatement { QueryExpression: QuerySpecification spec } => spec.SelectElements.Any(e => e is SelectSetVariable),
-        _ => false
-    };
 
     /// <summary>The names, with a number after a repeated name, and Column3 for a third column without a name.</summary>
     private static IReadOnlyList<string> UniqueNames(IReadOnlyList<string> names)
@@ -246,45 +226,6 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
             for (var i = from; i >= _first; i--)
                 if (tokens[i].TokenType == type) return tokens[i].Offset;
             throw new ImportException(CannotTell);
-        }
-    }
-
-    private sealed class AssignmentCollector : TSqlFragmentVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void Visit(AssignmentSetClause node) => Found |= node.Variable != null;
-    }
-
-    /// <summary>
-    /// Finds the items that do not exist outside the script (variables, table variables, #temp tables, the effects of an earlier
-    /// statement), and the names of tables without a schema.
-    /// </summary>
-    private sealed class UseCollector : TSqlFragmentVisitor
-    {
-        public bool Variables { get; private set; }
-        public bool TableVariable { get; private set; }
-        public bool TempTable { get; private set; }
-
-        /// <summary>The query reads @@ROWCOUNT, @@IDENTITY or SCOPE_IDENTITY().</summary>
-        public bool EarlierStatement { get; private set; }
-        public HashSet<string> TablesWithoutSchema { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-        public override void Visit(GlobalVariableExpression node) =>
-            EarlierStatement |= node.Name.ToUpperInvariant() is "@@ROWCOUNT" or "@@IDENTITY";
-
-        public override void Visit(FunctionCall node) =>
-            EarlierStatement |= node.FunctionName.Value.ToUpperInvariant() is "SCOPE_IDENTITY" or "ROWCOUNT_BIG";
-
-        public override void Visit(VariableReference node) => Variables = true;
-
-        public override void Visit(VariableTableReference node) => TableVariable = true;
-
-        public override void Visit(NamedTableReference node)
-        {
-            var name = node.SchemaObject.BaseIdentifier.Value;
-            if (node.SchemaObject.SchemaIdentifier == null) TablesWithoutSchema.Add(name);
-            TempTable |= name.StartsWith('#') && !name.StartsWith("##"); // other connections can read a ##global table
         }
     }
 }

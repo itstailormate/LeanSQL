@@ -108,15 +108,13 @@ public partial class JsonWriterWindow : Window
     private void UpdateActions()
     {
         var canRun = _query.HasColumns && !_query.Source.UsesTempTable;
-        var hasVariables = _query.Source.Prologue.Length > 0; // Visual Query holds one SELECT, without DECLARE
         PreviewButton.Content = Results.IsRunning ? "Cancel" : $"Preview top {RunModes.PreviewRows}";
         PreviewButton.IsEnabled = Results.IsRunning || canRun;
         CopyButton.IsEnabled = _query.HasColumns;
         OpenButton.IsEnabled = canRun;
-        VisualQueryButton.IsEnabled = canRun && !hasVariables;
+        VisualQueryButton.IsEnabled = canRun;
         ActionNote.Text = !_query.HasColumns ? "Tick at least one column."
             : _query.Source.UsesTempTable ? "Your query reads a #temp table, which only its own tab can see. Copy the SQL and run it there."
-            : hasVariables ? "Visual Query can't hold the variables of your query. Open it in a new query."
             : "";
     }
 

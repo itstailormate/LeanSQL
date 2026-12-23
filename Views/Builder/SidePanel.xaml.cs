@@ -17,7 +17,7 @@ public partial class SidePanel : UserControl
     private Query _query = new();
     private QueryBlock? _block;
 
-    private readonly PanelSection _outputs, _filters, _having, _sort;
+    private readonly PanelSection _variables, _outputs, _filters, _having, _sort;
 
     private readonly ObservableCollection<string> _collations = new(Formatting.Collations);
     private bool _collationsLoaded;
@@ -25,6 +25,7 @@ public partial class SidePanel : UserControl
     public SidePanel()
     {
         InitializeComponent();
+        _variables = new PanelSection(VariablesHeader, VariablesBody, VariablesChevron);
         _outputs = new PanelSection(OutputsHeader, OutputsBody, OutputsChevron);
         _filters = new PanelSection(FiltersHeader, FiltersBody, FiltersChevron);
         _having = new PanelSection(HavingHeader, HavingBody, HavingChevron);
@@ -60,12 +61,17 @@ public partial class SidePanel : UserControl
 
         if (opened)
         {
+            // The variables belong to the full query. Thus, the section stays open or hidden when the user opens a different block.
+            _variables.Open(query.Parts[0], query.Variables.Items.Count + (query.Variables.Setup.Length > 0 ? 1 : 0), hideEmpty: true);
             _outputs.Open(block, block.Outputs.Count);
             _filters.Open(block, block.Filters.Count);
             _having.Open(block, block.GroupFilters.Count);
             _sort.Open(block, query.OrderBy.Count);
         }
 
+        // A SELECT kept as written has its own editor. Only the variables apply to it.
+        BlockSections.Visibility = block.IsRaw ? Visibility.Collapsed : Visibility.Visible;
+        RenderVariables();
         RenderOutputs(block);
         RenderConditions(block);
         RenderSort(block);

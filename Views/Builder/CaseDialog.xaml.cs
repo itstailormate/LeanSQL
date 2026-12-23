@@ -24,6 +24,7 @@ public partial class CaseDialog : Window
         _case = draft;
         InitializeComponent();
         Theme.Attach(this);
+        VariableSuggest.SetQuery(this, query);
         RemoveButton.Visibility = canRemove ? Visibility.Visible : Visibility.Collapsed;
         ElseBox.Text = draft.Else;
         AliasBox.Text = alias ?? "";

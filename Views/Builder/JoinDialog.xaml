@@ -86,7 +86,7 @@
                             </Grid.ColumnDefinitions>
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Connector}" Focusable="False"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                            <TextBox Grid.Column="1" Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox Grid.Column="1" local:VariableSuggest.Box="Sql" Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
                                      FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="Wrap"
                                      ToolTip="Kept as written from the imported SQL" />
                             <Button Grid.Column="2" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
@@ -122,9 +122,9 @@
                             <ComboBox Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding RightColumn}"
                                       FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding ColumnVisibility}" />
                             <StackPanel Grid.Column="3" Visibility="{Binding ValueVisibility}">
-                                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
                                          ToolTip="A value, quoted for you from the column type. IN: a comma list. Start with = for a SQL expression." />
-                                <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
                                          Margin="0,4,0,0" ToolTip="Upper bound (BETWEEN … AND this)" Visibility="{Binding Value2Visibility}" />
                             </StackPanel>
 

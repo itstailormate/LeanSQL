@@ -51,7 +51,7 @@
                                 <CheckBox x:Name="TopBox" Content="TOP" MinWidth="0" VerticalAlignment="Center" Click="Options_Changed"
                                           ToolTip="Return only the first rows" />
                                 <!-- A focused text box shows a clear button, which needs approximately 40 px. The box grows with a longer expression. -->
-                                <TextBox x:Name="TopValueBox" MinWidth="110" MaxWidth="260" Margin="8,0,12,0" VerticalAlignment="Center" FontSize="12"
+                                <TextBox x:Name="TopValueBox" builder:VariableSuggest.Box="Sql" MinWidth="110" MaxWidth="260" Margin="8,0,12,0" VerticalAlignment="Center" FontSize="12"
                                          TextChanged="TopValue_Changed" ToolTip="Number of rows (or percent), or a SQL expression" />
                                 <CheckBox x:Name="PercentBox" Content="PERCENT" MinWidth="0" Margin="0,0,12,0" VerticalAlignment="Center"
                                           Click="Options_Changed" />

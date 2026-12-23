@@ -16,39 +16,29 @@ public sealed class ImportException(string message) : Exception(message);
 /// </summary>
 public static partial class SqlImport
 {
-    /// <summary>
-    /// The text of the statement at <paramref name="caret"/> (or the last statement before it), with the
-    /// comments immediately above it. The builder writes its layout line in these comments.
-    /// </summary>
-    public static string StatementAt(string script, int caret)
-    {
-        var statements = Parse(script).Batches.SelectMany(b => b.Statements).ToList();
-        if (statements.Count == 0) throw new ImportException("There's no query here to open.");
-        var index = statements.FindLastIndex(s => s.StartOffset <= caret);
-        if (index < 0) index = 0;
-        var at = statements[index];
-        var start = index == 0 ? 0 : statements[index - 1].StartOffset + statements[index - 1].FragmentLength;
-        var text = script[start..(at.StartOffset + at.FragmentLength)];
-        return GoLine().Replace(text, "").TrimStart(';', ' ', '\t', '\r', '\n');
-    }
-
-    /// <summary>A GO batch separator between the previous statement and this statement.</summary>
-    [System.Text.RegularExpressions.GeneratedRegex(@"^[ \t]*GO(?:[ \t]+\d+)?[ \t]*\r?$", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
-    private static partial System.Text.RegularExpressions.Regex GoLine();
+    private const string SetupNote =
+        "The DECLARE and SET statements (in the right panel, at the top): a value is set more than once, or it comes from a SELECT.";
 
     /// <summary>
-    /// Imports one SELECT statement. <paramref name="columnsOf"/>(database, schema, table) returns
-    /// the columns of a table. It returns null if it cannot read them. Then the import uses the columns that the query names.
+    /// Imports one SELECT statement, with the DECLARE and SET statements before it. <paramref name="columnsOf"/>(database, schema,
+    /// table) returns the columns of a table. It returns null if it cannot read them. Then the import uses the columns that the query names.
     /// </summary>
     public static async Task<ImportResult> ImportAsync(string sql, string database,
         Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf)
     {
-        var statement = ParseSelect(sql);
+        var (setters, statement) = ParseScript(sql);
         var cteNames = statement.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value) ?? Array.Empty<string>();
         var columns = await CatalogAsync(statement, database, cteNames, columnsOf);
-        var result = new QueryImporter(sql, database, columns).Run(statement);
+        var variables = VariableImport.Read(sql, setters);
+        var used = setters.Append(statement).SelectMany(s => StatementUses.Of(s).Variables).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        // All variables count as declared, because the query gets a row for each variable that its SQL does not declare.
+        var result = new QueryImporter(sql, database, columns, variables: used.ToHashSet(StringComparer.OrdinalIgnoreCase)).Run(statement);
+        VariableImport.AddUndeclared(variables, used, name => VariableUses.TypeFor(result.Query, name));
+        result.Query.Variables.Setup = variables.Setup;
+        result.Query.Variables.Items.AddRange(variables.Items);
         CanvasLayout.Apply(result.Query, result.Query.AllBlocks(), CanvasLayout.Read(sql));
-        return result;
+        return variables.Setup.Length == 0 ? result : result with { Notes = result.Notes.Prepend(SetupNote).ToList() };
     }
 
     /// <summary>
@@ -152,6 +142,18 @@ public static partial class SqlImport
 
     internal static string Key(string database, string schema, string table) => $"{database}\u001f{schema}\u001f{table}";
 
+    /// <summary>One SELECT, and the statements before it that declare or set variables.</summary>
+    private static (IReadOnlyList<TSqlStatement> Setters, SelectStatement Select) ParseScript(string sql)
+    {
+        var statements = Parse(sql).Batches.SelectMany(b => b.Statements).ToList();
+        if (statements.Count > 1 && statements[^1] is SelectStatement select && !VariableStatements.SetsVariables(select))
+        {
+            var setters = statements.SkipLast(1).ToList();
+            if (setters.All(VariableStatements.SetsVariables)) return (setters, select);
+        }
+        return (Array.Empty<TSqlStatement>(), ParseSelect(sql));
+    }
+
     private static SelectStatement ParseSelect(string sql)
     {
         var statements = Parse(sql).Batches.SelectMany(b => b.Statements).ToList();
@@ -161,7 +163,8 @@ public static partial class SqlImport
             [SelectStatement select] => select,
             [var other] => throw new ImportException(
                 $"Only SELECT queries can be opened in Visual Query; this is {Describe(other)}."),
-            _ => throw new ImportException("Select a single SELECT statement to open it in Visual Query.")
+            _ => throw new ImportException(
+                "Select a single SELECT statement (with its DECLARE and SET statements) to open it in Visual Query.")
         };
     }
 

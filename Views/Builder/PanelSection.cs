@@ -27,10 +27,11 @@ internal sealed class PanelSection
     }
 
     /// <summary>The panel opened <paramref name="block"/>, which has <paramref name="count"/> items in this section.</summary>
-    public void Open(QueryBlock block, int count)
+    /// <param name="hideEmpty">Also hide the section if it has no items.</param>
+    public void Open(QueryBlock block, int count, bool hideEmpty = false)
     {
         _block = block;
-        Show(hidden: _chosen.TryGetValue(block, out var hidden) ? hidden : count > AutoHideOver);
+        Show(hidden: _chosen.TryGetValue(block, out var hidden) ? hidden : count > AutoHideOver || (hideEmpty && count == 0));
     }
 
     private void Toggle()

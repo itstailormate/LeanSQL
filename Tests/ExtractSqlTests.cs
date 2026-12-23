@@ -120,6 +120,19 @@ public class ExtractSqlTests
     }
 
     [Fact]
+    public async Task A_query_with_variables_opens_in_visual_query()
+    {
+        const string source = "DECLARE @n int = 1; SELECT @n AS N, r.Payload FROM dbo.Requests r";
+        var check = new ImportCheck(new Dictionary<string, IReadOnlyList<BuilderColumn>>
+        {
+            ["dbo.Requests"] = new BuilderColumn[] { new() { Name = "Payload", Type = "nvarchar(max)" } }
+        });
+        var (result, sql) = await check.Import(Write(Query(Members, Payment, source, new[] { "N", "Payload" })));
+        Assert.Equal("@n", Assert.Single(result.Query.Variables.Items).Name);
+        Assert.StartsWith("DECLARE @n int = 1;\n\nWITH src AS (\n", sql);
+    }
+
+    [Fact]
     public void Nothing_selected_gives_a_note()
     {
         var q = Query(Members, Payment);

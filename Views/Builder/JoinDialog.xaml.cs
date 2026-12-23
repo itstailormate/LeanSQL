@@ -20,6 +20,7 @@ public partial class JoinDialog : Window
     {
         InitializeComponent();
         Theme.Attach(this);
+        VariableSuggest.SetQuery(this, query);
         _query = query;
         _join = join;
         Subtitle.Text = $"{join.First.DisplayName} ({join.First.Alias})  ⟷  {join.Second.DisplayName} ({join.Second.Alias})";
