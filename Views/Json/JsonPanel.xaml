@@ -93,9 +93,10 @@
         </Border>
 
         <Grid>
+            <!-- Virtualizing: only the visible rows get controls. Without it, a list with many items freezes the app and fills the memory. -->
             <TreeView x:Name="Tree" BorderThickness="0" Background="{DynamicResource Lean.AppBg}" Padding="4,6"
-                      VirtualizingPanel.IsVirtualizing="False" SelectedItemChanged="Tree_SelectedItemChanged"
-                      TreeViewItem.Selected="TreeItem_Selected">
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel" SelectedItemChanged="Tree_SelectedItemChanged">
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />

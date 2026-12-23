@@ -4,7 +4,7 @@ using LeanSQL.Services.Plans;
 
 namespace LeanSQL.Views;
 
-/// <summary>Runs one block of the query alone: the open block (Shift+F5), or a chip or box (right-click).</summary>
+/// <summary>One block of the query alone: runs the open block (Shift+F5), or runs or opens a chip or box (right-click).</summary>
 public partial class QueryBuilderTab
 {
     /// <summary>Runs the open block. Execute itself always runs the full query.</summary>
@@ -26,6 +26,11 @@ public partial class QueryBuilderTab
         };
         _ = RunHereAsync(Isolation.Sql(_query, block), preview ? RunMode.Preview : RunMode.Normal, new RunAlone(kind, _query.Label(block)));
     }
+
+    /// <summary>
+    /// Opens a copy of the block in a new tab. This query does not change. The menu is off if the block cannot be alone.
+    /// </summary>
+    private void OpenAsOwn(QueryBlock block) => VisualQueryRequested?.Invoke(this, QueryCopy.OfBlock(_query, block));
 
     /// <summary>"Preview up to this step" is off for a subselect that uses the query around it.</summary>
     private void UpdatePreviewStep()

@@ -54,6 +54,24 @@ public class JsonTableTests
         Assert.Equal(new[] { null, "x" }, table.Rows[1]);
     }
 
+    [Fact]
+    public void A_large_array_shows_its_start_and_a_note()
+    {
+        var table = Table($"[{string.Join(",", Enumerable.Range(0, 1_500).Select(i => $"{{\"id\":{i}}}"))}]")!;
+        Assert.Equal(JsonTable.MaxItems, table.Rows.Count);
+        Assert.Equal($" · first {1_000:N0} of {1_500:N0} items", table.Note);
+        Assert.Equal("", Table("""[{"id":1}]""")!.Note);
+    }
+
+    [Fact]
+    public void Many_keys_and_long_values_are_cut()
+    {
+        var table = Table($"[{{{string.Join(",", Enumerable.Range(0, 150).Select(i => $"\"k{i}\":\"{new string('x', 5_000)}\""))}}}]")!;
+        Assert.Equal(JsonTable.MaxColumns, table.Columns.Count);
+        Assert.Equal(" · first 100 of 150 columns", table.Note);
+        Assert.Equal(1_001, table.Rows[0][0]!.Length); // with the …
+    }
+
     [Theory]
     [InlineData("[]")]
     [InlineData("[1, 2]")]

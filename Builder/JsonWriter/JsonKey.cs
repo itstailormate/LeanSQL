@@ -9,6 +9,7 @@ namespace LeanSQL.Builder.JsonWriter;
 internal sealed class JsonKey(string name, JsonKey? parent)
 {
     private readonly List<JsonKey> _children = new();
+    private readonly Dictionary<string, JsonKey> _byName = new(); // the same keys: an object can have thousands of them
     private bool _hasValue; // an item has a value here that is not null and not an object with keys
 
     /// <summary>The columns of these items together. An item that is not an object has no keys.</summary>
@@ -36,13 +37,14 @@ internal sealed class JsonKey(string name, JsonKey? parent)
         }
         foreach (var property in value.EnumerateObject())
         {
-            var child = _children.Find(c => c.Is(property.Name));
-            if (child == null) _children.Add(child = new JsonKey(property.Name, this));
+            if (!_byName.TryGetValue(property.Name, out var child))
+            {
+                child = _byName[property.Name] = new JsonKey(property.Name, this);
+                _children.Add(child);
+            }
             child.Add(property.Value);
         }
     }
-
-    private bool Is(string other) => name == other;
 
     /// <summary>The keys that are columns. A key with only nulls and objects is not a column, because its children show the values.</summary>
     private IEnumerable<JsonKey> Columns()

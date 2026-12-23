@@ -72,6 +72,9 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>"Open in new query": the main window opens a query tab with the SQL.</summary>
     public event EventHandler<QueryRequest>? QueryRequested;
 
+    /// <summary>"Open as its own Visual Query": the main window opens this query in a new tab.</summary>
+    public event EventHandler<Query>? VisualQueryRequested;
+
     /// <param name="query">An imported query to open. If null, the method makes a new, empty query.</param>
     public QueryBuilderTab(ServerSession session, Query? query = null)
     {
@@ -111,6 +114,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.RenameRequested += (_, block) => RenameBlock(block);
         _strip.RemoveRequested += (_, block) => RemoveBlock(block);
         _strip.RunAloneRequested += (_, run) => RunBlock(run.Block, run.Preview);
+        _strip.OpenAsOwnRequested += (_, block) => OpenAsOwn(block);
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
         _strip.AddApplyRequested += (_, _) => AddApply();
 
@@ -406,6 +410,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             box.UseAsRequested += (_, kind) => UseAs(block, table, kind);
             box.WhyNotAlone = () => table.Block is { } own ? Isolation.WhyNot(_query, own) : null;
             box.RunAloneRequested += (_, preview) => { if (table.Block != null) RunBlock(table.Block, preview); };
+            box.OpenAsOwnRequested += (_, _) => { if (table.Block != null) OpenAsOwn(table.Block); };
             _boxes[table] = box;
             Surface.Children.Add(box);
         }

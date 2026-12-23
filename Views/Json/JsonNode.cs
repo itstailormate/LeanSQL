@@ -20,27 +20,26 @@ public sealed class JsonNode : INotifyPropertyChanged
     private bool _expanded;
     private bool _selected;
 
-    private JsonNode(JsonElement element, JsonNode? parent, string? name, int? index, string path, bool insideString, Action<JsonDocument> keepAlive)
+    private JsonNode(JsonElement element, JsonNode? parent, string? name, int? index, bool insideString, Action<JsonDocument> keepAlive)
     {
         _element = element;
         Parent = parent;
         Name = name;
         Index = index;
-        Path = path;
         InsideString = insideString;
         _keepAlive = keepAlive;
     }
 
     /// <summary>The root of a document.</summary>
     public static JsonNode Root(JsonElement element, Action<JsonDocument> keepAlive) =>
-        new(element, null, null, null, "$", false, keepAlive) { IsExpanded = true };
+        new(element, null, null, null, false, keepAlive) { IsExpanded = true };
 
     public JsonNode? Parent { get; }
     public string? Name { get; }
     public int? Index { get; }
 
     /// <summary>The SQL JSON path, for example $.tests[0]."unit price".</summary>
-    public string Path { get; }
+    public string Path => Index is { } i ? $"{Parent!.Path}[{i}]" : Name is { } name ? Parent!.Path + JsonPaths.Member(name) : "$";
 
     /// <summary>The keys from the root to this value. An array index is null.</summary>
     public IReadOnlyList<string?> Segments => Parent == null ? Array.Empty<string?>() : Parent.Segments.Append(Name).ToList();
@@ -64,7 +63,7 @@ public sealed class JsonNode : INotifyPropertyChanged
     {
         JsonValueKind.Object => $"{{ {_element.EnumerateObject().Count()} }}",
         JsonValueKind.Array => $"[ {_element.GetArrayLength()} ]",
-        JsonValueKind.String => Shorten(JsonSerializer.Serialize(_element.GetString(), Compact), 400),
+        JsonValueKind.String => Quoted(_element.GetString()!, 400),
         _ => _element.GetRawText()
     };
 
@@ -132,7 +131,7 @@ public sealed class JsonNode : INotifyPropertyChanged
     {
         if (Kind != JsonValueKind.String || InnerDocument() is not { } doc) return;
         _keepAlive(doc);
-        _children = new[] { new JsonNode(doc.RootElement, this, null, null, "$", true, _keepAlive) { IsExpanded = true } };
+        _children = new[] { new JsonNode(doc.RootElement, this, null, null, true, _keepAlive) { IsExpanded = true } };
         Raise(nameof(Children));
         Raise(nameof(CanParseInner));
         IsExpanded = true;
@@ -149,9 +148,9 @@ public sealed class JsonNode : INotifyPropertyChanged
     private IReadOnlyList<JsonNode> MakeChildren() => Kind switch
     {
         JsonValueKind.Object => _element.EnumerateObject()
-            .Select(p => new JsonNode(p.Value, this, p.Name, null, Path + JsonPaths.Member(p.Name), InsideString, _keepAlive)).ToList(),
+            .Select(p => new JsonNode(p.Value, this, p.Name, null, InsideString, _keepAlive)).ToList(),
         JsonValueKind.Array => _element.EnumerateArray()
-            .Select((v, i) => new JsonNode(v, this, null, i, $"{Path}[{i}]", InsideString, _keepAlive)).ToList(),
+            .Select((v, i) => new JsonNode(v, this, null, i, InsideString, _keepAlive)).ToList(),
         _ => Array.Empty<JsonNode>()
     };
 
@@ -161,11 +160,16 @@ public sealed class JsonNode : INotifyPropertyChanged
     {
         JsonValueKind.Object => "{…}",
         JsonValueKind.Array => "[…]",
-        JsonValueKind.String => Shorten(JsonSerializer.Serialize(e.GetString(), Compact), 30),
+        JsonValueKind.String => Quoted(e.GetString()!, 30),
         _ => e.GetRawText()
     };
 
-    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    /// <summary>The start of a text as JSON. It converts only the part that shows, because a text can have millions of characters.</summary>
+    private static string Quoted(string text, int max)
+    {
+        var json = JsonSerializer.Serialize(text.Length <= max ? text : text[..max], Compact);
+        return json.Length <= max ? json : json[..max] + "…";
+    }
 
     /// <summary>
     /// Opens all nodes, to a maximum of <paramref name="budget"/> nodes (thus, a very large document stays usable).

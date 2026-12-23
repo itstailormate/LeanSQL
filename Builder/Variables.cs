@@ -34,6 +34,8 @@ public sealed class QueryVariable
     /// value, or empty. This occurs only if the imported query does not use the variable.
     /// </summary>
     public bool IsValueLeftOut { get; set; }
+
+    public QueryVariable Clone() => (QueryVariable)MemberwiseClone();
 }
 
 /// <summary>
@@ -89,6 +91,14 @@ public sealed class VariableList
     {
         foreach (var v in Items) v.IsValueLeftOut = names.Contains(v.Name);
         LeftOutInSetup = _setupNames.Where(names.Contains).ToList();
+    }
+
+    /// <summary>Takes the variables of a different query. Only for the empty list of a new query.</summary>
+    internal void CopyFrom(VariableList other)
+    {
+        Items.AddRange(other.Items.Select(v => v.Clone()));
+        (_setup, _setupNames, LeftOutInSetup) = (other._setup, other._setupNames, other.LeftOutInSetup);
+        _earlierNames.UnionWith(other._earlierNames);
     }
 
     private HashSet<string> DeclaredBy(IEnumerable<QueryVariable> rows) =>

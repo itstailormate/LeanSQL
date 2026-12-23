@@ -19,7 +19,7 @@ public static partial class CanvasLayout
     private const double BoxWidth = 270;
     private const double ColumnGap = 90;
     private const double RowGap = 40;
-    private const double Margin = 40;
+    internal const double Margin = 40;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 

@@ -37,6 +37,8 @@ public partial class JsonPanel : UserControl
     {
         InitializeComponent();
         _pickedKeys = new PickSet<DataGridColumn>(MarkKey);
+        TextView.Options.EnableEmailHyperlinks = false; // the search for addresses is slow in a long line
+        TextView.TextArea.TextView.ElementGenerators.Add(new LongLineCut());
         Unloaded += (_, _) => FreeDocuments();
     }
 
@@ -252,8 +254,6 @@ public partial class JsonPanel : UserControl
         if ((sender as FrameworkElement)?.DataContext is JsonNode node) node.ParseInner();
     }
 
-    private void TreeItem_Selected(object sender, RoutedEventArgs e) => (e.OriginalSource as TreeViewItem)?.BringIntoView();
-
     // ───────────────────────────── find ─────────────────────────────
 
     private void FindBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -274,10 +274,21 @@ public partial class JsonPanel : UserControl
     private void NextMatch(int by = 1)
     {
         _match = (_match + by + _matches.Count) % _matches.Count;
-        var node = _matches[_match];
-        for (var p = node.Parent; p != null; p = p.Parent) p.IsExpanded = true;
-        node.IsSelected = true;
+        ShowNode(_matches[_match]);
         FindCount.Text = $"{_match + 1} of {_matches.Count:N0}";
+    }
+
+    /// <summary>Opens the tree to a value, scrolls there and selects it. The tree has no row for a value that is not on the screen.</summary>
+    private void ShowNode(JsonNode node)
+    {
+        if (Selected is { } old) old.IsSelected = false;
+        var path = new List<object>();
+        for (var n = node; n != null; n = n.Parent) path.Insert(0, n);
+        var wasExpanded = node.IsExpanded;
+        var row = VisualTree.Realize(Tree, path);
+        node.IsExpanded = wasExpanded; // Realize also opens the last item
+        node.IsSelected = true;
+        row?.BringIntoView();
     }
 
     private void ClearFind()
@@ -293,6 +304,8 @@ public partial class JsonPanel : UserControl
 
     private void Tree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
+        // The old value can be off the screen. Then it has no row that tells it. If not, it selects itself again when it comes back.
+        if (e.OldValue is JsonNode old && !ReferenceEquals(old, e.NewValue)) old.IsSelected = false;
         if (Selected is not { } node)
         {
             DetailsPane.Visibility = Visibility.Collapsed;
@@ -353,6 +366,7 @@ public partial class JsonPanel : UserControl
         ArrayGrid.ItemsSource = null;
         ArrayGrid.Columns.Clear();
         ArrayGrid.Visibility = KeysText.Visibility = table == null ? Visibility.Collapsed : Visibility.Visible;
+        _tableNote = table?.Note ?? "";
         ShowPickedKeys();
         if (table == null) return;
 
@@ -373,6 +387,7 @@ public partial class JsonPanel : UserControl
 
     private readonly PickSet<DataGridColumn> _pickedKeys;
     private readonly Dictionary<DataGridColumn, string> _keyPaths = new(); // the SQL JSON path of each column of the array table
+    private string _tableNote = ""; // which part of a large array the table shows
 
     /// <summary>Ctrl+click on a header of the array table selects that key, or removes it from the selection.</summary>
     private void ArrayGrid_MouseDown(object sender, MouseButtonEventArgs e)
@@ -394,7 +409,7 @@ public partial class JsonPanel : UserControl
     private void ShowPickedKeys()
     {
         var count = _pickedKeys.Items.Count;
-        KeysText.Text = count == 0 ? "Ctrl+click a column header to select keys" : count == 1 ? "1 key selected" : $"{count} keys selected";
+        KeysText.Text = (count == 0 ? "Ctrl+click a column header to select keys" : count == 1 ? "1 key selected" : $"{count} keys selected") + _tableNote;
         if (Selected is { } node) ShowWriteButton(node);
     }
 

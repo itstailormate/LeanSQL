@@ -44,6 +44,20 @@ public sealed class BuilderTable
     internal void RewriteCall(int part, string sql) =>
         Call = Call! with { Parts = Call.Parts.Select((p, i) => i == part ? p with { Sql = sql } : p).ToList() };
 
+    /// <summary>A copy that reads from <paramref name="block"/>, the copy of <see cref="Block"/>. Then <see cref="MapCall"/> follows.</summary>
+    internal BuilderTable CopyReading(QueryBlock? block) => new()
+    {
+        Database = Database, Schema = Schema, Name = _name, Block = block, Apply = Apply, Call = Call, Alias = Alias, Hints = Hints,
+        OwnColumns = _columns, X = X, Y = Y, Compact = Compact
+    };
+
+    /// <summary>The call then reads the columns that <paramref name="map"/> gives.</summary>
+    internal void MapCall(Func<ColumnRef, ColumnRef> map)
+    {
+        if (Call == null) return;
+        Call = Call with { Parts = Call.Parts.Select(p => p.Column is { } column ? p with { Column = map(column) } : p).ToList() };
+    }
+
     /// <summary>True if <see cref="Columns"/> is the full list. Only then can the app write the columns in place of "*".</summary>
     public bool HasAllColumns => Block?.HasAllColumns ?? _columns.Complete;
 
@@ -360,6 +374,13 @@ public sealed class QueryBlock
 
     public bool TopPercent { get; set; }
     public bool TopWithTies { get; set; }
+
+    /// <summary>Takes DISTINCT, TOP, the kept SELECT and the column names of a different block, but not its name or its items.</summary>
+    internal void CopyOptions(QueryBlock from)
+    {
+        (RawSql, RawReason, RawColumns, ColumnList) = (from.RawSql, from.RawReason, from.RawColumns, from.ColumnList);
+        (Distinct, UseTop, _topValue, TopPercent, TopWithTies) = (from.Distinct, from.UseTop, from._topValue, from.TopPercent, from.TopWithTies);
+    }
 
     /// <summary>
     /// If there is an aggregate or a HAVING filter, this is a grouped query. The query groups on
@@ -750,6 +771,15 @@ public sealed class Query
     /// Text that the builder does not change (a call, a kept SELECT, an expression) can have names without a database.
     /// </summary>
     public bool StaysInDatabase { get; init; }
+
+    /// <summary>An empty query with the same settings. The next subselect does not get a name that this query uses.</summary>
+    internal Query EmptyCopy(bool staysInDatabase) => new()
+    {
+        StaysInDatabase = staysInDatabase,
+        DefaultDatabase = staysInDatabase ? Database : DefaultDatabase,
+        DefaultTop = DefaultTop,
+        _subqueryCounter = _subqueryCounter
+    };
 
     /// <summary>
     /// Moves the query to a different database (the Database dropdown on the toolbar). All tables of the old database

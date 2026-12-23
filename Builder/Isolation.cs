@@ -16,7 +16,9 @@ public static class Isolation
     {
         // A CTE runs through its name. Thus, a recursive CTE and column names after the name also work.
         var body = block.Role == BlockRole.Cte ? $"SELECT *\nFROM {SqlGenerator.Name(block.Name!)}" : SqlGenerator.Block(q, block);
-        return $"{SqlGenerator.VariablesText(q)}{SqlGenerator.WithText(q, NeededCtes(q, block))}{body};";
+        var ctes = CtesReadBy(q, block);
+        if (block.Role == BlockRole.Cte) ctes = ctes.Append(block).ToList();
+        return $"{SqlGenerator.VariablesText(q)}{SqlGenerator.WithText(q, ctes)}{body};";
     }
 
     /// <summary>Why the block cannot run alone, in words for the user. Null if it can.</summary>
@@ -35,9 +37,9 @@ public static class Isolation
 
     /// <summary>
     /// The CTEs that the block reads, directly or through a different CTE, in the sequence of the query. All the CTEs if a SQL does
-    /// not parse.
+    /// not parse. The block itself is not in the list.
     /// </summary>
-    private static IReadOnlyList<QueryBlock> NeededCtes(Query q, QueryBlock block)
+    internal static IReadOnlyList<QueryBlock> CtesReadBy(Query q, QueryBlock block)
     {
         var usable = q.CtesUsableIn(block);
         var needed = new List<QueryBlock>();
@@ -52,8 +54,14 @@ public static class Isolation
             }
         }
         catch (ImportException) { needed = usable.ToList(); }
-        if (block.Role == BlockRole.Cte) needed.Add(block);
         return needed;
+    }
+
+    /// <summary>True for a recursive CTE. Also true if its SQL does not parse, because then the app cannot know.</summary>
+    internal static bool ReadsItself(Query q, QueryBlock cte)
+    {
+        try { return TableNames(q, cte).Contains(cte.Name!); }
+        catch (ImportException) { return true; }
     }
 
     /// <summary>The tables without a schema that a block reads.</summary>

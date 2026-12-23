@@ -59,6 +59,9 @@ public sealed class TableBox : Border
     /// <summary>"Run in isolation" for the CTE or subselect of the box. The value is true for a preview.</summary>
     public event EventHandler<bool>? RunAloneRequested;
 
+    /// <summary>"Open as its own Visual Query" for the CTE or subselect of the box.</summary>
+    public event EventHandler? OpenAsOwnRequested;
+
     /// <summary>Gives the reason why the CTE or subselect of the box cannot run alone, or null.</summary>
     public Func<string?>? WhyNotAlone { get; set; }
 
@@ -211,7 +214,8 @@ public sealed class TableBox : Border
         else if (Table.Kind != SourceKind.Table)
         {
             Add(Table.Kind == SourceKind.Cte ? "Open CTE" : "Open subselect", () => OpenRequested?.Invoke(this, EventArgs.Empty));
-            IsolationMenu.AddTo(menu, () => WhyNotAlone?.Invoke(), preview => RunAloneRequested?.Invoke(this, preview));
+            IsolationMenu.AddTo(menu, () => WhyNotAlone?.Invoke(), preview => RunAloneRequested?.Invoke(this, preview),
+                () => OpenAsOwnRequested?.Invoke(this, EventArgs.Empty));
             if (Table.Kind == SourceKind.Subquery)
             {
                 Add("Rename subselect…", () => RenameBlockRequested?.Invoke(this, EventArgs.Empty));

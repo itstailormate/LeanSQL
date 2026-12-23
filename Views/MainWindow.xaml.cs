@@ -164,6 +164,7 @@ public partial class MainWindow : Window
     {
         var tab = new QueryBuilderTab(session, query);
         tab.QueryRequested += (_, request) => OpenTab(session, request.Database, request.Sql);
+        tab.VisualQueryRequested += (_, own) => OpenBuilder(session, own);
         AddDocument(tab);
         return tab;
     }

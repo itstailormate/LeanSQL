@@ -45,6 +45,14 @@ public class JsonViewerTests
     }
 
     [Fact]
+    public void A_long_text_shows_its_start()
+    {
+        var node = Root($"{{\"file\":\"{new string('A', 100_000)}\",\"short\":\"a\\\"b\"}}", new List<JsonDocument>());
+        Assert.Equal("\"" + new string('A', 399) + "…", node.Children[0].ValueText);
+        Assert.Equal("\"a\\\"b\"", node.Children[1].ValueText);
+    }
+
+    [Fact]
     public void Find_looks_at_keys_and_values()
     {
         var keep = new List<JsonDocument>();

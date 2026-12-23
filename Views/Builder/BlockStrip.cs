@@ -27,6 +27,9 @@ public sealed class BlockStrip
     /// <summary>"Run in isolation", or its preview.</summary>
     public event EventHandler<(QueryBlock Block, bool Preview)>? RunAloneRequested;
 
+    /// <summary>"Open as its own Visual Query".</summary>
+    public event EventHandler<QueryBlock>? OpenAsOwnRequested;
+
     /// <summary>"+ Subselect": adds one to the block that the user edits (the owner puts it on the canvas).</summary>
     public event EventHandler? AddSubselectRequested;
 
@@ -209,7 +212,8 @@ public sealed class BlockStrip
         Add("Open", () => Open(block));
         if (block.Role != BlockRole.Part || query.Parts.Count > 1)
         {
-            IsolationMenu.AddTo(menu, () => Isolation.WhyNot(query, block), preview => RunAloneRequested?.Invoke(this, (block, preview)));
+            IsolationMenu.AddTo(menu, () => Isolation.WhyNot(query, block), preview => RunAloneRequested?.Invoke(this, (block, preview)),
+                () => OpenAsOwnRequested?.Invoke(this, block));
             menu.Items.Add(new Separator());
         }
         if (block.Role != BlockRole.Part) Add("Rename…", () => RenameRequested?.Invoke(this, block));
