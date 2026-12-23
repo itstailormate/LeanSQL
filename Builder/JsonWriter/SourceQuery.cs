@@ -139,15 +139,13 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
         var unnamed = column == ResultSet.NoColumnName;
         return element switch
         {
-            SelectScalarExpression { ColumnName: { } alias } => Same(alias.Value, column) || (unnamed && string.IsNullOrEmpty(alias.Value)),
+            SelectScalarExpression { ColumnName: { } alias } => alias.Value.IsSameName(column) || (unnamed && string.IsNullOrEmpty(alias.Value)),
             SelectScalarExpression { Expression: ColumnReferenceExpression { ColumnType: ColumnType.Regular } c } =>
-                unnamed || Same(c.MultiPartIdentifier.Identifiers[^1].Value, column),
+                unnamed || c.MultiPartIdentifier.Identifiers[^1].Value.IsSameName(column),
             SelectScalarExpression { Expression: ColumnReferenceExpression or ParenthesisExpression } => true, // the text does not tell the name
             _ => unnamed
         };
     }
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The names, with a number after a repeated name, and Column3 for a third column without a name.</summary>
     private static IReadOnlyList<string> UniqueNames(IReadOnlyList<string> names)

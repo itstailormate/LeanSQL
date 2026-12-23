@@ -22,26 +22,24 @@ internal static class VariableText
         IsSql(typed) || declared.Contains(typed.Trim()) ? NamesIn(typed) : Array.Empty<string>();
 
     public static bool Uses(string sql, string name) =>
-        sql.Contains(name, StringComparison.OrdinalIgnoreCase) && Tokens(sql).Any(t => Same(t.Text, name));
+        sql.Contains(name, StringComparison.OrdinalIgnoreCase) && Tokens(sql).Any(t => t.Text.IsSameName(name));
 
     public static string Rename(string sql, string from, string to)
     {
         if (!sql.Contains(from, StringComparison.OrdinalIgnoreCase)) return sql;
         var text = new StringBuilder(sql);
-        foreach (var token in Tokens(sql).Where(t => Same(t.Text, from)).OrderByDescending(t => t.Offset))
+        foreach (var token in Tokens(sql).Where(t => t.Text.IsSameName(from)).OrderByDescending(t => t.Offset))
             text.Remove(token.Offset, token.Text.Length).Insert(token.Offset, to);
         return text.ToString();
     }
 
     /// <summary>The same as <see cref="Uses"/>, for the text of a value box.</summary>
-    public static bool ValueUses(string typed, string name) => IsSql(typed) ? Uses(typed, name) : Same(typed.Trim(), name);
+    public static bool ValueUses(string typed, string name) => IsSql(typed) ? Uses(typed, name) : typed.Trim().IsSameName(name);
 
     /// <summary>The same as <see cref="Rename"/>, for the text of a value box.</summary>
     public static string RenameInValue(string typed, string from, string to) => ValueUses(typed, from) ? Rename(typed, from, to) : typed;
 
     private static bool IsSql(string typed) => typed.TrimStart().StartsWith('=');
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<TSqlParserToken> Tokens(string sql)
     {

@@ -92,7 +92,7 @@ internal static class SqlNames
         public IReadOnlyList<SqlEdit> All()
         {
             foreach (var prefix in _prefixes)
-                if (_moved.Any(t => Same(t.Schema, prefix[0].Value) && Same(t.Table, prefix[1].Value)))
+                if (_moved.Any(t => t.Schema.IsSameName(prefix[0].Value) && t.Table.IsSameName(prefix[1].Value)))
                     Insert(prefix[0].StartOffset, Database + ".");
             return _edits;
         }
@@ -156,7 +156,5 @@ internal static class SqlNames
         }
 
         private void Insert(int offset, string text) => _edits.Add(new SqlEdit(offset - start, 0, text));
-
-        private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 }

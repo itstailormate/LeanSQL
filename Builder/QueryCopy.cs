@@ -65,6 +65,7 @@ public sealed class QueryCopy
     private static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string? name, int position)
     {
         var before = to.Ctes.Count;
+        to.SkipSubselectNamesOf(from);
         var copy = new QueryCopy(to);
         copy.AddCtes(from.Ctes);
         var block = newBlock(); // after the CTEs that it reads

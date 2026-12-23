@@ -166,7 +166,7 @@ internal sealed partial class QueryImporter
             .Where(c => c.ColumnType == ColumnType.Regular && c.MultiPartIdentifier != null)
             .Select(c => c.MultiPartIdentifier.Identifiers)
             .Where(ids => ids.Count >= 2
-                ? string.Equals(ids[^2].Value, alias, StringComparison.OrdinalIgnoreCase) || string.Equals(ids[^2].Value, name, StringComparison.OrdinalIgnoreCase)
+                ? ids[^2].Value.IsSameName(alias) || ids[^2].Value.IsSameName(name)
                 : onlySource)
             .Select(ids => ids[^1].Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)

@@ -56,12 +56,12 @@ public static class SmartAssistCheck
             if (o.SchemaIdentifier == null && o.DatabaseIdentifier == null && walker.LocalNames.Contains(name)) continue;
             if (walker.LocalNames.Contains(Qualified(o))) continue;
             if (o.SchemaIdentifier?.Value is { } schemaName &&
-                (Same(schemaName, "sys") || Same(schemaName, "INFORMATION_SCHEMA"))) continue; // system views are not in the list
+                (schemaName.IsSameName("sys") || schemaName.IsSameName("INFORMATION_SCHEMA"))) continue; // system views are not in the list
 
             var db = o.DatabaseIdentifier?.Value ?? database;
             if (await objects(db) is not { } list) continue; // the result is not known
             var schema = o.SchemaIdentifier?.Value;
-            var match = list.FirstOrDefault(x => Same(x.Name, name) && (schema == null || Same(x.Schema, schema)));
+            var match = list.FirstOrDefault(x => x.Name.IsSameName(name) && (schema == null || x.Schema.IsSameName(schema)));
             if (match != null)
             {
                 known[table] = (db, match.Schema, match.Name);
@@ -111,7 +111,7 @@ public static class SmartAssistCheck
                     candidates.AddRange(await columns(at.Db, at.Schema, at.Name));
                 }
             }
-            if (candidates is not { Count: > 0 } || candidates.Any(c => Same(c.Name, name))) continue;
+            if (candidates is not { Count: > 0 } || candidates.Any(c => c.Name.IsSameName(name))) continue;
 
             var last = parts[^1];
             issues.Add(new Issue(last.StartOffset, last.FragmentLength, IssueKind.UnknownColumn,
@@ -120,8 +120,6 @@ public static class SmartAssistCheck
 
         return issues.OrderBy(i => i.Offset).ToList();
     }
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static string Qualified(SchemaObjectName o) =>
         string.Join(".", new[] { o.DatabaseIdentifier, o.SchemaIdentifier, o.BaseIdentifier }.Where(i => i != null).Select(i => i!.Value));

@@ -101,11 +101,13 @@ public sealed class VariableList
         LeftOutInSetup = _setupNames.Where(names.Contains).ToList();
     }
 
-    /// <summary>Takes the variables of a different query. Only for the empty list of a new query.</summary>
+    /// <summary>Takes the variables of a different query, in place of its own.</summary>
     internal void CopyFrom(VariableList other)
     {
+        Items.Clear();
         Items.AddRange(other.Items.Select(v => v.Clone()));
         (_setup, _setupNames, LeftOutInSetup) = (other._setup, other._setupNames, other.LeftOutInSetup);
+        _earlierNames.Clear();
         _earlierNames.UnionWith(other._earlierNames);
     }
 
@@ -171,7 +173,7 @@ public static partial class VariableRules
     {
         var type = v.Type.Trim();
         if (type.Length == 0) return "Pick or type a type.";
-        if (list.Items.Any(o => o != v && Same(o.Name, v.Name)) || list.SetupNames.Any(n => Same(n, v.Name)))
+        if (list.Items.Any(o => o != v && o.Name.IsSameName(v.Name)) || list.SetupNames.Any(n => n.IsSameName(v.Name)))
             return $"{v.Name} is declared twice.";
         if (ValueProblem(list, v) is { } problem) return problem;
         if (v.IsValueLeftOut) return LeftOutValue(v.Name);
@@ -202,10 +204,10 @@ public static partial class VariableRules
         {
             if (above.Contains(name))
             {
-                if (leftOut.Any(n => Same(n, name))) return $"Uses {name}, whose value was left out. Check it.";
+                if (leftOut.Any(n => n.IsSameName(name))) return $"Uses {name}, whose value was left out. Check it.";
                 continue;
             }
-            if (Same(name, v.Name)) return $"The value of {v.Name} uses {v.Name} itself.";
+            if (name.IsSameName(v.Name)) return $"The value of {v.Name} uses {v.Name} itself.";
             return declared.Contains(name)
                 ? $"Uses {name}, which is declared below it. Move this row down."
                 : $"Uses {name}, which isn't declared.";
@@ -215,6 +217,4 @@ public static partial class VariableRules
 
     [GeneratedRegex(@"^\s*[A-Za-z_][\w.]*\(.*\)\s*\z", RegexOptions.Singleline)]
     private static partial Regex FunctionCall();
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

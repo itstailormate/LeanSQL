@@ -366,7 +366,7 @@ public static partial class SqlGenerator
     private static string TableName(Query q, BuilderTable t)
     {
         var name = t.Schema.Length > 0 ? $"{Name(t.Schema)}.{Name(t.Name)}" : Name(t.Name);
-        if (t.Name.StartsWith('#') || string.Equals(t.Database, q.Database, StringComparison.OrdinalIgnoreCase)) return name;
+        if (t.Name.StartsWith('#') || t.Database.IsSameName(q.Database)) return name;
         return $"{Name(t.Database)}.{(t.Schema.Length > 0 ? "" : ".")}{name}"; // SalesDb..Orders: the default schema of that database
     }
 

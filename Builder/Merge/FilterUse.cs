@@ -34,7 +34,7 @@ public sealed class FilterUse : MergeUse
         if (IsOr(draft.Merged, block)) PutInBrackets(draft);
 
         var list = draft.Merged.NewSubquery(block);
-        list.Name = QueryMerge.Free($"{draft.Name} list", Added.TakenNames.Contains);
+        list.Name = NameText.Free($"{draft.Name} list", Added.TakenNames.Contains);
         block.Filters.Add(new SubqueryCondition { Column = draft.Column(choices.Pair.Target), Not = choices.Not, Subquery = list });
         var box = list.AddSource(draft.AddSubselect(list));
         var column = new ColumnRef(box, choices.Pair.Column);

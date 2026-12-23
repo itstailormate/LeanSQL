@@ -65,7 +65,7 @@ internal static class VariableImport
 
                 case SetVariableStatement { AssignmentKind: AssignmentKind.Equals, Expression: { } value, Identifier: null } set
                     when set.CursorDefinition == null:
-                    if (rows.Find(r => string.Equals(r.Name, set.Variable.Name, StringComparison.OrdinalIgnoreCase)) is not { Value: "" } target)
+                    if (rows.Find(r => r.Name.IsSameName(set.Variable.Name)) is not { Value: "" } target)
                         return null;
                     SetValue(target, value);
                     if (read.Contains(target.Name)) return null;

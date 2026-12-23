@@ -55,7 +55,7 @@ public sealed class SourceUse : MergeUse
         var sql = SqlGenerator.Block(draft.Merged, block); // before the new source
         var box = block.AddSource(_isCte ? draft.AddCte() : draft.AddSubselect(block));
         // Typed SQL in the block can use the alias of a source outside it. A new source with the same alias would hide that source.
-        box.Alias = QueryMerge.Free(box.Alias, a => AliasUse.Uses(sql, a) || block.Tables.Any(t => t != box && IsSame(t.Alias, a)));
+        box.Alias = NameText.Free(box.Alias, a => AliasUse.Uses(sql, a) || block.Tables.Any(t => t != box && t.Alias.IsSameName(a)));
         return box;
     }
 
@@ -97,7 +97,7 @@ public sealed class SourceUse : MergeUse
             var output = new OutputColumn { Ref = new ColumnRef(box, column) };
             if (!taken.Add(column))
             {
-                output.Alias = QueryMerge.Free($"{column}_{box.Alias}", n => taken.Contains(n) || show.Any(s => IsSame(s, n)));
+                output.Alias = NameText.Free($"{column}_{box.Alias}", n => taken.Contains(n) || show.Any(s => s.IsSameName(n)));
                 taken.Add(output.Alias);
                 renamed.Add($"{column} becomes {output.Alias}");
             }
@@ -131,6 +131,4 @@ public sealed class SourceUse : MergeUse
             draft.Notes.Warn($"If {draft.Name} has more than one row for the same {string.Join(" and ", columns)}, rows of {draft.Label} repeat.");
         draft.NoteCollation(choices.Pairs, "open the join and click + COLLATE");
     }
-
-    private static bool IsSame(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

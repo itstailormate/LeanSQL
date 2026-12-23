@@ -591,7 +591,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                 "The alias can't be empty or the same as another source's.");
             return;
         }
-        if (!string.Equals(table.Alias, old, StringComparison.OrdinalIgnoreCase))
+        if (!table.Alias.IsSameName(old))
             _notice = BuilderNotes.OldAlias(AliasUse.InSubselects(_query, _block, old), old);
     }
 
@@ -721,7 +721,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>The Database dropdown: the query moves to that database (and runs there).</summary>
     public Task ChangeDatabaseAsync(string database)
     {
-        if (!Results.IsRunning && !string.Equals(database, _query.Database, StringComparison.OrdinalIgnoreCase)) _query.MoveTo(database);
+        if (!Results.IsRunning && !database.IsSameName(_query.Database)) _query.MoveTo(database);
         return Task.CompletedTask;
     }
 

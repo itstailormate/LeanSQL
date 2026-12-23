@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -24,7 +23,8 @@ public sealed class SmartAssist
     private readonly Func<string> _database;
     private readonly Underlines _underlines = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private readonly Popup _popup;
+    private readonly HoverPopup _popup;
+    private Issue? _explained; // the mistake in the popup
     private readonly HashSet<string> _ignored = new(StringComparer.OrdinalIgnoreCase);
     private int _run;
 
@@ -34,8 +34,7 @@ public sealed class SmartAssist
         _session = session;
         _database = database;
         editor.TextArea.TextView.BackgroundRenderers.Add(_underlines);
-        _popup = new Popup { PlacementTarget = editor.TextArea.TextView, Placement = PlacementMode.Relative, AllowsTransparency = true, StaysOpen = true };
-        _popup.MouseLeave += (_, _) => _popup.IsOpen = false;
+        _popup = new HoverPopup(editor.TextArea.TextView);
 
         _timer.Tick += async (_, _) =>
         {
@@ -44,18 +43,14 @@ public sealed class SmartAssist
         };
         editor.Document.TextChanged += (_, _) =>
         {
-            _popup.IsOpen = false;
+            _popup.Close();
             _timer.Stop();
             _timer.Start();
         };
         editor.TextArea.TextView.MouseHover += OnMouseHover;
-        editor.TextArea.TextView.MouseHoverStopped += (_, _) =>
-        {
-            if (!_popup.IsMouseOver) _popup.IsOpen = false;
-        };
         editor.TextArea.LostKeyboardFocus += (_, _) =>
         {
-            if (!_popup.IsKeyboardFocusWithin && !_popup.IsMouseOver) _popup.IsOpen = false;
+            if (!_popup.IsMouseOver) _popup.Close();
         };
         Subscribe();
         editor.Unloaded += (_, _) => Unsubscribe();
@@ -134,12 +129,10 @@ public sealed class SmartAssist
         var offset = _editor.Document.GetOffset(position.Value.Location);
         if (_underlines.Issues.FirstOrDefault(i => offset >= i.Offset && offset <= i.Offset + i.Length) is not { } issue) return;
 
-        _popup.Child = EditorPopups.Frame(Explain(issue), new Thickness(12, 9, 12, 10));
-        var at = e.GetPosition(view);
-        _popup.HorizontalOffset = at.X - 10;
-        _popup.VerticalOffset = at.Y + 14;
-        _popup.IsOpen = true;
         e.Handled = true;
+        if (_popup.IsOpen && issue == _explained) return; // the popup must not follow a mouse that moves on the same text
+        _explained = issue;
+        _popup.Show(Explain(issue), Underlines.TextOf(issue, _editor.Document.TextLength), e.GetPosition(view));
     }
 
     /// <summary>The message, the probable fix and the buttons.</summary>
@@ -172,13 +165,13 @@ public sealed class SmartAssist
             buttons.Children.Add(MakeButton($"Use {replacement}", () =>
             {
                 _editor.Document.Replace(issue.Offset, issue.Length, replacement);
-                _popup.IsOpen = false;
+                _popup.Close();
             }));
         if (issue.Kind != IssueKind.Syntax)
             buttons.Children.Add(MakeButton("Ignore", () =>
             {
                 _ignored.Add(issue.Name);
-                _popup.IsOpen = false;
+                _popup.Close();
                 Show(_underlines.Issues.Where(i => !string.Equals(i.Name, issue.Name, StringComparison.OrdinalIgnoreCase)).ToList());
             }, "Don't underline this name again in this tab"));
         if (buttons.Children.Count > 0) panel.Children.Add(buttons);
@@ -202,6 +195,10 @@ public sealed class SmartAssist
 
         public KnownLayer Layer => KnownLayer.Selection;
 
+        /// <summary>The text with the line below it. It has one character or more, so that there is something to see.</summary>
+        public static TextSegment TextOf(Issue issue, int textLength) =>
+            new() { StartOffset = issue.Offset, Length = Math.Max(1, Math.Min(issue.Length, textLength - issue.Offset)) };
+
         public void Draw(TextView textView, DrawingContext drawingContext)
         {
             if (Issues.Count == 0 || !textView.VisualLinesValid || textView.VisualLines.Count == 0) return;
@@ -209,9 +206,8 @@ public sealed class SmartAssist
             foreach (var issue in Issues)
             {
                 if (issue.Offset > length) continue;
-                var segment = new TextSegment { StartOffset = issue.Offset, Length = Math.Max(1, Math.Min(issue.Length, length - issue.Offset)) };
                 var pen = new Pen(Theme.Brush(issue.Kind == IssueKind.Syntax ? "Lean.BusyBrush" : "Lean.ErrorBrush"), 1.2);
-                foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
+                foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, TextOf(issue, length)))
                     drawingContext.DrawGeometry(null, pen, Wave(rect));
             }
         }

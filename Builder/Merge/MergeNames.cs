@@ -51,7 +51,7 @@ internal sealed class MergeNames
     {
         var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in added.Ctes.Select(c => c.Name!).Where(_to.Contains))
-            renamed[name] = QueryMerge.Free(name, n => _to.Contains(n) || _from.Contains(n) || renamed.ContainsValue(n));
+            renamed[name] = NameText.Free(name, n => _to.Contains(n) || _from.Contains(n) || renamed.ContainsValue(n));
         return renamed;
     }
 
@@ -83,5 +83,5 @@ internal sealed class MergeNames
         StatementUses.Of(SqlImport.Parse(SqlGenerator.Generate(q))).TablesWithoutSchema.Concat(q.Ctes.Select(c => c.Name!))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private static bool HasCte(Query q, string name) => q.Ctes.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+    private static bool HasCte(Query q, string name) => q.Ctes.Any(c => c.Name.IsSameName(name));
 }

@@ -212,6 +212,35 @@ public class QueryMergeTests
         Assert.NotNull(merge.NameProblem(merge.Targets.Single(b => b.Role == BlockRole.Subquery).Name!));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Each_subselect_keeps_its_own_name(bool isCte)
+    {
+        const string ids = "(SELECT o.CustomerId FROM dbo.Orders AS o)";
+        const string isIn = "a.CustomerId IN " + ids;
+        var merge = await Merge($"SELECT a.CustomerId FROM {ids} AS a WHERE {isIn} AND {isIn} AND {isIn}",
+                                "SELECT s.CustomerId FROM (SELECT c.CustomerId FROM dbo.Customers AS c) AS s");
+        var names = Apply(merge, isCte: isCte).Query.AllBlocks().Where(b => b.Role == BlockRole.Subquery).Select(b => b.Name).ToList();
+        Assert.Equal(isCte ? 5 : 6, names.Count); // the saved positions of the boxes use these names
+        Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public async Task Each_result_starts_from_the_original_again()
+    {
+        var merge = await Merge("DECLARE @n int = 1; SELECT o.CustomerId FROM dbo.Orders AS o WHERE o.Id > @n",
+                                "DECLARE @n int = 2; SELECT c.CustomerId FROM dbo.Customers AS c WHERE c.Status = @n");
+        var (first, second) = (Apply(merge), Apply(merge));
+        var sql = Sql(second);
+        Assert.Equal(sql, Sql(first));
+
+        foreach (var variable in first.Query.Variables.Items) variable.Value = "9";
+        foreach (var table in first.Query.AllBlocks().SelectMany(b => b.Tables)) table.Alias += "9";
+        Assert.Equal(sql, Sql(second));
+        Assert.Equal(sql, Sql(Apply(merge)));
+    }
+
     [Fact]
     public async Task An_empty_query_gets_the_database_and_the_columns()
     {

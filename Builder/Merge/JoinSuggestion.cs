@@ -72,7 +72,7 @@ internal static class JoinSuggestion
     private static int Score(NamedColumn column, ColumnRef target)
     {
         // Each table can have an Id, and they do not belong together. A date in a key is usually for the history of a row.
-        if (column.Name.Equals("Id", StringComparison.OrdinalIgnoreCase) || Family(column.Type) == "date") return 0;
+        if (column.Name.IsSameName("Id") || Family(column.Type) == "date") return 0;
         if (IsKey(column.Source) || IsKey(target.Table.Column(target.Column))) return 2;
         return column.Name.EndsWith("Id", StringComparison.Ordinal) || column.Name.EndsWith("ID", StringComparison.Ordinal) ||
                column.Name.EndsWith("_id", StringComparison.Ordinal) ? 1 : 0;

@@ -48,7 +48,7 @@ public sealed class VariableRow : INotifyPropertyChanged
     }
 
     private bool IsTaken(string name) =>
-        !string.Equals(name, Model.Name, StringComparison.OrdinalIgnoreCase) && _query.Variables.Declared.Contains(name);
+        !name.IsSameName(Model.Name) && _query.Variables.Declared.Contains(name);
 
     public IReadOnlyList<string> Types => Formatting.Types;
 

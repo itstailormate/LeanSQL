@@ -14,8 +14,11 @@ internal sealed class MergeDraft
     public MergeDraft(AddedQuery added, QueryBlock selected, string name)
     {
         _added = added;
-        _copy = QueryCopy.Full(added.Target.Query, staysInDatabase: true);
-        Block = _copy.BlockOf(added.Target.BlockOf(selected));
+        // It stays in its database, because a new CTE comes before the first table, and must not move the query.
+        _copy = QueryCopy.Full(added.Pair.To, staysInDatabase: true);
+        Merged.DefaultDatabase = added.Pair.Database;
+        Merged.Variables.CopyFrom(added.Variables);
+        Block = _copy.BlockOf(selected);
         Name = name.Trim();
         Notes = new MergeNotes(added.Notes);
         var top = Query.TopLevel(Block);
@@ -31,7 +34,7 @@ internal sealed class MergeDraft
     public string Label => Merged.Label(Block);
 
     /// <summary>The column of the copy for a column of the original target.</summary>
-    public ColumnRef Column(ColumnRef selected) => _copy.ColumnOf(_added.Target.ColumnOf(selected));
+    public ColumnRef Column(ColumnRef selected) => _copy.ColumnOf(selected);
 
     public QueryBlock AddCte() => QueryCopy.AddAsCte(_added.Query, Merged, Name, _ctePosition);
     public QueryBlock AddSubselect(QueryBlock parent) => QueryCopy.AddAsSubselect(_added.Query, Merged, parent, Name, _ctePosition);

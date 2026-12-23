@@ -308,7 +308,7 @@ internal sealed partial class QueryImporter
         if (e is ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var single] })
         {
             var names = scope.Block.OutputNames();
-            var i = names.ToList().FindIndex(x => string.Equals(x, single.Value, StringComparison.OrdinalIgnoreCase));
+            var i = names.ToList().FindIndex(x => x.IsSameName(single.Value));
             if (i >= 0) return (outputs[i], null);
         }
 
@@ -369,9 +369,7 @@ internal sealed partial class QueryImporter
 
         public override void Visit(NamedTableReference node)
         {
-            if (node.SchemaObject.SchemaIdentifier == null &&
-                string.Equals(node.SchemaObject.BaseIdentifier.Value, name, StringComparison.OrdinalIgnoreCase))
-                Found = true;
+            if (node.SchemaObject.SchemaIdentifier == null && node.SchemaObject.BaseIdentifier.Value.IsSameName(name)) Found = true;
             base.Visit(node);
         }
     }

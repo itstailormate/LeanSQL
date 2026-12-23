@@ -68,13 +68,5 @@ public sealed class QueryMerge
 
     /// <summary>A free name: the title of the query without spaces.</summary>
     public string SuggestedName() =>
-        Free(string.Concat(_added.Pair.FromTitle.Where(char.IsLetterOrDigit).Take(MaxSuggestedLength)), n => NameProblem(n) != null);
-
-    /// <summary>The name, or the name with the first number that makes it free.</summary>
-    internal static string Free(string name, Func<string, bool> isTaken)
-    {
-        if (!isTaken(name)) return name;
-        for (var n = 2; ; n++)
-            if (!isTaken($"{name}{n}")) return $"{name}{n}";
-    }
+        NameText.Free(string.Concat(_added.Pair.FromTitle.Where(char.IsLetterOrDigit).Take(MaxSuggestedLength)), n => NameProblem(n) != null);
 }
