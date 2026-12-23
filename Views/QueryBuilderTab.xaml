@@ -38,6 +38,18 @@
 
                 <!-- Canvas view: the options bar and the canvas of the selected block. Flow view: the full statement. -->
                 <DockPanel x:Name="CanvasView">
+                    <!-- After "Use in another query". It goes away at the next change. -->
+                    <Border x:Name="AdditionBar" DockPanel.Dock="Top" Padding="14,6" BorderThickness="0,0,0,1" Visibility="Collapsed"
+                            Background="{DynamicResource Lean.CteBg}" BorderBrush="{DynamicResource Lean.CteBrush}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource IconButton}" Click="KeepAddition_Click"
+                                    ToolTip="Keep it, and close this message" />
+                            <Button DockPanel.Dock="Right" Content="Take it out" Style="{StaticResource SmallButton}" Margin="12,0,6,0"
+                                    Click="TakeOut_Click" ToolTip="Go back to the query as it was. This is possible until your next change." />
+                            <TextBlock x:Name="AdditionText" VerticalAlignment="Center" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Lean.TextBrush}" />
+                        </DockPanel>
+                    </Border>
                     <!-- Query options of the selected block -->
                     <Border x:Name="OptionsBar" DockPanel.Dock="Top" Padding="14,5" BorderThickness="0,0,0,1"
                             Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
@@ -122,6 +134,8 @@
                                 </StackPanel>
                                 <Button Content="Open in new query" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="OpenInQuery_Click"
                                         ToolTip="Copy the SQL into a new query tab to edit it by hand" />
+                                <Button Content="Use in another query…" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="UseInQuery_Click"
+                                        ToolTip="Add a copy of this query to another open Visual Query" />
                                 <views:RunFrame x:Name="ExecuteFrame" Margin="-3,-3,-3,-3">
                                     <views:ExecuteSplitButton x:Name="ExecuteButton" Compact="True" Description="Run the whole query here; the results show below" />
                                 </views:RunFrame>

@@ -16,8 +16,8 @@ public static partial class CanvasLayout
     public const string Signature = "/*Created with LeanSQL*/";
 
     private const string Marker = "-- LeanSQL layout: ";
-    private const double BoxWidth = 270;
-    private const double ColumnGap = 90;
+    internal const double BoxWidth = 270;
+    internal const double ColumnGap = 90;
     private const double RowGap = 40;
     internal const double Margin = 40;
 

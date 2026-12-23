@@ -30,7 +30,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 {
     private static int _counter;
 
-    private readonly Query _query;
+    private Query _query;
     private readonly Dictionary<BuilderTable, TableBox> _boxes = new();
     private readonly JoinLines _joinLines;
     private readonly Subscriptions _events = new();
@@ -85,6 +85,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _title = $"Visual Query {++_counter}";
         _query = query ?? new Query();
         _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
+        _query.Changed += OnQueryChanged;
         _block = _query.Parts[0];
         VariableSuggest.SetQuery(this, _query);
         SqlEditor.Configure(SqlView);
@@ -99,7 +100,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         {
             if (!_block.IsRaw || RawEditor.Text == _block.RawSql) return;
             _block.RawSql = RawEditor.Text;
-            Invalidate(Refresh.Sql);
+            OnSqlEdited();
             _rawColumnsTimer.Stop();
             _rawColumnsTimer.Start();
         };
@@ -118,7 +119,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
         _strip.AddApplyRequested += (_, _) => AddApply();
 
-        RightPanel.SqlChanged += (_, _) => Invalidate(Refresh.Sql);
+        RightPanel.SqlChanged += (_, _) => OnSqlEdited();
         RightPanel.OpenRequested += (_, block) => SwitchTo(block);
         RightPanel.CollationSource = async () => await Metadata.GetCollationsAsync(Session);
 
@@ -135,7 +136,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         SetUpPanes();
         Results.ErrorLineActivated += (_, line) => GoToSqlLine(line);
 
-        _query.Changed += (_, _) => Invalidate(Refresh.Structure);
         CanvasMode.IsChecked = true; // Mode_Checked draws all items
     }
 
@@ -280,6 +280,20 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     }
 
     // ───────────────────────────── model → screen ─────────────────────────────
+
+    /// <summary>The user changed the shape of the query.</summary>
+    private void OnQueryChanged(object? sender, EventArgs e)
+    {
+        ForgetAddition();
+        Invalidate(Refresh.Structure);
+    }
+
+    /// <summary>The user changed a value or a text. Only the SQL and the flow change.</summary>
+    private void OnSqlEdited()
+    {
+        ForgetAddition();
+        Invalidate(Refresh.Sql);
+    }
 
     private void Invalidate(Refresh what)
     {
@@ -449,7 +463,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (TopValueBox.Text == _block.TopValue) return;
         _block.TopValue = TopValueBox.Text;
-        Invalidate(Refresh.Sql);
+        OnSqlEdited();
     }
 
     // ───────────────────────────── canvas / flow ─────────────────────────────

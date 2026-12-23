@@ -1,0 +1,178 @@
+<Window x:Class="LeanSQL.Views.Builder.UseInQueryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+        xmlns:local="clr-namespace:LeanSQL.Views.Builder"
+        Icon="/Resources/LeanSQL.ico"
+        Width="1120" Height="760" MinWidth="860" MinHeight="520"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Lean.PanelBg}"
+        Foreground="{DynamicResource Lean.TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Quiet" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Lean.SubtleTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Close the original, cancel, add -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Lean.FooterBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                BorderThickness="0,1,0,0" Padding="20,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" Style="{StaticResource ToolButton}" MinWidth="84" IsCancel="True" />
+                    <Button x:Name="AddButton" Content="Add" Style="{StaticResource AccentToolButton}" MinWidth="84" Margin="0" Click="Add_Click" />
+                </StackPanel>
+                <CheckBox x:Name="CloseBox" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True">
+                    <TextBlock x:Name="CloseText" />
+                </CheckBox>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="400" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="1.15*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The choices -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16,20,16">
+                <StackPanel>
+                    <TextBlock Text="1 · ADD IT TO" Style="{StaticResource PanelHeading}" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Query" Style="{StaticResource FieldLabel}" />
+                        <ComboBox x:Name="TabList" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="Tab_Changed"
+                                  AutomationProperties.Name="Query to add it to" />
+                        <TextBlock Grid.Row="1" Text="In its part" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
+                        <ComboBox x:Name="BlockList" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                  SelectionChanged="Block_Changed" AutomationProperties.Name="Part of the query" />
+                        <TextBlock x:Name="ReasonText" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Quiet}" FontSize="12.5" Margin="0,10,0,0"
+                                   Foreground="{DynamicResource Lean.WarningBrush}" Visibility="Collapsed" />
+                    </Grid>
+
+                    <StackPanel x:Name="Choices">
+                        <TextBlock Text="2 · NAME IT" Style="{StaticResource PanelHeading}" Margin="0,22,0,0" />
+                        <TextBlock Style="{StaticResource Quiet}" Margin="0,4,0,8"
+                                   Text="It becomes a CTE: a step with a name at the top of the query. It is a copy, so later changes in the original don't follow." />
+                        <TextBox x:Name="NameBox" TextChanged="Name_Changed" AutomationProperties.Name="Name of the CTE" />
+                        <TextBlock x:Name="NameProblem" Style="{StaticResource Quiet}" Margin="0,4,0,0" Foreground="{DynamicResource Lean.ErrorBrush}"
+                                   Visibility="Collapsed" />
+
+                        <StackPanel x:Name="JoinPanel">
+                            <TextBlock Text="3 · JOIN IT" Style="{StaticResource PanelHeading}" Margin="0,22,0,8" />
+                            <Border HorizontalAlignment="Left" Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="LeftJoin" GroupName="useJoin" Content="Keep all rows (LEFT JOIN)" IsChecked="True"
+                                                 Style="{StaticResource Segment}" Checked="Join_Checked" />
+                                    <RadioButton x:Name="InnerJoin" GroupName="useJoin" Content="Only rows with a match (INNER JOIN)"
+                                                 Style="{StaticResource Segment}" Checked="Join_Checked" />
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl x:Name="PairList" Focusable="False" Margin="0,8,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:PairRow}">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="34" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding Columns}" SelectedItem="{Binding Column}" HorizontalAlignment="Stretch"
+                                                      FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                      AutomationProperties.Name="Column of the added query" />
+                                            <TextBlock Grid.Column="1" Text="=" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <ComboBox Grid.Column="2" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}"
+                                                      HorizontalAlignment="Stretch" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                                      AutomationProperties.Name="Column of the query that gets it" />
+                                            <Button Grid.Column="3" Content="✕" Style="{StaticResource IconButton}" HorizontalAlignment="Right"
+                                                    Click="RemovePair_Click" ToolTip="Remove these columns from the join" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button x:Name="AddPairButton" Content="+ Columns" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                                    Click="AddPair_Click" ToolTip="Add one more pair of columns that must be equal" />
+                        </StackPanel>
+
+                        <DockPanel Margin="0,22,0,4">
+                            <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource SmallButton}" Margin="4,0,0,0" Click="ClearShown_Click" />
+                            <Button DockPanel.Dock="Right" Content="Tick all" Style="{StaticResource SmallButton}" Click="TickAll_Click" />
+                            <TextBlock Text="4 · SHOW ITS COLUMNS" Style="{StaticResource PanelHeading}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock x:Name="NoColumnsText" Style="{StaticResource Quiet}" Visibility="Collapsed"
+                                   Text="LeanSQL doesn't know the columns of this query, so there is nothing to tick." />
+                        <ItemsControl x:Name="ShowList" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:ShowRow}">
+                                    <CheckBox IsChecked="{Binding Show}" MinWidth="0" Margin="0,0,16,0" ToolTip="{Binding Type}">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                          Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="1,0" />
+
+            <!-- What changes, and the SQL -->
+            <DockPanel Grid.Column="2">
+                <StackPanel DockPanel.Dock="Top" Margin="16,16,16,12">
+                    <TextBlock Text="WHAT CHANGES" Style="{StaticResource PanelHeading}" Margin="0,0,0,6" />
+                    <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="NoteList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock x:Name="Mark" DockPanel.Dock="Left" Text="✓" Width="18" Foreground="{DynamicResource Lean.GoodBrush}" />
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5" />
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                            <Setter TargetName="Mark" Property="Text" Value="!" />
+                                            <Setter TargetName="Mark" Property="FontWeight" Value="Bold" />
+                                            <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+                <Border DockPanel.Dock="Top" Padding="16,7" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource Lean.LineBrush}">
+                    <TextBlock x:Name="SqlHeading" Style="{StaticResource PanelHeading}" />
+                </Border>
+                <ae:TextEditor x:Name="SqlView" IsReadOnly="True" ShowLineNumbers="False"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13" Padding="14,8,0,0"
+                               Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

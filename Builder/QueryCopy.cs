@@ -7,16 +7,34 @@ namespace LeanSQL.Builder;
 public sealed class QueryCopy
 {
     private readonly Query _to;
+    private readonly HashSet<string> _takenNames; // of the subselects that the target has
     private readonly Dictionary<QueryBlock, QueryBlock> _blocks = new();
     private readonly Dictionary<BuilderTable, BuilderTable> _tables = new();
     private readonly Dictionary<OutputColumn, OutputColumn> _outputs = new();
 
-    private QueryCopy(Query to) => _to = to;
+    private QueryCopy(Query to)
+    {
+        _to = to;
+        _takenNames = to.AllBlocks().Where(b => b.Role == BlockRole.Subquery).Select(b => b.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The copy.</summary>
+    public Query Query => _to;
+
+    /// <summary>The block of the copy for a block of the original.</summary>
+    public QueryBlock BlockOf(QueryBlock original) => _blocks[original];
+
+    /// <summary>The column of the copy for a column of the original.</summary>
+    public ColumnRef ColumnOf(ColumnRef original) => Map(original);
 
     /// <summary>The full query, with the positions of its boxes.</summary>
-    public static Query Of(Query from)
+    public static Query Of(Query from) => Full(from, from.StaysInDatabase).Query;
+
+    /// <summary>The full query, and where its blocks and columns went.</summary>
+    /// <param name="staysInDatabase">True: the copy runs in the database of the original, also if its first table changes.</param>
+    public static QueryCopy Full(Query from, bool staysInDatabase)
     {
-        var to = from.EmptyCopy(from.StaysInDatabase);
+        var to = from.EmptyCopy(staysInDatabase);
         var copy = new QueryCopy(to);
         copy.AddCtes(from.Ctes);
         copy.AddBlock(from.Parts[0], to.Parts[0]);
@@ -27,7 +45,28 @@ public sealed class QueryCopy
         to.OrderBy.AddRange(from.OrderBy.Select(copy.Map));
         to.Suffix = from.Suffix;
         to.Variables.CopyFrom(from.Variables);
-        return to;
+        return copy;
+    }
+
+    /// <summary>
+    /// Adds the first part of <paramref name="from"/> to a different query as a CTE, with the CTEs that it reads before it. The
+    /// variables, the ORDER BY and the text after it do not come along. The names must be free.
+    /// </summary>
+    /// <param name="position">The position of the first new CTE in the list of CTEs.</param>
+    internal static QueryBlock AddAsCte(Query from, Query to, string name, int position)
+    {
+        var before = to.Ctes.Count;
+        var copy = new QueryCopy(to);
+        copy.AddCtes(from.Ctes);
+        var cte = to.AddCte();
+        copy.AddBlock(from.Parts[0], cte);
+        copy.Fill();
+        cte.Name = name;
+
+        var added = to.Ctes.Skip(before).ToList();
+        to.Ctes.RemoveRange(before, added.Count);
+        to.Ctes.InsertRange(position, added);
+        return cte;
     }
 
     /// <summary>
@@ -77,7 +116,8 @@ public sealed class QueryCopy
     private void AddBlock(QueryBlock from, QueryBlock to)
     {
         _blocks[from] = to;
-        if (to.Role != BlockRole.Part) to.Name = from.Name;
+        // A part has no name. A subselect keeps its new name if the target already has one with the old name.
+        if (from.Name is { } name && to.Role != BlockRole.Part && !(to.Role == BlockRole.Subquery && _takenNames.Contains(name))) to.Name = name;
         foreach (var sub in from.Subqueries()) AddBlock(sub, _to.NewSubquery(to));
         foreach (var table in from.Tables)
         {

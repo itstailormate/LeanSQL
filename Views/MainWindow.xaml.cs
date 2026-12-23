@@ -165,6 +165,7 @@ public partial class MainWindow : Window
         var tab = new QueryBuilderTab(session, query);
         tab.QueryRequested += (_, request) => OpenTab(session, request.Database, request.Sql);
         tab.VisualQueryRequested += (_, own) => OpenBuilder(session, own);
+        tab.UseInQueryRequested += (_, _) => UseInAnotherQuery(tab);
         AddDocument(tab);
         return tab;
     }
@@ -290,10 +291,16 @@ public partial class MainWindow : Window
     private bool CloseTab(TabItem item)
     {
         if (item.Content is not IDocumentTab doc || !doc.ConfirmClose()) return false;
+        RemoveTab(item, doc);
+        return true;
+    }
+
+    /// <summary>Closes a tab without a question.</summary>
+    private void RemoveTab(TabItem item, IDocumentTab doc)
+    {
         doc.Dispose();
         Tabs.Items.Remove(item);
         UpdateChrome();
-        return true;
     }
 
     private void NewQuery()

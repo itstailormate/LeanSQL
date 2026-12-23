@@ -1,20 +1,6 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using LeanSQL.Builder.JsonWriter;
 
 namespace LeanSQL.Views.Json;
-
-/// <summary>A row of the JSON writer. It tells the window about each change, so that the window writes the SQL again.</summary>
-public abstract class ChoiceRow(Action changed) : INotifyPropertyChanged
-{
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    protected void Changed([CallerMemberName] string name = "")
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-        changed();
-    }
-}
 
 /// <summary>A column of the result of the user, with its checkbox.</summary>
 public sealed class KeptRow(KeptColumn column, Action changed) : ChoiceRow(changed)
