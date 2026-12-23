@@ -6,8 +6,8 @@
 <dt>Makes</dt><dd>One <code>SELECT</code> statement. Visual Query does not change data.</dd>
 <dt>Related</dt><dd><a href="#visual-query-blocks">CTEs, subselects and UNION</a>, <a href="#visual-query-variables">Variables</a></dd>
 </dl>
-<figure><div class="pic wide"><div class="ui win sm">
-<div class="tb"><span class="hd">WITH</span><span class="b">+ CTE</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Main query</span><span class="b">+ Part</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span><span class="sp"></span><span class="b p">▦ Canvas</span><span class="b">⇢ Flow</span></div>
+<figure><div class="pic wide"><div class="ui win" style="zoom:.76">
+<div class="tb"><span class="hd">WITH</span><span class="b">+ CTE</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Main query</span><span class="b">+ Part</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span><span class="b">+ From another query…</span><span class="sp"></span><span class="b p">▦ Canvas</span><span class="b">⇢ Flow</span></div>
 <div style="display:grid;grid-template-columns:1fr 240px"><div>
 <div class="tb"><span class="hd">QUERY OPTIONS</span>☐ DISTINCT ☐ TOP <span class="box" style="flex:0 0 60px">100</span><span class="mk">2</span></div>
 <div class="dots" style="height:190px"><svg width="100%" height="100%" style="position:absolute" aria-hidden="true"><path d="M176 78C200 78 200 60 226 60" stroke="var(--accent)" stroke-width="2" fill="none"/></svg><span class="mk at" style="left:8px;top:8px">1</span>
@@ -17,7 +17,7 @@
 <div class="tbox" style="left:226px;top:24px"><b><span class="ac">▦</span> dbo.Customers <span class="ac" style="float:right">c</span></b><div>☐ CustomerId
 ☑ Name
 ☐ Country</div></div></div>
-<div class="tb" style="border-top:1px solid var(--line)"><span class="hd">⌄ GENERATED SQL</span><span class="mk">5</span><span class="sp"></span><span class="b">Copy</span><span class="b">Preview top 100</span><span class="b">Open in new query</span><span class="b p">▶ Execute ▾</span></div>
+<div class="tb" style="border-top:1px solid var(--line)"><span class="hd">⌄ GENERATED SQL</span><span class="mk">5</span><span class="sp"></span><span class="b">Copy</span><span class="b">Preview top 100</span><span class="b">Open in new query</span><span class="b">Use in another query…</span><span class="b p">▶ Execute ▾</span></div>
 <div class="ed"><span class="k">SELECT</span> o.OrderId, o.OrderDate, c.Name
 <span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o
 <span class="k">INNER JOIN</span> dbo.Customers <span class="k">AS</span> c <span class="k">ON</span> o.CustomerId = c.CustomerId;</div></div>
@@ -95,6 +95,7 @@
 <li>To run the full query, click <b>▶ Execute</b> or press <kbd>F5</kbd>. The results open below the SQL.</li>
 <li>To see only the first 100 rows, click <b>Preview top 100</b>.</li>
 <li>To continue in the editor, click <b>Open in new query</b>.</li>
+<li>To add the query to a different Visual Query, click <b>Use in another query…</b>. See <a href="#visual-query-reuse">Use a query in another one</a>.</li>
 </ul>
 <p>To change the database, use <b>Database</b> in the toolbar. All tables of the old database move with the query.</p>
 
@@ -116,6 +117,7 @@
 <ul>
 <li><a href="#visual-query-variables">Variables in Visual Query</a></li>
 <li><a href="#visual-query-blocks">CTEs, subselects and UNION</a></li>
+<li><a href="#visual-query-reuse">Use a query in another one</a></li>
 <li><a href="#visual-query-open-sql">Open existing SQL</a></li>
 </ul>
 </article>

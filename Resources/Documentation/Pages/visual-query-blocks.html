@@ -6,9 +6,11 @@
 <dt>Block types</dt><dd>CTE (<code>WITH</code>), part of the result (<code>UNION</code>), subselect</dd>
 <dt>Related</dt><dd><a href="#visual-query-run-part">Run one part of a query</a></dd>
 </dl>
-<figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="mk">1</span><span class="hd">WITH</span><span class="b" style="gap:6px"><span class="bdg">CTE</span>RecentOrders <span class="mu">3 cols</span></span><span class="b">+ CTE</span><span class="mk" style="margin-left:8px">2</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Part 1 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b s">UNION ALL ▾</span><span class="b">Part 2 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b">+ Part</span><span class="mk" style="margin-left:8px">3</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span></div></div></div>
-<ul class="keys"><li><span class="mk">1</span><span>CTEs. A CTE can read only the CTEs before it.</span></li><li><span class="mk">2</span><span>Parts of the result, with the operator between them.</span></li><li><span class="mk">3</span><span>Subselects and calls with APPLY.</span></li></ul></figure>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="mk">1</span><span class="hd">WITH</span><span class="b" style="gap:6px"><span class="bdg">CTE</span>RecentOrders <span class="mu">3 cols</span></span><span class="b">+ CTE</span><span class="mk" style="margin-left:8px">2</span><span class="hd">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Part 1 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b s">UNION ALL ▾</span><span class="b">Part 2 <span class="mu" style="margin-left:6px">4 cols</span></span><span class="b">+ Part</span><span class="mk" style="margin-left:8px">3</span><span class="hd">SUBSELECT</span><span class="b">+ Subselect</span><span class="b">+ Apply</span><span class="mk" style="margin-left:8px">4</span><span class="b">+ From another query…</span></div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>CTEs. A CTE can read only the CTEs before it.</span></li><li><span class="mk">2</span><span>Parts of the result, with the operator between them.</span></li><li><span class="mk">3</span><span>Subselects and calls with APPLY.</span></li><li><span class="mk">4</span><span>Adds a copy of a different Visual Query.</span></li></ul></figure>
 <p>Click a block in the strip to open its canvas. The right panel then shows the columns and filters of that block. Variables and sorting belong to the full query.</p>
+
+<p>If you already have the SELECT in a different Visual Query, do not build it again. See <a href="#visual-query-reuse">Use a query in another one</a>.</p>
 
 <h2 id="blocks-cte">Add a CTE</h2>
 <p>A CTE is a named step before the query. Use it if you want to calculate something first, or if you need the same rows more than one time.</p>
@@ -80,5 +82,6 @@ INNER JOIN RecentOrders AS ro ON ro.CustomerId = c.CustomerId;</code></pre></div
 <ul>
 <li><a href="#visual-query-basics">Build a query</a></li>
 <li><a href="#visual-query-run-part">Run one part of a query</a></li>
+<li><a href="#visual-query-reuse">Use a query in another one</a></li>
 </ul>
 </article>

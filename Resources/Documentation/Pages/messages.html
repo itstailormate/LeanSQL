@@ -19,6 +19,10 @@
 <tr><td>Every part must return as many columns as Part 1</td><td>The parts of a UNION have a different number of columns.</td><td>Add or remove columns.</td></tr>
 <tr><td>The join between … can't be written</td><td>The joins do not connect these tables correctly.</td><td>Join one of them to a different table.</td></tr>
 <tr><td>Nothing to run alone</td><td>The block needs the query around it, or it has no tables.</td><td>See <a href="#run-cannot">Run one part of a query</a>.</td></tr>
+<tr><td>There is no other Visual Query with tables for …</td><td>You clicked <b>+ From another query…</b>, but no other Visual Query is open for this server and login.</td><td>Open the query that you want to add first.</td></tr>
+<tr><td>… uses …, which depends on the database …</td><td>The added query has a function or a type that has a different meaning in the other database.</td><td>Run the two queries in the same database, or remove the function.</td></tr>
+<tr><td>A query on Azure SQL Database can't read from two databases</td><td>The two queries use different databases.</td><td>Use two queries that run in the same database.</td></tr>
+<tr><td>… ends with “FOR JSON …”. SQL Server doesn't allow that inside another query</td><td>The added query makes JSON or XML from the full result.</td><td>Remove it from the query, then try again.</td></tr>
 <tr><td>… is still used</td><td>You want to remove a variable that the query uses.</td><td>Change the places in the message first.</td></tr>
 <tr><td>Can't write a query for this result</td><td>LeanSQL does not know which query gave the result.</td><td>Run only that query, then try again.</td></tr>
 <tr><td>Couldn't read your Table Organizer</td><td>A different program uses the file.</td><td>Start LeanSQL again. Your folders are safe.</td></tr>

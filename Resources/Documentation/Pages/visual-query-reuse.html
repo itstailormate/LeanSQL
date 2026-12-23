@@ -1,0 +1,141 @@
+<article id="visual-query-reuse">
+<h1>Use a query in another one</h1>
+<p class="lead">You can add a finished Visual Query to a different one. LeanSQL copies it, joins it, and changes the names that are used two times. You do not build it again.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Visual Query: <b>Use in another query…</b> above the SQL, or <b>+ From another query…</b> in the strip</dd>
+<dt>Adds it as</dt><dd>CTE, subselect, filter or part of a <code>UNION</code></dd>
+<dt>Available from</dt><dd>LeanSQL 1.19.0</dd>
+</dl>
+
+<h2 id="reuse-steps">Add a query</h2>
+<p>This example has two open Visual Queries. One shows customers. The other one counts the late orders of each customer. The result must show each customer with the number of late orders.</p>
+<ol>
+<li>Open the query that you want to add.</li>
+<li>Click <b>Use in another query…</b> above the SQL.</li>
+<li>In <b>Query</b>, select the query that gets it. To start with an empty one, select <b>A new Visual Query</b>.</li>
+<li>In <b>In its part</b>, select the block that gets it. Usually, this is <b>Main query</b>.</li>
+<li>Select how to use it: <b>CTE</b>, <b>Subselect</b>, <b>Filter</b> or <b>UNION part</b>.</li>
+<li>Read <b>WHAT CHANGES</b> and the SQL.</li>
+<li>Click <b>Add to …</b> at the bottom of the window.</li>
+</ol>
+<figure><div class="pic wide"><div class="ui win" style="zoom:.82;min-width:880px">
+<div class="tb" style="background:var(--chrome)"><b>Use Visual Query 2 (SalesDb) in another query</b></div>
+<div style="display:grid;grid-template-columns:1fr 1.1fr">
+<div style="padding:14px 18px;background:var(--panel);border-right:1px solid var(--line)">
+<div class="hd"><span class="mk">1</span>1 · ADD IT TO</div>
+<div class="r" style="margin-top:8px"><span class="mu" style="width:80px">Query</span><span class="box">Visual Query 1 · Customers · SalesDb <span class="mu">⌄</span></span></div>
+<div class="r"><span class="mu" style="width:80px">In its part</span><span class="box">Main query <span class="mu">⌄</span></span></div>
+<div class="hd" style="margin-top:18px"><span class="mk">2</span>2 · USE IT AS</div>
+<div style="display:flex;gap:4px;margin-top:8px"><span class="b p">CTE</span><span class="b">Subselect</span><span class="b">Filter</span><span class="b">UNION part</span></div>
+<div class="u">A step with a name at the top of the query. Other parts can use it too. It is a copy, so later changes in the original don't follow.</div>
+<div class="r" style="margin-top:8px"><span class="mu" style="width:80px">Name</span><span class="box">Late</span></div>
+<div class="hd" style="margin-top:18px"><span class="mk">3</span>3 · JOIN IT</div>
+<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px"><span class="b p">Keep all rows (LEFT JOIN)</span><span class="b">Only rows with a match (INNER JOIN)</span></div>
+<div class="r" style="margin-top:8px"><span class="box m">CustomerId <span class="mu">⌄</span></span>=<span class="box m">c.CustomerId <span class="mu">⌄</span></span><span class="ib">✕</span></div>
+<div class="hd" style="margin-top:18px"><span class="mk">4</span>4 · SHOW ITS COLUMNS</div>
+<div style="margin-top:8px">☐ CustomerId &nbsp; ☑ LateOrders</div></div>
+<div><div style="padding:14px 16px"><div class="hd"><span class="mk">5</span>WHAT CHANGES</div>
+<div style="margin-top:8px"><b style="color:var(--warn)">!</b>&nbsp; The sort of Visual Query 2 is left out. SQL Server doesn't allow ORDER BY in a CTE, subselect or UNION part without TOP. Sort in Visual Query 1 instead.</div></div>
+<div class="tb" style="border-top:1px solid var(--line)"><span class="hd">SQL OF VISUAL QUERY 1, AFTER ADDING</span></div>
+<div class="ed"><span class="k">WITH</span> Late <span class="k">AS</span> (
+    <span class="k">SELECT</span> o.CustomerId,
+           <span class="f">COUNT</span>(o.OrderId) <span class="k">AS</span> LateOrders
+    <span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o
+    <span class="k">WHERE</span> o.ShippedDate &gt; o.DueDate
+    <span class="k">GROUP BY</span> o.CustomerId
+)
+<span class="k">SELECT</span> c.Name,
+       l.LateOrders
+<span class="k">FROM</span> dbo.Customers <span class="k">AS</span> c
+<span class="k">LEFT JOIN</span> Late <span class="k">AS</span> l
+        <span class="k">ON</span> l.CustomerId = c.CustomerId;</div></div></div>
+<div class="tb" style="border-top:1px solid var(--line);border-bottom:0">☐ Close Visual Query 2 after adding<span class="sp"></span><span class="b">Cancel</span><span class="b p">Add to Visual Query 1</span></div></div></div>
+<ul class="keys"><li><span class="mk">1</span><span>The query that gets the copy, and the block in it.</span></li><li><span class="mk">2</span><span>What the copy becomes, and its name.</span></li><li><span class="mk">3</span><span>How it joins. LeanSQL suggests columns that belong together.</span></li><li><span class="mk">4</span><span>The columns that the other query shows.</span></li><li><span class="mk">5</span><span>All changes that LeanSQL makes, and the complete SQL.</span></li></ul></figure>
+<p>You can also start from the other side. In the query that gets the copy, click <b>+ From another query…</b> in the strip. The same window opens.</p>
+<div class="note"><b>It is a copy</b><p>If you change the first query later, the copy does not change. If you do not need the first query again, select “Close … after adding” at the bottom of the window.</p></div>
+<p>The two queries must use the same server and the same login. They can use different databases.</p>
+
+<h2 id="reuse-as">Select how to use it</h2>
+<div class="scroll"><table><thead><tr><th>Use it as</th><th>Select it if</th><th>Result</th></tr></thead><tbody>
+<tr><td>CTE</td><td>You want to see its columns, and give the step a clear name. Start with this if you are not sure.</td><td><code>WITH Late AS (…)</code> and a box</td></tr>
+<tr><td>Subselect</td><td>You want to see its columns, and you need it in one place only.</td><td><code>(…) AS l</code> in <code>FROM</code>, and a box</td></tr>
+<tr><td>Filter</td><td>You do not need its columns. It only decides which rows stay.</td><td><code>IN (…)</code> or <code>NOT IN (…)</code> in <code>WHERE</code></td></tr>
+<tr><td>UNION part</td><td>It has the same columns, and you want its rows below the other rows.</td><td>One more part of the result</td></tr>
+</tbody></table></div>
+<p>If a choice is not possible, it is grey. Point to it to see the reason.</p>
+
+<h2 id="reuse-join">CTE or subselect: join it</h2>
+<ol>
+<li>Select <b>Keep all rows (LEFT JOIN)</b> or <b>Only rows with a match (INNER JOIN)</b>.</li>
+<li>Examine the columns that must be equal. To add a pair, click <b>+ Columns</b>. To remove a pair, click <b>✕</b>.</li>
+<li>Select the columns to show.</li>
+</ol>
+<p>LeanSQL suggests a pair only if the names are equal and the columns look like a key. If it suggests nothing, select the columns yourself. Without a pair, each row is combined with each row.</p>
+<div class="note caution"><b>Rows can repeat</b><p>If the added query has more than one row for a customer, that customer shows more than one time. LeanSQL warns you if this can occur. Group the added query by the join column, or use it as a filter.</p></div>
+
+<h2 id="reuse-filter">Filter: keep or remove rows</h2>
+<p>Select a column of each query, then <b>is in</b> or <b>is not in</b>. A filter adds no columns, and no row repeats.</p>
+<div class="sql"><pre><code>SELECT c.Name
+FROM dbo.Customers AS c
+WHERE c.CustomerId NOT IN (
+    SELECT l.CustomerId
+    FROM (
+        SELECT o.CustomerId,
+               COUNT(o.OrderId) AS LateOrders
+        FROM dbo.Orders AS o
+        WHERE o.ShippedDate &gt; o.DueDate
+        GROUP BY o.CustomerId
+    ) AS l
+    WHERE l.CustomerId IS NOT NULL
+);</code></pre></div>
+<ul>
+<li><b>Empty values in the list:</b> with one <code>NULL</code> in the list, <code>NOT IN</code> returns no rows. LeanSQL adds <code>IS NOT NULL</code> to prevent this.</li>
+<li><b>Empty values in your column:</b> with <b>is not in</b>, rows with <code>NULL</code> in the column do not show. LeanSQL warns you.</li>
+<li><b>Filters with <code>OR</code>:</b> LeanSQL puts the old filters in brackets, so that the new filter applies to all rows.</li>
+</ul>
+<p>The new filter is in the right panel, in <b>FILTERS (WHERE)</b>. To see the added query, click <b>SUB · Open subselect ▸</b>.</p>
+
+<h2 id="reuse-union">UNION part: combine the rows</h2>
+<p>Select <code>UNION ALL</code>, <code>UNION</code>, <code>EXCEPT</code> or <code>INTERSECT</code>. The table in <a href="#blocks-union">Combine parts with UNION</a> shows the difference.</p>
+<ul>
+<li>The two queries must have the same number of columns.</li>
+<li>SQL Server combines the columns by position, not by name. The window shows the pairs. The mark <b>!</b> shows types that do not fit together.</li>
+<li>The names of the columns come from Part 1.</li>
+<li>The sort applies to the full result. A sort by a column that the result does not show is not possible, so LeanSQL leaves it out.</li>
+</ul>
+
+<h2 id="reuse-changes">What LeanSQL changes</h2>
+<p>LeanSQL makes these changes if they are necessary. <b>WHAT CHANGES</b> shows them before you add the query.</p>
+<div class="scroll"><table><thead><tr><th>Situation</th><th>Change</th></tr></thead><tbody>
+<tr><td>The two queries have the same variable with the same value</td><td>They share it.</td></tr>
+<tr><td>The two queries have a variable with the same name, but a different value or type</td><td>The added one gets a new name, for example <code>@from2</code>.</td></tr>
+<tr><td>The two queries have a CTE with the same name</td><td>The added one gets a new name, for example <code>src2</code>. SQL that you typed uses the new name too.</td></tr>
+<tr><td>The queries run in different databases</td><td>The tables get the name of their database, for example <code>SalesDb.dbo.Orders</code>.</td></tr>
+<tr><td>The added query has a sort, but no <code>TOP</code></td><td>The sort is left out. SQL Server does not allow it inside a query.</td></tr>
+<tr><td>The added query has <code>OPTION (…)</code></td><td>It is left out. It can only be at the end of the full query.</td></tr>
+<tr><td>The added query has <code>UNION</code> parts, <code>OFFSET</code>, or <code>TOP</code> with a sort</td><td>It is added as SQL text. You can edit it as SQL, but not in the canvas view.</td></tr>
+</tbody></table></div>
+
+<h2 id="reuse-undo">Take it out again</h2>
+<p>After you add a query, a bar above the canvas shows its name. Click <b>Take it out</b> to go back to the query as it was. If LeanSQL closed the added query, it opens again.</p>
+<p>The bar goes away when you make the next change. After that, remove the box, the filter or the part yourself.</p>
+
+<h2 id="reuse-own">Open a block as its own query</h2>
+<p>You can also go the other way. Right-click a CTE, a subselect or a part, then click <b>Open as its own Visual Query</b>. A new tab opens with a copy of the block, and with the variables and CTEs that it needs. The first query does not change.</p>
+
+<h2 id="reuse-limits">Limitations</h2>
+<ul>
+<li>A filter compares one column of each query. For more columns, use a CTE with <b>INNER JOIN</b>, or a filter with <code>EXISTS</code>.</li>
+<li>A query with <code>FOR JSON</code> or <code>FOR XML</code> cannot be added.</li>
+<li>Azure SQL Database cannot read two databases in one query.</li>
+<li>A query that depends on its database, for example with <code>DB_NAME()</code> or <code>OBJECT_ID()</code>, cannot go to a query in a different database.</li>
+<li>A <code>UNION</code> part is not possible if the other query uses <code>OFFSET</code>, or <code>TOP</code> with a sort. It would then return different rows.</li>
+</ul>
+
+<h2 id="reuse-related">Related pages</h2>
+<ul>
+<li><a href="#visual-query-blocks">CTEs, subselects and UNION</a></li>
+<li><a href="#visual-query-run-part">Run one part of a query</a></li>
+<li><a href="#visual-query-variables">Variables</a></li>
+</ul>
+</article>
