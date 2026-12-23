@@ -38,18 +38,18 @@ public static partial class SqlImport
         var (setters, statement) = ParseScript(sql);
         var cteNames = statement.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value) ?? Array.Empty<string>();
         var columns = await CatalogAsync(statement, database, cteNames, columnsOf);
-        var variables = VariableImport.Read(sql, setters);
         var used = setters.Append(statement).SelectMany(s => StatementUses.Of(s).Variables).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         // All variables count as declared, because the query gets a row for each variable that its SQL does not declare.
         var result = new QueryImporter(sql, database, columns, variables: used.ToHashSet(StringComparer.OrdinalIgnoreCase)).Run(statement);
+        var variables = result.Query.Variables;
+        VariableImport.Read(variables, sql, setters);
         VariableImport.AddUndeclared(variables, used, name => VariableUses.TypeFor(result.Query, name));
-        result.Query.Variables.Setup = variables.Setup;
-        result.Query.Variables.Items.AddRange(variables.Items);
-        result.Query.Variables.LeftOut.UnionWith(script.LeftOutValues);
+        variables.MarkLeftOut(script.LeftOutValues);
         CanvasLayout.Apply(result.Query, result.Query.AllBlocks(), CanvasLayout.Read(sql));
-        return new ImportResult(result.Query, variables.Setup.Length == 0 ? result.Notes : result.Notes.Prepend(SetupNote).ToList())
+        return result with
         {
+            Notes = variables.Setup.Length == 0 ? result.Notes : result.Notes.Prepend(SetupNote).ToList(),
             LeftOut = script.LeftOutStatements
         };
     }

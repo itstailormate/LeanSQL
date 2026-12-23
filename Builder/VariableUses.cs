@@ -22,19 +22,8 @@ public static class VariableUses
     {
         var used = Slots(q).Where(s => Uses(s, variable.Name)).ToList();
         foreach (var slot in used) slot.Write(Renamed(slot, variable.Name, name));
-        if (q.Variables.LeftOut.Remove(variable.Name)) q.Variables.LeftOut.Add(name);
         variable.Name = name;
         return used.Count > 0;
-    }
-
-    /// <summary>What is wrong with the setup SQL, in words for the user. Null if there is nothing wrong.</summary>
-    public static string? SetupProblem(Query q)
-    {
-        var problems = q.Variables.RemovedNames.Select(name => (Name: name, Places: Of(q, name))).Where(r => r.Places.Count > 0)
-            .Select(r => $"{r.Name} is still used ({string.Join(", ", r.Places)}), but it isn't declared any more.")
-            .Concat(q.Variables.SetupNames.Where(q.Variables.LeftOut.Contains)
-                .Select(name => $"Your script gives {name} its value in a part that was left out. Check the value.")).ToList();
-        return problems.Count == 0 ? null : string.Join("\n", problems);
     }
 
     /// <summary>

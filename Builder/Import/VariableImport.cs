@@ -6,15 +6,13 @@ namespace LeanSQL.Builder.Import;
 internal static class VariableImport
 {
     /// <summary>
-    /// Makes one row for each variable. If that is not possible without a change of the meaning, all the statements stay as written
+    /// Fills an empty list. Makes one row for each variable. If that is not possible without a change of the meaning, all the statements stay as written
     /// in <see cref="VariableList.Setup"/>.
     /// </summary>
-    public static VariableList Read(string sql, IReadOnlyList<TSqlStatement> statements)
+    public static void Read(VariableList list, string sql, IReadOnlyList<TSqlStatement> statements)
     {
-        var list = new VariableList();
         if (Rows(sql, statements) is { } rows) list.Items.AddRange(rows);
         else list.Setup = string.Join("\n", statements.Select(s => VariableStatements.Text(sql, s)));
-        return list;
     }
 
     /// <summary>
@@ -24,7 +22,7 @@ internal static class VariableImport
     public static void AddUndeclared(VariableList list, IEnumerable<string> used, Func<string, string> typeOf)
     {
         // In setup SQL, a variable that is used but not declared needs its DECLARE in that SQL. A row comes too late.
-        var declared = list.Setup.Length > 0 ? DeclaredIn(list.Setup) : list.Names;
+        var declared = list.Setup.Length > 0 ? DeclaredIn(list.Setup) : list.Declared;
         foreach (var name in used.Where(n => !declared.Contains(n)).Reverse().ToList())
         {
             if (list.Setup.Length > 0 && VariableText.Uses(list.Setup, name)) list.Setup = $"DECLARE {name} {typeOf(name)};\n{list.Setup}";

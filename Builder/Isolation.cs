@@ -33,30 +33,30 @@ public static class Isolation
         return null;
     }
 
-    /// <summary>The CTEs that the block reads, directly or through a different CTE, in the sequence of the query.</summary>
+    /// <summary>
+    /// The CTEs that the block reads, directly or through a different CTE, in the sequence of the query. All the CTEs if a SQL does
+    /// not parse.
+    /// </summary>
     private static IReadOnlyList<QueryBlock> NeededCtes(Query q, QueryBlock block)
     {
-        var needed = new List<QueryBlock>();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usable = q.CtesUsableIn(block);
-        if (block.Role == BlockRole.Cte) needed.Add(block);
-        if (!AddNames(q, block, names)) return usable.Concat(needed).ToList();
-
-        // From the last CTE to the first, because a CTE can read only the CTEs before it.
-        foreach (var cte in usable.Reverse())
+        var needed = new List<QueryBlock>();
+        try
         {
-            if (!names.Contains(cte.Name!)) continue;
-            needed.Insert(0, cte);
-            if (!AddNames(q, cte, names)) return usable.Concat(needed.Where(b => b == block)).ToList();
+            var names = TableNames(q, block);
+            // From the last CTE to the first, because a CTE can read only the CTEs before it.
+            foreach (var cte in usable.Reverse().Where(c => names.Contains(c.Name!)))
+            {
+                needed.Insert(0, cte);
+                names.UnionWith(TableNames(q, cte));
+            }
         }
+        catch (ImportException) { needed = usable.ToList(); }
+        if (block.Role == BlockRole.Cte) needed.Add(block);
         return needed;
     }
 
-    /// <summary>Adds the tables without a schema that a block reads. False if its SQL does not parse: then all the CTEs stay.</summary>
-    private static bool AddNames(Query q, QueryBlock block, HashSet<string> names)
-    {
-        try { names.UnionWith(StatementUses.Of(SqlImport.Parse(SqlGenerator.Block(q, block))).TablesWithoutSchema); }
-        catch (ImportException) { return false; }
-        return true;
-    }
+    /// <summary>The tables without a schema that a block reads.</summary>
+    private static HashSet<string> TableNames(Query q, QueryBlock block) =>
+        StatementUses.Of(SqlImport.Parse(SqlGenerator.Block(q, block))).TablesWithoutSchema;
 }

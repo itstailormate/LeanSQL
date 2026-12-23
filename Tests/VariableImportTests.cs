@@ -202,8 +202,18 @@ public class VariableImportTests
         Assert.Equal("Uses @a, whose value was left out. Check it.", VariableRules.Problem(query.Variables, b));
         VariableUses.Rename(query, a, "@max");
         Assert.Contains("@max its value", VariableRules.Problem(query.Variables, a));
-        query.Variables.LeftOut.Remove("@max");
+        a.IsValueLeftOut = false;
         Assert.Null(VariableRules.Problem(query.Variables, b));
+    }
+
+    [Fact]
+    public async Task An_edit_of_the_setup_sql_removes_the_warning()
+    {
+        var script = "DECLARE @a int = 1; SET @a = 2; SELECT @a = MAX(Id) FROM dbo.Orders; " + Select;
+        var query = (await SqlImport.ImportAsync(SqlImport.QueryAt(script, script.Length, 0), "Shop", Check.Columns)).Query;
+        Assert.Equal("Your script gives @a its value in a part that was left out. Check the value.", VariableRules.SetupProblem(query));
+        query.Variables.Setup = "DECLARE @a int = 3;";
+        Assert.Null(VariableRules.SetupProblem(query));
     }
 
     [Theory]

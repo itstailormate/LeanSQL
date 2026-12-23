@@ -698,13 +698,15 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>Runs the full query (F5 / ▶ Execute). The results show below the SQL.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal) => RunHereAsync(UserSql(), mode);
 
-
     /// <summary>The Database dropdown: the query moves to that database (and runs there).</summary>
     public Task ChangeDatabaseAsync(string database)
     {
         if (!Results.IsRunning && !string.Equals(database, _query.Database, StringComparison.OrdinalIgnoreCase)) _query.MoveTo(database);
         return Task.CompletedTask;
     }
+
+    /// <summary>The SQL of the last run, as the user sees it.</summary>
+    private string _ranSql = "";
 
     /// <summary>
     /// Runs in the database of the query (the database of the first table). Thus, the SQL has the meaning that the
@@ -717,8 +719,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         var script = mode == RunMode.Preview ? SqlGenerator.ForPreview(_query, sql) : sql;
         return Results.RunAsync(script, database: _query.Database, mode: mode, alone: alone);
     }
-
-    private string _ranSql = "";
 
     // ───────────────────────────── panes ─────────────────────────────
 

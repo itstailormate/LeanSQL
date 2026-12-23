@@ -142,15 +142,15 @@ public class VariableSqlTests
     {
         _query.Variables.Setup = "DECLARE @c nchar(2) = N'HU'";
         Assert.Equal("o.Country = @c", Where(CompareOp.Equal, "@c"));
-        Assert.Null(VariableUses.SetupProblem(_query));
+        Assert.Null(VariableRules.SetupProblem(_query));
 
         _query.Variables.Setup = "DECLARE @cc nchar(2) = N'HU'";
         Assert.Equal("o.Country = @c", Where(CompareOp.Equal, "@c")); // SQL Server tells that it is not declared
-        Assert.Equal("@c is still used (WHERE of Main query), but it isn't declared any more.", VariableUses.SetupProblem(_query));
+        Assert.Equal("@c is still used (WHERE of Main query), but it isn't declared any more.", VariableRules.SetupProblem(_query));
         Assert.Equal(new[] { "@cc" }, VariableChoices.Of(_query.Variables).Select(v => v.Name));
 
         Declare("@c", "nchar(2)", "DK");
-        Assert.Null(VariableUses.SetupProblem(_query));
+        Assert.Null(VariableRules.SetupProblem(_query));
     }
 
     [Fact]

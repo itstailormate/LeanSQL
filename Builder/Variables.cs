@@ -28,6 +28,12 @@ public sealed class QueryVariable
 
     /// <summary>The imported SQL used the variable but did not declare it. Thus, the type is a guess.</summary>
     public bool IsUndeclared { get; set; }
+
+    /// <summary>
+    /// The script gave the variable its value in a part that the import could not take along. Thus, the value here is an earlier
+    /// value, or empty. This occurs only if the imported query does not use the variable.
+    /// </summary>
+    public bool IsValueLeftOut { get; set; }
 }
 
 /// <summary>
@@ -53,6 +59,7 @@ public sealed class VariableList
             _earlierNames.UnionWith(_setupNames);
             _setup = value;
             _setupNames = VariableText.NamesIn(value);
+            LeftOutInSetup = Array.Empty<string>(); // the user looked at it
         }
     }
 
@@ -74,11 +81,15 @@ public sealed class VariableList
     /// <summary>The names that the setup SQL does not have now, and that no row declares.</summary>
     public IReadOnlyList<string> RemovedNames => _earlierNames.Except(Declared, StringComparer.OrdinalIgnoreCase).ToList();
 
-    /// <summary>
-    /// Variables whose value the import could not take along, because the query does not use them and their value needs a different
-    /// part of the script. If the user starts to use such a variable, its value is not the value of the script.
-    /// </summary>
-    public HashSet<string> LeftOut { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The same as <see cref="QueryVariable.IsValueLeftOut"/>, for the variables of the setup SQL.</summary>
+    public IReadOnlyList<string> LeftOutInSetup { get; private set; } = Array.Empty<string>();
+
+    /// <summary>Marks the variables whose value the import could not take along.</summary>
+    public void MarkLeftOut(IReadOnlySet<string> names)
+    {
+        foreach (var v in Items) v.IsValueLeftOut = names.Contains(v.Name);
+        LeftOutInSetup = _setupNames.Where(names.Contains).ToList();
+    }
 
     private HashSet<string> DeclaredBy(IEnumerable<QueryVariable> rows) =>
         _setupNames.Concat(rows.Select(v => v.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +110,8 @@ public sealed class VariableList
 
     private string Declaration(QueryVariable v)
     {
-        var value = v.Value.Trim().Length == 0 ? "" : " = " + TypedValue.ForColumn(v.MarkedValue, v.Type, variables: WithEarlier(DeclaredBy(Items.TakeWhile(i => i != v))));
+        var names = WithEarlier(DeclaredBy(Items.TakeWhile(i => i != v)));
+        var value = v.Value.Trim().Length == 0 ? "" : " = " + TypedValue.ForColumn(v.MarkedValue, v.Type, variables: names);
         return $"DECLARE {v.Name} {v.Type.Trim()}{value};";
     }
 
@@ -144,20 +156,35 @@ public static partial class VariableRules
         if (list.Items.Any(o => o != v && Same(o.Name, v.Name)) || list.SetupNames.Any(n => Same(n, v.Name)))
             return $"{v.Name} is declared twice.";
         if (ValueProblem(list, v) is { } problem) return problem;
-        if (list.LeftOut.Contains(v.Name)) return $"Your script gives {v.Name} its value in a part that was left out. Check the value.";
-        if (!type.Contains('(') && NeedLength.Contains(TypedValue.BaseType(type))) return $"{type} without a length keeps only 1 character. Type a length, for example {type}(100).";
+        if (v.IsValueLeftOut) return LeftOutValue(v.Name);
+        if (!type.Contains('(') && NeedLength.Contains(TypedValue.BaseType(type)))
+            return $"{type} without a length keeps only 1 character. Type a length, for example {type}(100).";
         return v.IsUndeclared ? "Not declared in your SQL: check the type." : null;
     }
+
+    /// <summary>What is wrong with the setup SQL, one line for each variable. Null if there is nothing wrong.</summary>
+    public static string? SetupProblem(Query q)
+    {
+        var undeclared = from name in q.Variables.RemovedNames
+                         let places = VariableUses.Of(q, name)
+                         where places.Count > 0
+                         select $"{name} is still used ({string.Join(", ", places)}), but it isn't declared any more.";
+        var problems = undeclared.Concat(q.Variables.LeftOutInSetup.Select(LeftOutValue)).ToList();
+        return problems.Count == 0 ? null : string.Join("\n", problems);
+    }
+
+    private static string LeftOutValue(string name) => $"Your script gives {name} its value in a part that was left out. Check the value.";
 
     private static string? ValueProblem(VariableList list, QueryVariable v)
     {
         var above = list.DeclaredAbove(v);
         var declared = list.Declared;
+        var leftOut = list.Items.Where(i => i.IsValueLeftOut).Select(i => i.Name).Concat(list.LeftOutInSetup).ToList();
         foreach (var name in VariableText.NamesInValue(v.MarkedValue, list.Names))
         {
             if (above.Contains(name))
             {
-                if (list.LeftOut.Contains(name)) return $"Uses {name}, whose value was left out. Check it.";
+                if (leftOut.Any(n => Same(n, name))) return $"Uses {name}, whose value was left out. Check it.";
                 continue;
             }
             if (Same(name, v.Name)) return $"The value of {v.Name} uses {v.Name} itself.";

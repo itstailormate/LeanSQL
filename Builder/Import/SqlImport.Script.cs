@@ -7,7 +7,7 @@ namespace LeanSQL.Builder.Import;
 public sealed record ScriptQuery(string Sql)
 {
     /// <summary>The variables that the query does not use, and whose value needs a part of the script that is not in the SQL.</summary>
-    public IReadOnlyCollection<string> LeftOutValues { get; init; } = Array.Empty<string>();
+    public IReadOnlySet<string> LeftOutValues { get; init; } = new HashSet<string>();
 
     /// <summary>Statements that can change the result, and that a Visual Query cannot hold (SET DATEFORMAT dmy).</summary>
     public IReadOnlyList<string> LeftOutStatements { get; init; } = Array.Empty<string>();
@@ -21,6 +21,9 @@ public static partial class SqlImport
     {
         public bool SetsVariables => VariableStatements.SetsVariables(Statement);
         public bool IsQuery => Statement is SelectStatement && !SetsVariables;
+
+        /// <summary>The text without a semicolon at the end.</summary>
+        public string Bare => Text.TrimEnd().TrimEnd(';');
     }
 
     /// <summary>
@@ -133,48 +136,46 @@ public static partial class SqlImport
         var tableVariable = uses.TableVariable;
         var kept = new List<Piece>();
         var leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var setLater = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // by a statement that stays
+        var hasFinalValue = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // a later statement sets these variables
 
         // From the last statement to the first: a value can need the variables that an earlier statement sets.
         foreach (var piece in above.Reverse())
         {
             var set = VariableStatements.SetIn(piece.Statement);
-            var isNeeded = set.Overlaps(needed);
-            if (!piece.SetsVariables)
+            var final = set.Where(hasFinalValue.Add).ToList();
+            var own = StatementUses.Of(piece.Statement);
+            if (set.Overlaps(needed))
             {
                 // IF, WHILE, EXEC or UPDATE gives the variable its value. The query cannot include such a statement.
-                if (isNeeded) throw new ImportException(VariableStatements.DependsOnEarlier);
-                leftOut.UnionWith(set.Except(setLater, StringComparer.OrdinalIgnoreCase));
-                continue;
-            }
-
-            var own = StatementUses.Of(piece.Statement);
-            if (isNeeded)
-            {
+                if (!piece.SetsVariables) throw new ImportException(VariableStatements.DependsOnEarlier);
                 needed.UnionWith(own.Variables);
                 earlier |= own.EarlierStatement;
                 tableVariable |= own.TableVariable;
             }
-            // A variable that the query does not use keeps its row. But do not run a SELECT for it, or read an earlier statement.
-            else if (piece.Statement is not DeclareVariableStatement && (piece.Statement is SelectStatement || own.EarlierStatement))
+            else if (!KeepsUnused(piece.Statement, own))
             {
-                leftOut.UnionWith(set.Except(setLater, StringComparer.OrdinalIgnoreCase));
+                leftOut.UnionWith(final);
                 continue;
             }
-            setLater.UnionWith(set);
             kept.Insert(0, piece);
         }
 
         if (earlier) throw new ImportException(VariableStatements.DependsOnEarlier);
         if (tableVariable) throw new ImportException("The query reads a table variable, which exists only while its own script runs.");
         var setters = kept.Count == 0 ? ""
-            : kept[0].Leading + string.Join("\n", kept.Select(p => p.Text.TrimEnd().TrimEnd(';') + ";")) + "\n";
+            : kept[0].Leading + string.Join("\n", kept.Select(p => p.Bare + ";")) + "\n";
         return new ScriptQuery(setters + query.Leading + query.Text)
         {
             LeftOutValues = leftOut,
-            LeftOutStatements = above.Where(ChangesResults).Select(p => p.Text.TrimEnd().TrimEnd(';')).Distinct().ToList()
+            LeftOutStatements = above.Where(ChangesResults).Select(p => p.Bare).Distinct().ToList()
         };
     }
+
+    /// <summary>
+    /// A variable that the query does not use keeps its row. But the app does not run a SELECT for it, or read an earlier statement.
+    /// </summary>
+    private static bool KeepsUnused(TSqlStatement statement, StatementUses uses) =>
+        statement is DeclareVariableStatement || (statement is SetVariableStatement && !uses.EarlierStatement);
 
     /// <summary>SET DATEFORMAT, DATEFIRST and LANGUAGE change how SQL Server reads a date. SET ROWCOUNT limits the rows.</summary>
     private static bool ChangesResults(Piece piece) =>

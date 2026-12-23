@@ -72,7 +72,7 @@ public sealed class VariableRow : INotifyPropertyChanged
         {
             _nameProblem = null;
             Model.Value = value ?? "";
-            _query.Variables.LeftOut.Remove(Model.Name); // the user looked at it
+            Model.IsValueLeftOut = false; // the user looked at it
             _changed();
         }
     }

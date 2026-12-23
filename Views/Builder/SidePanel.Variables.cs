@@ -40,7 +40,7 @@ public partial class SidePanel
 
     private void ShowSetupProblem()
     {
-        SetupWarning.Text = VariableUses.SetupProblem(_query) ?? "";
+        SetupWarning.Text = VariableRules.SetupProblem(_query) ?? "";
         SetupWarning.Visibility = SetupWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

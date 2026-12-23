@@ -407,17 +407,21 @@ public partial class MainWindow : Window
     {
         OpenBuilder(session, result.Query);
         if (result.Notes.Count == 0 && result.LeftOut.Count == 0) return;
+        ThemedDialog.Notify(this, result.LeftOut.Count == 0 ? DialogKind.Info : DialogKind.Warning, "Opened in Visual Query",
+            string.Join("\n\n", new[]
+            {
+                Bullets("Everything else is editable visually. These parts are kept as written, so the SQL still means the same:", result.Notes),
+                Bullets("A Visual Query can't hold these statements of your script. Without them, the result can be different:", result.LeftOut)
+            }.OfType<string>()));
+    }
+
+    /// <summary>A heading with a list below it. Null if the list is empty.</summary>
+    private static string? Bullets(string heading, IReadOnlyList<string> items)
+    {
         const int shown = 12;
-        var lines = result.Notes.Take(shown).Select(n => "• " + n);
-        var more = result.Notes.Count > shown ? $"\n…and {result.Notes.Count - shown} more." : "";
-        var kept = result.Notes.Count == 0 ? null
-            : "Everything else is editable visually. These parts are kept as written, so the SQL still means the same:\n\n" +
-              string.Join("\n", lines) + more;
-        var leftOut = result.LeftOut.Count == 0 ? null
-            : "A Visual Query can't hold these statements of your script. Without them, the result can be different:\n\n" +
-              string.Join("\n", result.LeftOut.Select(s => "• " + s));
-        ThemedDialog.Notify(this, leftOut == null ? DialogKind.Info : DialogKind.Warning, "Opened in Visual Query",
-            string.Join("\n\n", new[] { kept, leftOut }.OfType<string>()));
+        if (items.Count == 0) return null;
+        var more = items.Count > shown ? $"\n…and {items.Count - shown} more." : "";
+        return $"{heading}\n\n{string.Join("\n", items.Take(shown).Select(i => "• " + i))}{more}";
     }
 
     private async void ExecuteButton_Run(object? sender, RunMode mode) { if (ActiveRunnable is { } t) await t.ExecuteAsync(mode); }
