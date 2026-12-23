@@ -66,9 +66,17 @@ public static class EntraAuth
         private static TokenCredential Current => _lastUsed ?? CredentialFor("");
 
         public override AccessToken GetToken(TokenRequestContext request, CancellationToken ct) =>
-            Current.GetToken(request, ct);
+            Current.GetToken(SameSignIn(request), ct);
 
         public override ValueTask<AccessToken> GetTokenAsync(TokenRequestContext request, CancellationToken ct) =>
-            Current.GetTokenAsync(request, ct);
+            Current.GetTokenAsync(SameSignIn(request), ct);
+
+        /// <summary>
+        /// The same request, but without Continuous Access Evaluation (CAE). Azure.Identity keeps the sign-ins with CAE and
+        /// without CAE apart. The SQL sign-in is without CAE, but Key Vault asks with CAE. Thus, the browser opened again.
+        /// </summary>
+        private static TokenRequestContext SameSignIn(TokenRequestContext request) =>
+            new(request.Scopes, parentRequestId: request.ParentRequestId, claims: request.Claims, tenantId: request.TenantId,
+                isCaeEnabled: false);
     }
 }
