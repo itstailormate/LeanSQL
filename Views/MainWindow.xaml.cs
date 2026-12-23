@@ -438,7 +438,20 @@ public partial class MainWindow : Window
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => new SettingsWindow { Owner = this }.ShowDialog();
+    private void Documentation_Click(object sender, RoutedEventArgs e) => OpenDocumentation();
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
+    private void OpenDocumentation()
+    {
+        try
+        {
+            Documentation.Open();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            ThemedDialog.Notify(this, DialogKind.Warning, "Can't open the documentation", ex.Message);
+        }
+    }
 
     private void LightModeSwitch_Click(object sender, RoutedEventArgs e)
     {
@@ -502,7 +515,8 @@ public partial class MainWindow : Window
         [AppCommand.OpenFile] = OpenFiles,
         [AppCommand.Save] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: false),
         [AppCommand.SaveAs] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: true),
-        [AppCommand.CloseTab] = () => { if (Tabs.SelectedItem is TabItem item) CloseTab(item); }
+        [AppCommand.CloseTab] = () => { if (Tabs.SelectedItem is TabItem item) CloseTab(item); },
+        [AppCommand.Documentation] = OpenDocumentation
     };
 
     private Dictionary<AppCommand, Action>? _windowCommands;
@@ -528,6 +542,7 @@ public partial class MainWindow : Window
         OpenButton.ToolTip = KeyBindings.Tip("Open a .sql file", AppCommand.OpenFile);
         SaveButton.ToolTip = KeyBindings.Tip("Save", AppCommand.Save) + " · " + KeyBindings.Tip("Save as", AppCommand.SaveAs);
         ConnectButton.ToolTip = KeyBindings.Tip("Connect to a server", AppCommand.NewConnection);
+        DocumentationItem.InputGestureText = KeyBindings.Text(AppCommand.Documentation);
         EmptyHintText.Text = KeyBindings.Text(AppCommand.NewQuery) is { Length: > 0 } key
             ? $"Connect to a server, or press {key} for a new query."
             : "Connect to a server, or start a new query.";

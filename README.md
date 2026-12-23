@@ -11,9 +11,10 @@ A lightweight SQL Server query client for Windows, mostly foused around Microsof
 - **Database Analyzer:** an overview and an automatic schema map of a whole database, from one catalog read.
 - **SmartAssist, autocomplete and function help** in the editor.
 - **JSON parsing:** Automatic JSON parsing for JSON elements, with clear beautification and indentation. JSON elements are also extractable.
+- **Built-in documentation:** ☰ › Documentation, or `F1`. It opens in your browser and works offline.
 - **Dark and light themes** everywhere, including dialogs and editor canvases.
 
-Current version: **1.17.0**
+Current version: **1.18.0**
 
 ## Contents
 
@@ -443,6 +444,7 @@ Every command can have up to two shortcuts: change them in **Settings › Keyboa
 | `Ctrl+Shift+B` | Open in Visual Query |
 | `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` | Open / Save / Save as |
 | `Ctrl+W` | Close tab |
+| `F1` | Open the documentation |
 | `Ctrl+K` / `Ctrl+Shift+K` | Comment out / Remove comment |
 | `Ctrl+Shift+F` | Beautify |
 | `Ctrl+F` / `Ctrl+H` | Find / Replace |
@@ -459,6 +461,7 @@ Editing keys (Ctrl+C / X / V / Z / Y / A, Esc, Enter, Tab, arrows) stay fixed.
 - Table Organizer folders: `%APPDATA%\LeanSQL\organizer.json` (names only; **no data, no passwords**). A damaged file is kept as `organizer.json.bad`.
 - Favourites: `%APPDATA%\LeanSQL\favourites.json` (server, auth type, username, database, options; **no passwords**).
 - Saved passwords: Windows Credential Manager → *Windows Credentials* → generic entries named `LeanSQL:<id>`.
+- Documentation page: `%LOCALAPPDATA%\LeanSQL\Documentation.html`, written each time you open it.
 - Overflow rows of big results: `%TEMP%\LeanSQL\*.rows`, deleted automatically when the result is closed or the app exits.
 
 ## **Limits worth knowing**
@@ -494,7 +497,7 @@ Services/
   Plans/                   Performance Analyzer: ShowPlan parser, PlanModel, PlanFindings,
                            IoStatistics, ClientStatistics, RunBoard
   Security                 logins, roles, effective permissions, change scripts
-  FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme
+  FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
 Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation; Import/ (SQL → model with ScriptDom), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
   MainWindow (+ .Organizer, .Analysis, .Selection)
@@ -505,7 +508,7 @@ Views/
   Performance/             PlanView, ReadsTimeView, ClientStatsView
   Json/                    JSON viewer, JSON writer window
   QueryTab, ResultsPanel (+ .Performance, .Alone), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
-Resources/                 TSQL.xshd syntax rules, app icon
+Resources/                 TSQL.xshd syntax rules, app icon, Documentation.html (the user documentation)
 Tests/                     xUnit tests (cd Tests; dotnet test)
 ```
 

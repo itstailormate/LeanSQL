@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LeanSQL Documentation</title>
+<meta name="claude:search" content="User documentation for LeanSQL, a Windows client for SQL Server. This sample has one finished page, Variables in Visual Query, with drawn pictures of the app, a value tester, search and light and dark themes. The other pages show their planned contents. Also: manual, user guide, help.">
+<meta name="viewport" content="width=device-width">
+<style>
+/* The colours have the names and values of Themes/Light.xaml and Themes/Dark.xaml. */
+:root{color-scheme:light dark;
+--app:light-dark(#fff,#16181d);--panel:light-dark(#f5f6f8,#1b1e24);--chrome:light-dark(#eceef1,#111317);--raised:light-dark(#e6e9ee,#22262e);
+--line:light-dark(#d9dde3,#262a31);--strong:light-dark(#aeb4bd,#3a404b);--text:light-dark(#1f2328,#d7dae0);--subtle:light-dark(#4f5761,#9aa1ad);--muted:light-dark(#5e6672,#8b919c);
+--accent:light-dark(#0969da,#4c9aff);--onaccent:light-dark(#fff,#0d1117);--warn:light-dark(#9a6700,#e3b341);--good:light-dark(#1a7f37,#3fb950);--error:light-dark(#cf222e,#ff7b72);
+--cte:light-dark(#7b4fd6,#b392f0);--ctebg:light-dark(#f1ebfc,#251f35);--sel:light-dark(#cce1fa,#264f78);
+--s-comment:light-dark(#6e7781,#8b949e);--s-string:light-dark(#a3510b,#f0a868);--s-keyword:light-dark(#0550ae,#6cb6ff);--s-function:light-dark(#8250df,#d2a8ff);--s-type:light-dark(#0e7c86,#56d4dd);--s-number:light-dark(#116329,#b8db87);--s-variable:light-dark(#953800,#e6c07b);
+--ui:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;--code:"Cascadia Mono",Consolas,"Courier New",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--app);color:var(--text);font:16px/1.6 var(--ui)}
+a{color:var(--accent)}button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code,kbd{font-family:var(--code);font-size:.88em}
+code{background:var(--raised);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+kbd{border:1px solid var(--strong);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;height:60px;padding:0 20px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:600;white-space:nowrap}
+.brand svg{width:30px;height:30px}.brand small{color:var(--muted);font-weight:400;font-size:13px}
+.find{position:relative;flex:1;max-width:520px;margin:0 auto}
+.find input{width:100%;height:40px;padding:0 64px 0 12px;background:var(--app);border:1px solid var(--strong);border-radius:7px;font-size:16px}
+.find kbd{position:absolute;right:10px;top:9px;font-size:12px;color:var(--muted)}
+#hits{position:absolute;top:46px;left:0;right:0;max-height:60vh;overflow:auto;margin:0;padding:5px;list-style:none;background:var(--panel);border:1px solid var(--strong);border-radius:8px;box-shadow:0 14px 34px rgb(0 0 0/.3)}
+#hits a{display:block;padding:8px 10px;border-radius:5px;color:var(--text);text-decoration:none}
+#hits a:hover,#hits a.on{background:var(--sel)}
+#hits b{display:block;font-size:14px;font-weight:600}#hits span{display:block;font-size:13px;color:var(--subtle)}
+#hits mark{background:none;color:var(--accent);font-weight:600}#hits p{margin:0;padding:10px;font-size:14px;color:var(--subtle)}
+.pill{display:flex;align-items:center;gap:8px;height:44px;padding:0 4px;background:none;border:0;cursor:pointer;font-size:13px;color:var(--subtle);white-space:nowrap}
+.pill i{position:relative;width:38px;height:20px;border:1px solid var(--strong);border-radius:10px;background:var(--raised)}
+.pill i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--subtle)}
+.pill[aria-checked=true] i{background:var(--accent);border-color:var(--accent)}.pill[aria-checked=true] i::after{left:20px;background:var(--onaccent)}
+.burger{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer}
+.shell{display:grid;grid-template-columns:262px minmax(0,1fr) 220px;max-width:1440px;margin:0 auto}
+.nav,.toc{position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto;padding:22px 14px 40px;font-size:14px}
+.nav{border-right:1px solid var(--line);background:var(--panel)}
+.nav h2,.toc h2{margin:18px 10px 6px;font-size:13px;font-weight:600;color:var(--subtle)}.nav h2:first-child,.toc h2{margin-top:0}
+.nav a,.toc a{display:block;padding:6px 10px;border-radius:5px;color:var(--text);text-decoration:none}
+.nav a:hover,.toc a:hover{background:var(--raised)}
+.nav a[aria-current]{background:var(--accent);color:var(--onaccent);font-weight:600}
+.nav .todo{color:var(--muted)}
+.toc a{color:var(--subtle);line-height:1.4}.toc a.on{color:var(--accent);font-weight:600}
+main{padding:34px 48px 100px}
+@media(max-width:1180px){.shell{grid-template-columns:240px minmax(0,1fr)}.toc{display:none}}
+@media(max-width:820px){.shell{display:block}.burger{display:block}.nav{display:none;position:fixed;inset:60px 0 0;z-index:15;height:auto}.nav.open{display:block}main{padding:24px 16px 80px}.bar{gap:8px;padding:0 10px}.brand span,.find kbd,.pill span{display:none}}
+</style>
+<header class="bar">
+<button class="burger" id="burger" type="button" aria-label="Contents" aria-expanded="false">☰</button>
+<a class="brand" href="#visual-query-variables"><svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(128 128) scale(1.45) translate(-128 -128)"><path d="M58 80v96a70 24 0 0 0 140 0v-96" fill="#1F3A5F" stroke="#4C9AFF" stroke-width="14"/><ellipse cx="128" cy="80" rx="70" ry="24" fill="#4C9AFF"/><path d="M96 124l24 20l-24 20" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M132 168h32" stroke="#fff" stroke-width="13" stroke-linecap="round"/></g></svg><span>LeanSQL Documentation <small>1.18.0</small></span></a>
+<div class="find" role="search"><input id="q" type="search" placeholder="Search the documentation" aria-label="Search the documentation" autocomplete="off" aria-controls="hits"><kbd>Ctrl K</kbd><ul id="hits" hidden></ul></div>
+<button class="pill" id="theme" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span>Light mode</span><i></i></button>
+</header>
+
+<style>
+article{max-width:800px;margin:0 auto}article[hidden]{display:none}
+.crumb{margin:0;font-size:14px;color:var(--subtle)}
+h1{margin:4px 0 12px;font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.lead{margin:0 0 22px;font-size:18px;line-height:1.55;color:var(--subtle);max-width:66ch}
+article h2{margin:52px 0 10px;padding-top:0;font-size:24px;line-height:1.25;font-weight:600}
+article h3{margin:28px 0 6px;font-size:17px;font-weight:600}
+article p,article li{max-width:70ch}article p{margin:0 0 14px}
+article ol,article ul{margin:0 0 16px;padding-left:26px}article li{margin:5px 0}
+.anchor{margin-left:8px;color:var(--muted);text-decoration:none;font-weight:400;opacity:0}
+h2:hover .anchor,h3:hover .anchor,.anchor:focus{opacity:1}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 22px;margin:0 0 8px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:15px}
+.facts dt{color:var(--subtle)}.facts dd{margin:0}
+.note{margin:18px 0;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+.note b:first-child{display:block}.note.caution{border-color:var(--warn)}.note.caution b:first-child{color:var(--warn)}
+.note p:last-child{margin:0}
+.sql{position:relative;margin:14px 0 20px}
+pre{margin:0;padding:14px 16px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:14px/1.6 var(--code);tab-size:4}
+pre code{background:none;padding:0;font-size:1em}
+.sql button{position:absolute;top:8px;right:8px;height:30px;padding:0 10px;font-size:13px;border:1px solid var(--strong);border-radius:5px;background:var(--raised);cursor:pointer}
+.k{color:var(--s-keyword)}.t{color:var(--s-type)}.f{color:var(--s-function)}.s{color:var(--s-string)}.n{color:var(--s-number)}.v{color:var(--s-variable)}.c{color:var(--s-comment);font-style:italic}
+.scroll{overflow-x:auto;margin:14px 0 20px}
+article table{border-collapse:collapse;width:100%;font-size:15px}
+article th{text-align:left;font-weight:600;background:var(--panel)}
+article th,article td{padding:9px 12px;border:1px solid var(--line);vertical-align:top}
+/* pictures of the app */
+figure{margin:20px 0 26px}
+.pic{position:relative;overflow-x:auto;padding:26px;border:1px solid var(--line);border-radius:10px;background:var(--chrome)}
+figcaption{margin-top:8px;font-size:14px;color:var(--subtle);max-width:75ch}
+.pic.wide{padding-top:50px}
+.zoom{position:absolute;top:8px;right:8px;width:32px;height:32px;border:1px solid var(--strong);border-radius:6px;background:var(--raised);cursor:pointer;z-index:3}
+.keys{margin:14px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;font-size:15px}
+.keys li{display:flex;gap:10px;margin:0}
+.mk{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--onaccent);font:700 12px/1 var(--ui)}
+.ui{font:12px/1.4 var(--ui);color:var(--text)}
+.ui *{line-height:1.4}
+.pane{width:330px;margin:0 auto;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.hd{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;color:var(--subtle)}.hd em{margin-left:auto;font-style:normal;font-weight:400;color:var(--muted)}
+.card{position:relative;margin-top:8px;padding:8px;border-radius:6px;background:var(--raised)}
+.r{position:relative;display:flex;align-items:center;gap:6px}.r+.r{margin-top:6px}
+.box{flex:1;display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 9px;border:1px solid var(--strong);border-radius:4px;background:var(--app);font-size:12px;white-space:nowrap;overflow:hidden}
+.box.m{font-family:var(--code)}.box.focus{border-color:var(--accent);box-shadow:inset 0 -1px var(--accent)}
+.car{width:1px;height:15px;margin-right:auto;background:var(--text)}
+.ib{width:22px;text-align:center;font-size:11px;color:var(--subtle)}
+.vl{font-size:11.5px;color:var(--muted);margin:0 2px}
+.b{display:inline-flex;align-items:center;height:26px;padding:0 9px;border:1px solid var(--strong);border-radius:4px;background:var(--raised);font-size:12px;white-space:nowrap}
+.b.p{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
+.w{margin-top:6px;font-size:11.5px;color:var(--warn)}.u{margin-top:6px;font-size:11.5px;color:var(--muted)}
+.side{position:absolute;left:-46px}.side.rt{left:auto;right:-46px}
+.pop{position:relative;margin:2px 0 0;padding:3px;border:1px solid var(--strong);border-radius:6px;background:var(--panel);box-shadow:0 8px 20px rgb(0 0 0/.25)}
+.pop div{display:flex;justify-content:space-between;padding:4px 8px;border-radius:3px;font-family:var(--code)}.pop span{font-size:11px;color:var(--muted)}.pop .on{background:var(--sel)}
+.two{display:grid;grid-template-columns:minmax(300px,1fr) 28px 330px;gap:12px;align-items:center;min-width:660px}
+.two .pane{margin:0}.two pre{font-size:12.5px;background:var(--app)}.arrow{text-align:center;font-size:20px;color:var(--accent)}
+@media(max-width:600px){h1{font-size:28px}.keys{grid-template-columns:1fr}.facts{grid-template-columns:1fr;gap:0}.facts dd{margin-bottom:8px}.pic{padding:18px 48px}article table{font-size:14px}}
+@media print{.bar,.nav,.toc,.zoom,.anchor,.sql button,.try{display:none!important}.shell{display:block}main{padding:0}figure,table,pre{break-inside:avoid}}
+</style>
+<div class="shell">
+<nav class="nav" id="nav" aria-label="Contents"></nav>
+<main id="main">
+<article id="visual-query-variables" data-title="Variables" data-group="Visual Query">
+<p class="crumb">Visual Query</p>
+<h1>Variables in Visual Query</h1>
+<p class="lead">A variable gives a name to a value. Use a variable if the same value occurs in more than one place, or if you change a value frequently.</p>
+<dl class="facts">
+<dt>Location</dt><dd>Visual Query, right panel, <b>Customizing</b>, section <b>VARIABLES</b></dd>
+<dt>Applies to</dt><dd>The whole query: all CTEs, subselects and UNION parts</dd>
+<dt>In the SQL</dt><dd>One <code>DECLARE</code> statement for each variable, before the query</dd>
+<dt>Available from</dt><dd>LeanSQL 1.17.0</dd>
+</dl>
+
+<figure><div class="pic wide"><div class="ui" style="min-width:640px;border:1px solid var(--strong);border-radius:8px;overflow:hidden;background:var(--app)">
+<div style="display:flex;gap:7px;align-items:center;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--line)"><span class="hd">WITH</span><span class="b">+ CTE</span><span class="hd" style="margin-left:8px">RESULT</span><span class="b" style="border-color:var(--accent);background:var(--sel);font-weight:600">Main query</span><span class="b">+ Part</span><span class="hd" style="margin-left:8px">SUBSELECT</span><span class="b">+ Subselect</span></div>
+<div style="display:grid;grid-template-columns:1fr 236px">
+<div><div style="position:relative;height:196px;background:radial-gradient(var(--strong) 1px,transparent 1px) 0 0/18px 18px"><svg width="100%" height="100%" style="position:absolute" aria-hidden="true"><path d="M170 72C195 72 195 72 220 72" stroke="var(--accent)" stroke-width="2" fill="none"/></svg>
+<div style="position:absolute;left:18px;top:22px;width:152px;border:1px solid var(--strong);border-radius:8px;background:var(--panel);overflow:hidden"><div style="padding:5px 9px;background:var(--raised);font-weight:600"><span style="color:var(--accent)">▦</span> dbo.Orders</div><div style="padding:4px 9px">☑ OrderId<br>☐ CustomerId<br>☑ OrderDate</div></div>
+<div style="position:absolute;left:220px;top:22px;width:152px;border:1px solid var(--strong);border-radius:8px;background:var(--panel);overflow:hidden"><div style="padding:5px 9px;background:var(--raised);font-weight:600"><span style="color:var(--accent)">▦</span> dbo.Customers</div><div style="padding:4px 9px">☐ CustomerId<br>☑ Name<br>☐ Country</div></div></div>
+<div style="padding:6px 12px;background:var(--panel);border-block:1px solid var(--line)" class="hd">⌄ GENERATED SQL</div>
+<div style="position:relative;padding:8px 40px 8px 12px;font:12px/1.55 var(--code);white-space:pre;overflow:hidden"><span class="mk" style="position:absolute;right:10px;top:10px">2</span><span class="k">DECLARE</span> <span class="v">@From</span> <span class="t">date</span> = <span class="s">'2026-12-01'</span>;
+
+<span class="k">SELECT</span> o.OrderId, o.OrderDate, c.Name
+<span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o …
+<span class="k">WHERE</span> o.OrderDate &gt;= <span class="v">@From</span>;</div></div>
+<div style="position:relative;padding:12px;background:var(--panel);border-left:1px solid var(--line);outline:2px solid var(--accent);outline-offset:-2px"><span class="mk" style="position:absolute;left:-11px;top:12px">1</span><div class="hd" style="padding-left:8px">VARIABLES (1)<em>whole query</em>⌄</div><div class="card"><div class="r"><span class="box m">@From</span></div><div class="r"><span class="box m">date<span>⌄</span></span></div><div class="r"><span class="vl">Value</span><span class="box">2026-12-01</span></div></div><div class="hd" style="margin-top:16px">OUTPUT COLUMNS (3)<em></em>›</div><div class="hd" style="margin-top:14px">FILTERS (WHERE) (1)<em></em>›</div></div>
+</div></div></div>
+<figcaption>Visual Query with one variable. <b>1</b>: the VARIABLES section. <b>2</b>: the statement that LeanSQL writes for it.</figcaption></figure>
+
+<h2 id="variables-add">Add a variable</h2>
+<ol>
+<li>Open a Visual Query.</li>
+<li>In the right panel, find <b>VARIABLES</b>. If the section is closed, click its heading.</li>
+<li>Click <b>+ Add variable</b>. A new row appears with the name <code>@Variable1</code> and the type <code>nvarchar(100)</code>.</li>
+<li>Type a name, then press <kbd>Enter</kbd>. You can omit the <code>@</code>. LeanSQL adds it.</li>
+<li>Select a type from the list, or type one, for example <code>decimal(10,3)</code>.</li>
+<li>Type a value.</li>
+</ol>
+<figure><div class="pic"><div class="ui pane" style="width:300px">
+<div class="r hd"><span class="mk side">1</span>VARIABLES (1)<em>whole query</em>⌄</div>
+<div class="card"><div class="r"><span class="mk side" style="left:-54px">2</span><span class="box m">@From</span><span class="ib">↑</span><span class="ib">↓</span><span class="ib">✕</span><span class="mk side rt" style="right:-54px">5</span></div>
+<div class="r"><span class="mk side" style="left:-54px">3</span><span class="box m">date<span>⌄</span></span></div>
+<div class="r"><span class="mk side" style="left:-54px">4</span><span class="vl">Value</span><span class="box">2026-12-01</span></div></div>
+<div class="r" style="margin-top:8px"><span class="mk side">6</span><span class="b">+ Add variable</span></div>
+</div></div>
+<ul class="keys"><li><span class="mk">1</span><span>Heading with the number of variables. Click it to open or close the section.</span></li><li><span class="mk">2</span><span>Name. The change applies when you press Enter or leave the box.</span></li><li><span class="mk">3</span><span>Type. Select one, or type any SQL Server type.</span></li><li><span class="mk">4</span><span>Value. See <a href="#variables-values">Set the value</a>.</span></li><li><span class="mk">5</span><span>Move the row up, move it down, or remove it.</span></li><li><span class="mk">6</span><span>Add a variable at the end of the list.</span></li></ul></figure>
+
+<h3 id="variables-sql">The SQL that LeanSQL writes</h3>
+<p>This is an example with three variables:</p>
+<div class="sql"><pre><code>DECLARE @From date = '2026-12-01';
+DECLARE @To date = DATEADD(MONTH, 1, @From);
+DECLARE @Country nchar(2) = N'HU';
+
+SELECT o.OrderId, o.OrderDate, c.Name
+FROM dbo.Orders AS o
+INNER JOIN dbo.Customers AS c ON c.CustomerId = o.CustomerId
+WHERE o.OrderDate >= @From AND o.OrderDate < @To AND c.Country = @Country;</code></pre></div>
+
+<h2 id="variables-values">Set the value</h2>
+<p>Type the value without quotes. LeanSQL adds the quotes that the type needs. To use an SQL expression as the value, start it with <code>=</code>.</p>
+<p>For number, date, time and <code>uniqueidentifier</code> types, the <code>=</code> is not necessary if the value contains <code>(</code> or <code>@</code>. A literal of these types never contains these characters, so LeanSQL reads the value as SQL.</p>
+<div class="scroll"><table><thead><tr><th>Type</th><th>You type</th><th>LeanSQL writes</th></tr></thead><tbody>
+<tr><td><code>date</code></td><td><code>2026-12-01</code></td><td><code>'2026-12-01'</code></td></tr>
+<tr><td><code>int</code></td><td><code>5</code></td><td><code>5</code></td></tr>
+<tr><td><code>nvarchar(50)</code></td><td><code>Budapest</code></td><td><code>N'Budapest'</code></td></tr>
+<tr><td><code>varchar(50)</code></td><td><code>Budapest</code></td><td><code>'Budapest'</code></td></tr>
+<tr><td><code>date</code></td><td><code>DATEADD(MONTH, 1, @From)</code></td><td><code>DATEADD(MONTH, 1, @From)</code></td></tr>
+<tr><td><code>nvarchar(50)</code></td><td><code>=UPPER(@Code)</code></td><td><code>UPPER(@Code)</code></td></tr>
+<tr><td>Any type</td><td><code>NULL</code></td><td><code>NULL</code></td></tr>
+<tr><td>Any type</td><td>Nothing</td><td>No value. SQL Server sets the variable to <code>NULL</code>.</td></tr>
+</tbody></table></div>
+
+<style>
+.try{margin:20px 0;padding:16px 18px;border:1px solid var(--strong);border-radius:10px;background:var(--panel)}
+.try h3{margin:0 0 4px}.try p{font-size:15px}.try form{display:grid;grid-template-columns:190px 1fr;gap:12px}
+.try label{font-size:14px;color:var(--subtle)}.try input,.try select{display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;font:16px var(--code);color:var(--text);background:var(--app);border:1px solid var(--strong);border-radius:5px}
+.try pre{margin-top:14px;background:var(--app)}#why{margin:10px 0 0}#why.warn{color:var(--warn)}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ex button{min-height:36px;padding:0 10px;font:13px var(--code);border:1px solid var(--strong);border-radius:5px;background:var(--raised);cursor:pointer}
+@media(max-width:600px){.try form{grid-template-columns:1fr}}
+</style>
+<section class="try" aria-labelledby="variables-test"><h3 id="variables-test">Test a value</h3>
+<p>Select a type and type a value. The result shows the SQL that LeanSQL writes. The example has a variable <code>@From</code> above this one. This test does not use a database.</p>
+<form id="tryform"><label>Type<select id="tt"><option>date</option><option>int</option><option>decimal(18,2)</option><option selected>nvarchar(50)</option><option>varchar(50)</option><option>nvarchar</option><option>uniqueidentifier</option></select></label><label>Value<input id="tv" value="UPPER('hu')" autocomplete="off" spellcheck="false"></label></form>
+<div class="ex" id="ex"></div><pre aria-live="polite"><code id="out"></code></pre><p id="why"></p></section>
+
+<h2 id="variables-use">Use a variable</h2>
+<ol><li>Click a box that holds a value, for example the value of a filter.</li><li>Type <code>@</code>. A list of the variables opens. Variables of a similar type are first.</li><li>Select a variable with <kbd>↑</kbd> and <kbd>↓</kbd>, then press <kbd>Enter</kbd> or <kbd>Tab</kbd>. You can also click it. To close the list, press <kbd>Esc</kbd>.</li></ol>
+<figure><div class="pic"><div class="ui pane"><div class="hd">FILTERS (WHERE) (1)<em></em>⌄</div><div class="card"><div class="r"><span class="box">o · dbo.Orders<span>⌄</span></span><span class="ib">✕</span></div><div class="r"><span class="box m">OrderDate<span>⌄</span></span></div><div class="r"><span class="box">&gt;=<span>⌄</span></span></div><div class="r"><span class="box focus">@<span class="car"></span></span></div><div class="pop"><div class="on">@From<span>date</span></div><div>@To<span>date</span></div><div>@Country<span>nchar(2)</span></div></div></div></div></div><figcaption>The list opens when you type @. The date variables are first, because OrderDate is a date.</figcaption></figure>
+<p>You can use a variable in these places:</p>
+<ul><li>Filters (<code>WHERE</code>) and group filters (<code>HAVING</code>), also in an <code>IN</code> list and in <code>BETWEEN</code></li><li>Join conditions (<code>ON</code>)</li><li><code>CASE</code> columns, <code>COALESCE</code> values and calculated columns</li><li><code>TOP</code></li><li>The value of a different variable</li><li>SQL conditions, <code>APPLY</code> calls and SQL that is kept as written</li></ul>
+<div class="note"><b>A variable in a value box</b><p>In a value box, the variable must be the full value. <code>@From</code> is a variable only if it is in the VARIABLES section. If it is not, LeanSQL reads it as text. To combine a variable with other SQL, start with <code>=</code>, for example <code>=DATEADD(DAY, 7, @From)</code>. To use the text itself, put it in quotes: <code>'@From'</code>.</p></div>
+
+<h2 id="variables-sequence">Change the sequence</h2>
+<p>The sequence of the rows is the sequence of the <code>DECLARE</code> statements. A value can use only the variables above it. If a value uses a variable below it, the row shows a warning. Use <b>↑</b> and <b>↓</b> to move the row.</p>
+<figure><div class="pic"><div class="ui pane"><div class="hd">VARIABLES (2)<em>whole query</em>⌄</div><div class="card"><div class="r"><span class="box m">@To</span><span class="ib">↑</span><span class="ib" style="color:var(--accent);font-weight:700">↓</span><span class="ib">✕</span></div><div class="r"><span class="box m">date<span>⌄</span></span></div><div class="r"><span class="vl">Value</span><span class="box">DATEADD(MONTH, 1, @From)</span></div><div class="w">Uses @From, which is declared below it. Move this row down.</div></div><div class="card"><div class="r"><span class="box m">@From</span><span class="ib">↑</span><span class="ib">↓</span><span class="ib">✕</span></div><div class="r"><span class="box m">date<span>⌄</span></span></div><div class="r"><span class="vl">Value</span><span class="box">2026-12-01</span></div></div></div></div><figcaption>@To uses @From. Thus, @From must be above @To.</figcaption></figure>
+
+<h2 id="variables-rename">Rename or remove a variable</h2>
+<h3 id="variables-rename-steps">Rename</h3>
+<p>Type a new name in the name box, then press <kbd>Enter</kbd>. LeanSQL changes the name in all places that use the variable, also in SQL text. It does not change text in quotes or in comments.</p>
+<h3 id="variables-remove">Remove</h3>
+<p>Click <b>✕</b> in the row. If the query uses the variable, LeanSQL does not remove it. A message lists the places that use it. Change these places first, then remove the variable.</p>
+<p>A variable that nothing uses shows <b>Not used in this query</b>. It stays in the SQL until you remove it. It does not change the result.</p>
+
+<h2 id="variables-open">Open SQL that has variables</h2>
+<p><b>Open in Visual Query</b> takes the variables of your script with the query.</p>
+<ol><li>In a query tab, put the cursor in the <code>SELECT</code> statement, or select the statement.</li><li>Click <b>Open in Visual Query</b>, or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li></ol>
+<p>LeanSQL reads the <code>DECLARE</code> and <code>SET</code> statements above the query. It starts at the last <code>GO</code>, because variables end there.</p>
+<figure><div class="pic wide"><div class="two"><pre><span class="k">DECLARE</span> <span class="v">@From</span> <span class="t">date</span>;
+<span class="k">SET</span> <span class="v">@From</span> = <span class="s">'2026-12-01'</span>;
+
+<span class="k">SELECT</span> o.OrderId
+<span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o
+<span class="k">WHERE</span> o.OrderDate &gt;= <span class="v">@From</span>;</pre><div class="arrow" aria-hidden="true">→</div><div class="ui pane"><div class="hd">VARIABLES (1)<em>whole query</em>⌄</div><div class="card"><div class="r"><span class="box m">@From</span><span class="ib">↑</span><span class="ib">↓</span><span class="ib">✕</span></div><div class="r"><span class="box m">date<span>⌄</span></span></div><div class="r"><span class="vl">Value</span><span class="box">2026-12-01</span></div></div></div></div></div><figcaption>A DECLARE and its SET become one row.</figcaption></figure>
+<h3 id="variables-kept">Statements that are kept as written</h3>
+<p>Some statements cannot become rows without a change of their meaning. Examples are a variable that gets a value two times, or a value from <code>SELECT @x = MAX(Id) …</code>. In this case, LeanSQL keeps all <code>DECLARE</code> and <code>SET</code> statements together in one box. You can edit the SQL in the box, and you can use its variables in the same way as other variables.</p>
+<figure><div class="pic"><div class="ui pane"><div class="hd">VARIABLES<em>whole query</em>⌄</div><div class="card"><div style="font-size:11.5px;color:var(--muted)">Kept as written: these can't be shown as rows without changing what they do.</div><div class="box m" style="display:block;height:auto;margin-top:6px;padding:6px 9px;white-space:pre-wrap">DECLARE @Last int;
+SELECT @Last = MAX(OrderId)
+FROM dbo.Orders;</div></div><div class="r" style="margin-top:8px"><span class="b">+ Add variable</span></div></div></div><figcaption>A value that comes from a table stays as SQL.</figcaption></figure>
+<h3 id="variables-refused">Queries that do not open</h3>
+<p>A query does not open if it needs a value that only its own script can supply. LeanSQL shows the message <b>Can't open this in Visual Query</b> with the reason. These are the causes:</p>
+<ul><li>An <code>UPDATE</code>, <code>EXEC</code>, <code>IF</code> or <code>WHILE</code> statement sets a variable that the query uses.</li><li>The query uses <code>@@ROWCOUNT</code>, <code>@@IDENTITY</code> or <code>SCOPE_IDENTITY()</code>.</li><li>The query reads a table variable.</li></ul>
+<div class="note caution"><b>Settings of the script</b><p>LeanSQL does not take <code>SET DATEFORMAT</code>, <code>SET DATEFIRST</code>, <code>SET LANGUAGE</code> or <code>SET ROWCOUNT</code> with the query. Without them, the query can return different rows. A message lists the statements that are left out.</p></div>
+
+<h2 id="variables-messages">Messages in the section</h2>
+<div class="scroll"><table><thead><tr><th style="width:44%">Message</th><th>Cause and solution</th></tr></thead><tbody>
+<tr><td>Uses @To, which is declared below it. Move this row down.</td><td>A value can use only the variables above it. Move the row down.</td></tr>
+<tr><td>Uses @To, which isn't declared.</td><td>The value contains a variable that is not in the section. Add the variable, or correct the name.</td></tr>
+<tr><td>@From is declared twice.</td><td>The name occurs in two rows, or in a row and in the SQL that is kept as written. Rename or remove one of them.</td></tr>
+<tr><td>This is saved as text. If it is SQL, start it with =.</td><td>The value of a text variable looks like a function call. If you want the result of the function, put <code>=</code> before it.</td></tr>
+<tr><td>nvarchar without a length keeps only 1 character. Type a length, for example nvarchar(100).</td><td>SQL Server cuts the value to one character and gives no error. Add a length to the type.</td></tr>
+<tr><td>Not declared in your SQL: check the type.</td><td>The opened query uses the variable, but its script does not declare it. LeanSQL selected a type from the column that the variable is compared with. Make sure that the type is correct, then type a value.</td></tr>
+<tr><td>Your script gives @x its value in a part that was left out. Check the value.</td><td>The query did not use the variable, so LeanSQL did not take the statement that sets it. If you want to use the variable now, type the correct value.</td></tr>
+<tr><td>@x is still used (…), but it isn't declared any more.</td><td>You removed or renamed the variable in the SQL that is kept as written. Declare it again, or change the places in the message.</td></tr>
+</tbody></table></div>
+
+<h2 id="variables-limits">Limitations</h2>
+<ul><li>Table variables (<code>DECLARE @t TABLE …</code>) are not supported.</li><li>LeanSQL does not ask for values when you run the query. Change the value in the section, then run the query again.</li><li>The variables belong to one Visual Query. A different Visual Query cannot use them.</li></ul>
+
+<h2 id="variables-related">Related pages</h2>
+<ul><li><a href="#visual-query-run-part">Run one part of a query</a></li><li><a href="#visual-query-open-sql">Open existing SQL</a></li><li><a href="#shortcuts">Keyboard shortcuts</a></li></ul>
+</article>
+</main>
+<aside class="toc" id="toc" aria-label="On this page"></aside>
+</div>
+
+<style>
+dialog{width:min(1200px,94vw);max-height:92vh;padding:0;border:1px solid var(--strong);border-radius:10px;background:var(--chrome);color:var(--text)}
+dialog::backdrop{background:rgb(0 0 0/.6)}dialog .pic{border:0;overflow:auto;padding:44px 60px}dialog .pic>*{zoom:1.35}dialog .zoom{position:fixed;display:none}
+#closebig{position:absolute;top:10px;right:10px;z-index:4;height:36px;padding:0 12px;border:1px solid var(--strong);border-radius:6px;background:var(--raised);cursor:pointer}
+</style>
+<dialog id="big" aria-label="Enlarged picture"><button id="closebig" type="button">Close</button><div id="bigbody"></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---------- pages: the finished ones are in the HTML, the others show their planned contents ---------- */
+const pages=[
+['Start',[
+ ['first-steps','First steps',['Connect to a server','The parts of the window','Run a first query','Read and export the results']],
+ ['install','Install and update',['Requirements','Install LeanSQL','Update to a new version','Where LeanSQL stores its files']]]],
+['Connect and browse',[
+ ['connect','Connect to a server',['Sign-in types','Encryption options','Favourites','Always Encrypted','Connection problems']],
+ ['explorer','Object explorer',['The tree','Filter objects','Table and database menus','Select more than one table']],
+ ['organizer','Table Organizer',['Folders and colours','Add tables','Change the sequence','Use tables from a folder']]]],
+['Write and run SQL',[
+ ['editor','Query editor',['Autocomplete','SmartAssist','Function help','Beautify, find and replace']],
+ ['results','Results',['Rows and the row limit','Copy and export','Messages','Cancel a query']],
+ ['json','JSON viewer and writers',['Open a JSON value','Write an OPENJSON query','Extract fields']]]],
+['Visual Query',[
+ ['visual-query-basics','Build a query',['Add tables','Join tables','Select and rename columns','Filters, groups and sorting']],
+ ['visual-query-variables','Variables'],
+ ['visual-query-blocks','CTEs, subselects and UNION',['Add a CTE','Add a subselect','Combine parts','CROSS and OUTER APPLY']],
+ ['visual-query-run-part','Run one part of a query',['Run the open CTE or subselect','Run a box from its menu','Parts that cannot run alone']],
+ ['visual-query-open-sql','Open existing SQL',['What LeanSQL opens','SQL that is kept as written','Layout comments']]]],
+['Analyze',[
+ ['performance','Performance Analyzer',['Execution plan','Reads and time','Compare runs','Estimated plan']],
+ ['database-analyzer','Database Analyzer',['Overview','Schema map','Guessed links','Export']]]],
+['Reference',[
+ ['how-to','How do I …',['Short instructions for frequent tasks, with links to the full pages']],
+ ['shortcuts','Keyboard shortcuts',['All shortcuts in one table that you can filter','Change a shortcut']],
+ ['settings','Settings',['Each setting, its default value and its effect']],
+ ['security','Security',['View logins, users and roles','Change role membership','Required permissions']],
+ ['limits','Limitations',['All limitations in one list, with links to the related pages']],
+ ['messages','Messages',['Messages of LeanSQL, their causes and their solutions']]]]];
+let nav='';
+for(const [group,list] of pages){nav+=`<h2>${group}</h2>`;
+ for(const [id,title,covers] of list){nav+=`<a href="#${id}"${covers?' class="todo"':''}>${title}</a>`;
+  if(covers)$('main').insertAdjacentHTML('beforeend',`<article id="${id}" data-title="${title}" data-group="${group}" data-plan hidden><p class="crumb">${group}</p><h1>${title}</h1><p class="lead">This page is not written yet. It will contain these sections:</p><ul>${covers.map(c=>`<li>${c}</li>`).join('')}</ul><p>The finished example is <a href="#visual-query-variables">Variables in Visual Query</a>.</p></article>`)}}
+$('nav').innerHTML=nav;
+const arts=[...document.querySelectorAll('article')];
+
+/* ---------- SQL colours, copy buttons, heading links, large pictures ---------- */
+const KW=/^(select|from|where|and|or|as|declare|set|inner|left|join|on|with|null|top|between|in)$/i,TY=/^(date|datetime2?|int|decimal|nvarchar|varchar|nchar|uniqueidentifier)$/i;
+const paint=sql=>sql.replace(/(--.*)|(N?'(?:[^']|'')*')|(@\w+)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(\s*\()?|([&<>])/g,(m,c,s,v,n,w,p,e)=>c?`<span class="c">${esc(c)}</span>`:s?`<span class="s">${esc(s)}</span>`:v?`<span class="v">${v}</span>`:n?`<span class="n">${n}</span>`:e?esc(e):w?(TY.test(w)?`<span class="t">${w}</span>`:KW.test(w)?`<span class="k">${w}</span>`:p?`<span class="f">${w}</span>`:w)+(p||''):m);
+for(const h of document.querySelectorAll('article h2[id],article h3[id]')){if(h.closest('.try'))continue;h.insertAdjacentHTML('beforeend',`<a class="anchor" href="#${h.id}" aria-label="Link to this section">#</a>`)}
+for(const d of document.querySelectorAll('.sql')){const c=d.querySelector('code'),sql=c.textContent;c.innerHTML=paint(sql);const b=document.createElement('button');b.type='button';b.textContent='Copy';d.append(b);
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(sql);b.textContent='Copied'}catch{getSelection().selectAllChildren(c);b.textContent='Selected: press Ctrl+C'}setTimeout(()=>b.textContent='Copy',2000)}}
+for(const p of document.querySelectorAll('figure .pic')){const b=document.createElement('button');b.className='zoom';b.type='button';b.textContent='⤢';b.title='Enlarge the picture';b.setAttribute('aria-label',b.title);p.append(b);
+ b.onclick=()=>{$('bigbody').replaceChildren(p.cloneNode(true));$('big').showModal()}}
+$('closebig').onclick=()=>$('big').close();$('big').onclick=e=>{if(e.target===$('big'))$('big').close()};
+
+/* ---------- show the page of the address, and mark the current section ---------- */
+let heads=[];
+function route(){const el=document.getElementById(location.hash.slice(1)),art=el?.closest('article')||$('visual-query-variables');
+ for(const a of arts)a.hidden=a!==art;
+ for(const a of $('nav').children)if(a.hash){if(a.hash==='#'+art.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ document.title=art.dataset.title+' · LeanSQL Documentation';
+ heads=[...art.querySelectorAll('h2[id]')];
+ $('toc').innerHTML=heads.length?'<h2>On this page</h2>'+heads.map(h=>`<a href="#${h.id}">${esc(h.firstChild.textContent)}</a>`).join(''):'';
+ $('nav').classList.remove('open');$('burger').setAttribute('aria-expanded','false');
+ if(el&&el!==art)el.scrollIntoView();else scrollTo(0,0);mark()}
+function mark(){let on=null;for(const h of heads)if(h.getBoundingClientRect().top<140)on=h;if(innerHeight+scrollY>=document.documentElement.scrollHeight-4&&scrollY>0)on=heads.at(-1);
+ for(const a of $('toc').querySelectorAll('a'))a.classList.toggle('on',!!on&&a.hash==='#'+on.id)}
+addEventListener('hashchange',route);addEventListener('scroll',mark,{passive:true});
+$('burger').onclick=()=>$('burger').setAttribute('aria-expanded',$('nav').classList.toggle('open'));
+
+/* ---------- theme ---------- */
+const root=document.documentElement,dark=matchMedia('(prefers-color-scheme: dark)');
+const isLight=()=>root.dataset.theme?root.dataset.theme==='light':!dark.matches,sync=()=>$('theme').setAttribute('aria-checked',isLight());
+try{const t=localStorage.getItem('leansql-docs-theme');if(t)root.dataset.theme=t}catch{}
+$('theme').onclick=()=>{root.dataset.theme=isLight()?'dark':'light';try{localStorage.setItem('leansql-docs-theme',root.dataset.theme)}catch{}sync()};
+dark.addEventListener('change',sync);new MutationObserver(sync).observe(root,{attributeFilter:['data-theme']});sync();
+
+/* ---------- search: one entry for each section ---------- */
+const index=[];
+for(const a of arts){let cur={id:a.id,page:a.dataset.title,title:a.dataset.title,text:'',plan:'plan' in a.dataset};index.push(cur);
+ for(const e of a.querySelectorAll('h2[id],h3[id],p,li,td,dd')){if(e.closest('.pic'))continue;
+  if(/^H/.test(e.tagName)){cur={id:e.id,page:a.dataset.title,title:e.firstChild.textContent,text:'',plan:cur.plan};index.push(cur)}else cur.text+=e.textContent.trim()+' '}}
+const box=$('q'),hits=$('hits');let sel=-1;
+const lit=(s,w)=>{const r=new RegExp('('+w.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');return s.split(r).map((x,i)=>i%2?`<mark>${esc(x)}</mark>`:esc(x)).join('')};
+function find(){const w=box.value.toLowerCase().split(/\s+/).filter(Boolean);sel=-1;if(!w.length){hits.hidden=true;return}
+ const found=index.map(e=>{const t=e.title.toLowerCase(),b=e.text.toLowerCase();if(!w.every(x=>t.includes(x)||b.includes(x)))return null;return{e,score:w.filter(x=>t.includes(x)).length*10-(e.plan?5:0)}}).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,8);
+ hits.innerHTML=found.length?found.map(({e})=>{const at=Math.max(0,e.text.toLowerCase().indexOf(w[0])-40),cut=e.text.slice(at,at+110);return `<li><a href="#${e.id}"><b>${lit(e.title,w)}${e.title===e.page?'':' <span style="display:inline;font-weight:400">· '+esc(e.page)+'</span>'}</b><span>${e.plan?'Not written yet':(at?'… ':'')+lit(cut,w)+' …'}</span></a></li>`}).join(''):`<li><p>No section contains “${esc(box.value)}”. Try fewer words.</p></li>`;hits.hidden=false}
+const pick=n=>{const l=[...hits.querySelectorAll('a')];if(!l.length)return;sel=(n+l.length)%l.length;l.forEach((a,i)=>a.classList.toggle('on',i===sel));l[sel].scrollIntoView({block:'nearest'})};
+box.oninput=find;box.onfocus=find;
+box.onkeydown=e=>{if(e.key==='ArrowDown'){pick(sel+1);e.preventDefault()}else if(e.key==='ArrowUp'){pick(sel-1);e.preventDefault()}else if(e.key==='Enter'){(hits.querySelectorAll('a')[Math.max(sel,0)])?.click()}else if(e.key==='Escape'){hits.hidden=true;box.blur()}};
+hits.onclick=e=>{const a=e.target.closest('a');if(!a)return;hits.hidden=true;box.blur();if(a.hash===location.hash)route()};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))hits.hidden=true});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();box.focus();box.select()}});
+
+/* ---------- "Test a value": the same rules as Builder/TypedValue.cs and Builder/Variables.cs ---------- */
+const NUM=new Set('int bigint smallint tinyint decimal numeric float real money smallmoney bit'.split(' ')),PLAIN=new Set('date datetime datetime2 smalldatetime datetimeoffset time uniqueidentifier'.split(' ')),UNI=new Set(['nvarchar','nchar','ntext','sysname']),LEN=new Set('nvarchar varchar nchar char varbinary binary'.split(' '));
+function test(){const type=$('tt').value,typed=$('tv').value,v=typed.trim(),b=type.split('(')[0];let sql,why,warn=false;
+ const isSql=v[0]==='='||((NUM.has(b)||PLAIN.has(b))&&v[0]!=="'"&&/[(@]/.test(v));
+ if(!v){sql='';why='The value is empty. SQL Server sets the variable to NULL.'}
+ else if(isSql){sql=(v[0]==='='?v.slice(1):v).trim();why=v[0]==='='?'The value starts with =. LeanSQL writes it as SQL.':'A '+b+' literal cannot contain ( or @. LeanSQL reads the value as SQL.'}
+ else if(/^null$/i.test(v)){sql='NULL';why='NULL is not text. LeanSQL writes it without quotes.'}
+ else if(/^@from$/i.test(v)){sql=v;why='@From is a declared variable. LeanSQL writes its name.'}
+ else if(/^n?'.*'$/i.test(v)&&v.replace(/^n/i,'').length>=2){sql=v;why='The value has quotes. LeanSQL does not change it.'}
+ else if(NUM.has(b)&&/^[+-]?(\d+\.?\d*|\.\d+)$/.test(v)){sql=v;why='The value is a number. LeanSQL writes it without quotes.'}
+ else{sql=(UNI.has(b)?"N'":"'")+v.replace(/'/g,"''")+"'";why='LeanSQL adds the quotes.'+(UNI.has(b)?' The N before the quote keeps all characters, for example ő.':'');
+  if(/^\s*[A-Za-z_][\w.]*\(.*\)\s*$/s.test(typed)){why='This is saved as text. If it is SQL, start it with =.';warn=true}}
+ if(!warn&&!type.includes('(')&&LEN.has(b)){why=type+' without a length keeps only 1 character. Type a length, for example '+type+'(100).';warn=true}
+ $('out').innerHTML=paint('DECLARE @Value '+type+(sql?' = '+sql:'')+';');$('why').textContent=(warn?'Warning: ':'')+why;$('why').className=warn?'warn':''}
+const ex=[['nvarchar(50)',"UPPER('hu')"],['nvarchar(50)',"=UPPER('hu')"],['date','2026-12-01'],['date','DATEADD(DAY, 7, @From)'],['decimal(18,2)','1500.50'],['varchar(50)',"O'Brien"]];
+$('ex').innerHTML=ex.map(([t,v],i)=>`<button type="button" data-i="${i}">${esc(v)}</button>`).join('');
+$('ex').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;[$('tt').value,$('tv').value]=ex[i];test()};
+$('tt').onchange=test;$('tv').oninput=test;$('tryform').onsubmit=e=>e.preventDefault();test();
+route();
+}
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ public enum AppCommand
     Execute, ExecuteBlock, ExecuteAnalyzer, ExecuteDetailed, EstimatedPlan, Cancel, ToggleResults, NewQuery, NewConnection, NewVisualQuery,
     OpenInVisualQuery, OpenFile, Save, SaveAs, CloseTab,
     CommentOut, RemoveComment, Beautify, Find, Replace, FindNext, FindPrevious, Autocomplete,
-    CopyWithHeaders, OpenJson
+    CopyWithHeaders, OpenJson, Documentation
 }
 
 /// <summary>A key with its modifiers, for example Ctrl+Shift+F. The settings file keeps it as text.</summary>
@@ -135,7 +135,8 @@ public static class KeyBindings
         new(AppCommand.FindPrevious, "Editor", "Find previous", new[] { S(Key.F3, ModifierKeys.Shift) }),
         new(AppCommand.Autocomplete, "Editor", "Open autocomplete", new[] { S(Key.Space, Ctrl) }),
         new(AppCommand.CopyWithHeaders, "Results", "Copy with headers", new[] { S(Key.C, CtrlShift) }),
-        new(AppCommand.OpenJson, "Results", "Open the JSON viewer", new[] { S(Key.J, Ctrl) })
+        new(AppCommand.OpenJson, "Results", "Open the JSON viewer", new[] { S(Key.J, Ctrl) }),
+        new(AppCommand.Documentation, "Help", "Open the documentation", new[] { S(Key.F1) })
     };
 
     private static Dictionary<AppCommand, IReadOnlyList<Shortcut>>? _loaded;
