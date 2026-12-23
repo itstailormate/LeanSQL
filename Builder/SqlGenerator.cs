@@ -63,6 +63,9 @@ public static partial class SqlGenerator
 
     private static string ColumnNames(IEnumerable<string> names) => $" ({string.Join(", ", names.Select(Name))})";
 
+    /// <summary>The query without its variables and CTEs, for use inside a different query: the parts, the ORDER BY and its end.</summary>
+    internal static string Body(Query q, string end) => SetBody(q) + OrderByClause(q) + (end.Length > 0 ? "\n" + end : "");
+
     /// <summary>The parts, with UNION, EXCEPT or INTERSECT between them.</summary>
     private static string SetBody(Query q)
     {

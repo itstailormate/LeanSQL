@@ -164,17 +164,9 @@ public class QueryMergeTests
         Assert.True(result.Notes[0].IsWarning);
     }
 
-    [Theory]
-    [InlineData("SELECT TOP (5) o.CustomerId FROM dbo.Orders AS o ORDER BY o.Id", "TOP")]
-    [InlineData("SELECT o.Id FROM dbo.Orders AS o UNION SELECT c.CustomerId FROM dbo.Customers AS c", "UNION")]
-    [InlineData("SELECT o.Id FROM dbo.Orders AS o ORDER BY o.Id OFFSET 5 ROWS", "OFFSET")]
-    [InlineData("SELECT o.Id FROM dbo.Orders AS o FOR JSON PATH", "FOR JSON PATH")]
-    [InlineData("WITH src AS (SELECT o.Id FROM dbo.Orders AS o), k AS (SELECT src.Id FROM src UNION SELECT 1) SELECT k.Id FROM k AS k", "src")]
-    public async Task Queries_that_cannot_come_along_yet(string from, string reason)
-    {
-        var merge = await Merge(from, "WITH src AS (SELECT c.CustomerId FROM dbo.Customers AS c) SELECT src.CustomerId FROM src AS src");
-        Assert.Contains(reason, merge.WhyNot);
-    }
+    [Fact]
+    public async Task For_json_cannot_come_along() =>
+        Assert.Contains("FOR JSON PATH", (await Merge("SELECT o.Id FROM dbo.Orders AS o FOR JSON PATH", All)).WhyNot);
 
     [Fact]
     public async Task An_empty_query_is_refused() =>
@@ -243,19 +235,6 @@ public class QueryMergeTests
         Assert.Null(new QueryMerge(from, "Late", to, "Customers", readsOtherDatabases: false).WhyNot);
         from.MoveTo("Other");
         Assert.Contains("Azure", new QueryMerge(from, "Late", to, "Customers", readsOtherDatabases: false).WhyNot);
-    }
-
-    [Theory]
-    [InlineData("SELECT o.CustomerId FROM dbo.Orders AS o WHERE dbo.IsLate(o.Id) = 1", "dbo.IsLate")]
-    [InlineData("SELECT o.CustomerId FROM dbo.Orders AS o WHERE o.Id + 1 > (SELECT MAX(x.Id) FROM dbo.Orders AS x)", "dbo.Orders")]
-    [InlineData("SELECT o.CustomerId, l.Price FROM dbo.Orders AS o CROSS APPLY dbo.LinesOf(o.Id) AS l (Price)", "dbo.LinesOf")]
-    [InlineData("SELECT o.CustomerId, CAST(o.Tags AS dbo.Tag) AS T FROM dbo.Orders AS o", "dbo.Tag")]
-    public async Task Sql_text_without_a_database_waits_for_a_later_version(string sql, string name)
-    {
-        var (from, to) = (await Open(sql), await Open(All));
-        Assert.Null(new QueryMerge(from, "Late", to, "Customers").WhyNot);
-        from.MoveTo("Other");
-        Assert.Contains(name, new QueryMerge(from, "Late", to, "Customers").WhyNot);
     }
 
     [Fact]

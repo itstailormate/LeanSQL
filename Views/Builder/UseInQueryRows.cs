@@ -10,14 +10,14 @@ public sealed record ListedQuery(string Title, Query Query, QueryBuilderTab? Tab
 
     public static ListedQuery New() => new("the new query", new Query(), null);
 
-    /// <summary>The title and the first tables, for example "Visual Query 1 · Customers, Payments".</summary>
+    /// <summary>The title, the first tables and the database, for example "Visual Query 1 · Customers, Payments · SalesDb".</summary>
     public override string ToString()
     {
         const int shown = 3;
         if (Tab == null) return "A new Visual Query";
         var tables = Query.Parts[0].Tables.Select(t => t.Name).ToList();
         if (tables.Count == 0) return Title;
-        return $"{Title} · {string.Join(", ", tables.Take(shown))}{(tables.Count > shown ? ", …" : "")}";
+        return $"{Title} · {string.Join(", ", tables.Take(shown))}{(tables.Count > shown ? ", …" : "")} · {Tab.Database}";
     }
 }
 

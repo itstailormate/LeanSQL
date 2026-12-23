@@ -38,7 +38,8 @@ public partial class UseInQueryWindow : Window
         InitializeComponent();
         Theme.Attach(this);
         (_tab, _bringIn) = (tab, bringIn);
-        Title = bringIn ? $"Add another query to {tab.Title}" : $"Use {tab.Title} in another query";
+        var here = tab.Query.IsEmpty ? tab.Title : $"{tab.Title} ({tab.Database})";
+        Title = bringIn ? $"Add another query to {here}" : $"Use {here} in another query";
         WhereHeading.Text = bringIn ? "1 · ADD THIS QUERY" : "1 · ADD IT TO";
         BlockText.Text = bringIn ? "To the part" : "In its part";
         SqlEditor.Configure(SqlView);
