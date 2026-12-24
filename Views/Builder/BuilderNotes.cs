@@ -32,6 +32,39 @@ internal static class BuilderNotes
             : $"{List(change.Broken.Select(t => t.Alias))} still read{(change.Broken.Count == 1 ? "s" : "")} a column that {alias} " +
               "no longer has. Edit the call.");
 
+    /// <summary>The joins that got the type of an edited join (refer to <see cref="FromPlan.ShareKind"/>).</summary>
+    public static string? SameType((JoinKind Kind, IReadOnlyList<Join> Changed) shared)
+    {
+        if (shared.Changed.Count == 0) return null;
+        var pairs = shared.Changed.Select(j => $"{j.First.Alias} and {j.Second.Alias}");
+        var type = shared.Kind.ToString().ToUpperInvariant();
+        return shared.Changed.Count == 1
+            ? $"The join between {pairs.First()} is now {type} too, because both joins share one ON clause."
+            : $"The joins between {string.Join(", ", pairs)} are now {type} too, because all these joins share one ON clause.";
+    }
+
+    /// <summary>The sorts that had to go, with the reason. Without a sort, TOP does not select specific rows.</summary>
+    public static string? LostSorts(Query query)
+    {
+        if (query.LostSorts.Count == 0) return null;
+        var texts = query.LostSorts.GroupBy(s => s.Reason).Select(g => $"The sort by {List(g.Select(s => s.Name))} is removed, because " + g.Key switch
+        {
+            SortLoss.MoreParts => "a query with more than one part can only sort by what it returns.",
+            SortLoss.Grouped => "a grouped query can't sort by a column that it doesn't group by.",
+            SortLoss.Distinct => "a DISTINCT query can only sort by what it returns.",
+            _ => "that column is gone."
+        });
+        return Join(texts.Append(HasTop(query) && query.OrderBy.Count == 0 ? "TOP now takes any rows." : null).ToArray());
+    }
+
+    /// <summary>After the second part: the sort of the first part became the sort of the full result.</summary>
+    public static string? SortOfAllParts(Query query) =>
+        query.Parts.Count == 2 && query.OrderBy.Count > 0 && HasTop(query)
+            ? "The sort is now for all parts. TOP of part 1 takes any rows."
+            : null;
+
+    private static bool HasTop(Query query) => query.Parts[0] is { UseTop: true } first && first.TopValue.Trim().Length > 0;
+
     /// <summary>A join that is not in the SQL, because its later source has no ON clause.</summary>
     public static string? NotWritten(QueryBlock block) =>
         block.Tables.Count > 0 && FromPlan.For(block).NotWritten is [var join, ..]

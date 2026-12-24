@@ -110,7 +110,7 @@ public sealed class UnionUse : MergeUse
             draft.Notes.Add($"{_toTitle} shows all columns (*). They get ticks now, so that the sort can stay.");
         }
         foreach (var sort in sorts.Where(s => s.Column != null))
-            if (first.Outputs.FirstOrDefault(o => o.Ref == sort.Column && o.Agg == Aggregate.None && o.Steps.Count == 0) is { } output)
+            if (first.Outputs.FirstOrDefault(o => o.IsPlainColumn && o.Ref == sort.Column) is { } output)
                 (sort.Output, sort.Column) = (output, null);
 
         // A number is the position of a column in the result, so it can stay.

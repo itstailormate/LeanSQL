@@ -182,6 +182,26 @@ public static partial class SqlImport
     internal static SelectStatement? FirstSelect(string sql) =>
         Parse(sql).Batches.SelectMany(b => b.Statements).FirstOrDefault() as SelectStatement;
 
+    /// <summary>
+    /// True if a condition is "a OR b" at its top level. With AND beside it, it needs brackets. False if the condition does not parse,
+    /// for example because the user still types it.
+    /// </summary>
+    internal static bool IsOr(string condition)
+    {
+        if (!condition.Contains("OR", StringComparison.OrdinalIgnoreCase)) return false; // most conditions do not need the parser
+        try
+        {
+            return FirstSelect($"SELECT 1 WHERE {condition}") is
+            {
+                QueryExpression: QuerySpecification
+                {
+                    WhereClause.SearchCondition: BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.Or }
+                }
+            };
+        }
+        catch (ImportException) { return false; }
+    }
+
     internal static TSqlScript Parse(string sql)
     {
         var parser = new TSql170Parser(initialQuotedIdentifiers: true);

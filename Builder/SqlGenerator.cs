@@ -1,4 +1,5 @@
 using System.Text;
+using LeanSQL.Builder.Import;
 using System.Text.RegularExpressions;
 
 namespace LeanSQL.Builder;
@@ -138,7 +139,7 @@ public static partial class SqlGenerator
         var names = b.OutputNames();
         return string.Join(",\n" + Indent, b.Outputs.Select((o, i) =>
         {
-            var plainColumn = o.Ref != null && o.Agg == Aggregate.None && o.Steps.Count == 0 && names[i] == o.Ref.Column;
+            var plainColumn = o.IsPlainColumn && names[i] == o.Ref!.Column;
             return plainColumn ? OutputExpression(q, o) : $"{OutputExpression(q, o)} AS {Name(names[i])}";
         }));
     }
@@ -196,10 +197,26 @@ public static partial class SqlGenerator
         foreach (var step in plan.Steps)
         {
             sb.Append('\n');
-            if (step.Join is { } kind) sb.Append(JoinClause(q, kind, step.Table, step.Conditions));
+            if (step.Join is { } kind) sb.Append(JoinClause(q, kind, step.Table, OnConditions(q, step.Joins)));
             else sb.Append($"{ApplyText(step.Table.Apply)} {SourceWithAlias(q, step.Table)}");
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The conditions of all joins that share one ON clause, with AND between the joins. A join with OR becomes one condition in brackets.
+    /// </summary>
+    private static IReadOnlyList<Condition> OnConditions(Query q, IReadOnlyList<Join> joins)
+    {
+        if (joins.Count == 1) return joins[0].Conditions;
+        return joins.SelectMany(join => join.Conditions.Skip(1).Any(c => c.Connector == "OR")
+            ? new Condition[] { new SqlCondition { Sql = InBrackets(q, join.Conditions) } }
+            : join.Conditions.Select((c, i) =>
+            {
+                var copy = c.Clone();
+                if (i == 0) copy.Connector = "AND";
+                return copy;
+            })).ToList();
     }
 
     /// <summary>"CROSS APPLY" or "OUTER APPLY". A source without a join and without an APPLY is a CROSS JOIN.</summary>
@@ -301,9 +318,13 @@ public static partial class SqlGenerator
 
     // ───────────────────────────── conditions ─────────────────────────────
 
-    private static string ConditionList(Query q, IReadOnlyList<Condition> conditions, string indent) =>
-        string.Join("", conditions.Select((c, i) =>
-            i == 0 ? ConditionText(q, c) : $"\n{indent}{c.Connector.PadLeft(3)} {ConditionText(q, c)}"));
+    /// <summary>The conditions with AND or OR between them. A typed "a OR b" beside a different condition gets brackets.</summary>
+    private static string ConditionList(Query q, IReadOnlyList<Condition> conditions, string indent)
+    {
+        string Text(Condition c) =>
+            conditions.Count > 1 && c is SqlCondition s && SqlImport.IsOr(s.Sql) ? InBrackets(q, new[] { c }) : ConditionText(q, c);
+        return string.Join("", conditions.Select((c, i) => i == 0 ? Text(c) : $"\n{indent}{c.Connector.PadLeft(3)} {Text(c)}"));
+    }
 
     /// <summary>The conditions as one condition: "(a OR b)". The brackets have their own lines, because SQL can end with a comment.</summary>
     internal static string InBrackets(Query q, IReadOnlyList<Condition> conditions) => $"(\n{SqlIndent.Of(ConditionList(q, conditions, ""))}\n)";

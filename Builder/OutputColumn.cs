@@ -52,4 +52,7 @@ public sealed class OutputColumn
     public string? Alias { get; set; }
 
     public bool IsCalculated => Ref == null && Case == null;
+
+    /// <summary>A source column without an aggregate and without formatting. Only such an output sorts the same as its source column.</summary>
+    public bool IsPlainColumn => Ref != null && Agg == Aggregate.None && Steps.Count == 0;
 }

@@ -89,6 +89,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         var title = $"Visual Query {++_counter}";
         _name = new TabName(() => title);
         _query = query ?? new Query();
+        _query.LostSorts.Clear(); // only the changes in this tab are news
         _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         _query.Changed += OnQueryChanged;
         _block = _query.Parts[0];
@@ -121,6 +122,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _strip.RemoveRequested += (_, block) => RemoveBlock(block);
         _strip.RunAloneRequested += (_, run) => RunBlock(run.Block, run.Preview);
         _strip.OpenAsOwnRequested += (_, block) => OpenAsOwn(block);
+        _strip.AddPartRequested += (_, _) => AddPart();
         _strip.AddSubselectRequested += (_, _) => AddSubselect();
         _strip.AddApplyRequested += (_, _) => AddApply();
         _strip.BringInRequested += (_, _) => BringInRequested?.Invoke(this, EventArgs.Empty);
@@ -242,6 +244,13 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         foreach (var box in _boxes.Values) Surface.Children.Remove(box);
         _boxes.Clear();
         _joinLines.Clear();
+    }
+
+    private void AddPart()
+    {
+        var part = _query.AddPart();
+        _notice = BuilderNotes.SortOfAllParts(_query);
+        SwitchTo(part);
     }
 
     private void AddSubselect()
@@ -376,10 +385,11 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (_block.IsRaw)
             Hint.Visibility = Visibility.Collapsed;
-        else if (BuilderNotes.Join(_notice, BuilderNotes.NotWritten(_block)) is { } note)
+        else if (BuilderNotes.Join(_notice, BuilderNotes.LostSorts(_query), BuilderNotes.NotWritten(_block)) is { } note)
         {
             ShowHint(note);
             _notice = null;
+            _query.LostSorts.Clear();
         }
         else if (_block.Tables.Count == 0)
             ShowHint(_block.Role switch
@@ -565,6 +575,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         var (first, second) = target.Table.Apply == ApplyKind.None ? (dragged.Table, target.Table) : (target.Table, dragged.Table);
         var draft = existing?.Clone() ?? new Join { First = first, Second = second };
         draft.Conditions.Add(new ColumnCondition { Left = target, RightColumn = dragged });
+        if (existing == null) draft.Kind = FromPlan.KindForNew(_block, draft);
         ShowJoinDialog(draft, existing);
     }
 
@@ -577,6 +588,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         {
             case JoinDialogResult.Apply:
                 block.SetJoin(draft);
+                _notice = BuilderNotes.SameType(FromPlan.ShareKind(block, draft));
                 break;
             case JoinDialogResult.Remove when existing != null:
                 block.RemoveJoin(existing);

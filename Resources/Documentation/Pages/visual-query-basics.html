@@ -55,6 +55,7 @@
 <li>Click <b>Apply</b>.</li>
 </ol>
 <p>If the database has a foreign key between two tables, LeanSQL adds the join automatically.</p>
+<p>If a table is joined to two other tables, the two joins can share one <code>ON</code> clause. Then they always have the same type. If you change the type of one join, the other join changes too, and a message shows this.</p>
 <div class="scroll"><table><thead><tr><th>Line on the canvas</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>Solid</td><td><code>INNER JOIN</code> or <code>CROSS APPLY</code></td></tr>
 <tr><td>Dashed</td><td><code>LEFT</code>, <code>RIGHT</code> or <code>FULL JOIN</code>, or <code>OUTER APPLY</code></td></tr>
@@ -68,7 +69,7 @@
 <li>Select the table, the column and the operator.</li>
 <li>Type the value without quotes. LeanSQL adds the quotes that the column needs. To type SQL, start with <code>=</code>, for example <code>=GETDATE()</code>.</li>
 </ol>
-<p>All filters are combined with <code>AND</code>. For a condition with <code>OR</code>, click <b>+ SQL condition</b> and type the full condition.</p>
+<p>All filters are combined with <code>AND</code>. For a condition with <code>OR</code>, click <b>+ SQL condition</b> and type the full condition. If there are other filters, LeanSQL adds the brackets.</p>
 <p>For <code>IN</code> and <code>EXISTS</code>, you can use a subselect. Select the operator, then click <b>SUB · Open subselect ▸</b>.</p>
 <p><b>GROUP FILTERS (HAVING)</b> operates in the same way, but on the result of <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> or <code>MAX</code>.</p>
 
@@ -78,6 +79,7 @@
 <li>To remove duplicate rows, select <b>DISTINCT</b>.</li>
 <li>To limit the number of rows, select <b>TOP</b> and type a number. <b>PERCENT</b> and <b>WITH TIES</b> are also available. <b>WITH TIES</b> needs a sort.</li>
 </ul>
+<p>You can sort by a column that the result does not show. This is not possible with <code>DISTINCT</code>, with groups or with more than one part. In these cases, LeanSQL removes the sort, and a message shows the reason.</p>
 <p>You can change the number that TOP starts with in <a href="#settings">Settings</a>.</p>
 
 <h2 id="basics-format">Format columns</h2>

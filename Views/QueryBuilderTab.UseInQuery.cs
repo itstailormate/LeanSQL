@@ -53,6 +53,7 @@ public partial class QueryBuilderTab
     {
         _query.Changed -= OnQueryChanged;
         query.DefaultTop = _query.DefaultTop;
+        query.LostSorts.Clear(); // the window of the merge told the user
         _query = query;
         _query.Changed += OnQueryChanged;
         VariableSuggest.SetQuery(this, _query);

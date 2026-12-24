@@ -2,9 +2,9 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// One source after the first source in the FROM clause. If <paramref name="Join"/> is null, the source has no ON clause:
-/// it is an APPLY or a CROSS JOIN (refer to <see cref="BuilderTable.Apply"/>).
+/// it is an APPLY or a CROSS JOIN (refer to <see cref="BuilderTable.Apply"/>). If not, <paramref name="Joins"/> go into its one ON clause.
 /// </summary>
-public sealed record FromStep(BuilderTable Table, JoinKind? Join, IReadOnlyList<Condition> Conditions);
+public sealed record FromStep(BuilderTable Table, JoinKind? Join, IReadOnlyList<Join> Joins);
 
 /// <summary>
 /// The FROM clause of a block. First, the plan sets the sequence of the sources. Then each join goes to the ON clause of its
@@ -12,49 +12,65 @@ public sealed record FromStep(BuilderTable Table, JoinKind? Join, IReadOnlyList<
 /// </summary>
 public sealed record FromPlan(BuilderTable Root, IReadOnlyList<FromStep> Steps, IReadOnlyList<Join> NotWritten)
 {
-    public static FromPlan For(QueryBlock block)
+    public static FromPlan For(QueryBlock block) => For(block, block.Joins);
+
+    private static FromPlan For(QueryBlock block, IReadOnlyList<Join> all)
     {
-        var sources = new Sequence(block).Sources();
+        var sources = new Sequence(block, all).Sources();
         var steps = new List<FromStep>();
         var notWritten = new List<Join>();
         for (var i = 1; i < sources.Count; i++)
         {
             var source = sources[i];
             var earlier = sources.Take(i).ToList();
-            var joins = block.Joins.Where(j => j.Touches(source) && earlier.Contains(j.Other(source))).ToList();
+            var joins = all.Where(j => j.Touches(source) && earlier.Contains(j.Other(source))).ToList();
             if (source.Apply == ApplyKind.None && joins.Count > 0)
             {
-                steps.Add(new FromStep(source, KindFor(joins[0], source), OnClause(joins)));
+                steps.Add(new FromStep(source, KindFor(joins[0], source), joins));
                 continue;
             }
-            steps.Add(new FromStep(source, null, Array.Empty<Condition>()));
+            steps.Add(new FromStep(source, null, Array.Empty<Join>()));
             notWritten.AddRange(joins); // an APPLY has no ON clause
         }
         return new FromPlan(sources[0], steps, notWritten);
     }
 
     /// <summary>The type of the join when <paramref name="later"/> is on its right side (LEFT ↔ RIGHT if it is the first source).</summary>
-    private static JoinKind KindFor(Join join, BuilderTable later) => join.Kind switch
+    private static JoinKind KindFor(Join join, BuilderTable later) => Mirror(join, later, join.Kind);
+
+    /// <summary>The same in the other direction gives the type of the join for a type in the SQL.</summary>
+    private static JoinKind Mirror(Join join, BuilderTable later, JoinKind kind) => kind switch
     {
         JoinKind.Left when join.First == later => JoinKind.Right,
         JoinKind.Right when join.First == later => JoinKind.Left,
-        var kind => kind
+        _ => kind
     };
 
-    /// <summary>The conditions of all joins, with AND between the joins.</summary>
-    private static List<Condition> OnClause(IEnumerable<Join> joins) => joins.SelectMany(join => join.Conditions.Select((c, i) =>
+    /// <summary>
+    /// One ON clause has one type. Thus, the other joins in the ON clause of <paramref name="edited"/> get its type. Returns the type in
+    /// the SQL, and the joins that changed.
+    /// </summary>
+    public static (JoinKind Kind, IReadOnlyList<Join> Changed) ShareKind(QueryBlock block, Join edited)
     {
-        var copy = c.Clone();
-        if (i == 0) copy.Connector = "AND";
-        return copy;
-    })).ToList();
+        if (For(block).Steps.FirstOrDefault(s => s.Joins.Contains(edited)) is not { } step) return (edited.Kind, Array.Empty<Join>());
+        var kind = KindFor(edited, step.Table);
+        var changed = step.Joins.Where(j => KindFor(j, step.Table) != kind).ToList();
+        foreach (var join in changed) join.Kind = Mirror(join, step.Table, kind);
+        return (kind, changed);
+    }
+
+    /// <summary>The type that a new join starts with: the type of the ON clause that it goes to. INNER if it gets its own ON clause.</summary>
+    public static JoinKind KindForNew(QueryBlock block, Join draft) =>
+        For(block, block.Joins.Append(draft).ToList()).Steps.FirstOrDefault(s => s.Joins.Contains(draft)) is { Joins.Count: > 1, Join: { } kind } step
+            ? Mirror(draft, step.Table, kind)
+            : JoinKind.Inner;
 
     /// <summary>
     /// The sequence of the sources. Each source goes in as soon as it is ready, and the sources of the block are tried in their own
     /// sequence. Thus, an opened query keeps the sequence that the user wrote. This is important for RIGHT and FULL joins:
     /// a different sequence can return different rows.
     /// </summary>
-    private sealed class Sequence(QueryBlock block)
+    private sealed class Sequence(QueryBlock block, IReadOnlyList<Join> joins)
     {
         private readonly List<BuilderTable> _placed = new();
 
@@ -80,7 +96,7 @@ public sealed record FromPlan(BuilderTable Root, IReadOnlyList<FromStep> Steps, 
 
         private bool IsPlaced(BuilderTable table) => _placed.Contains(table);
 
-        private IEnumerable<Join> JoinsOf(BuilderTable table) => block.Joins.Where(j => j.Touches(table));
+        private IEnumerable<Join> JoinsOf(BuilderTable table) => joins.Where(j => j.Touches(table));
 
         private bool IsReady(BuilderTable table)
         {

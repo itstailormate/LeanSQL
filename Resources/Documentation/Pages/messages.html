@@ -22,6 +22,9 @@
 <tr><td>An APPLY has no ON</td><td>You dragged a column to a box with APPLY.</td><td>Use the filter that LeanSQL suggests.</td></tr>
 <tr><td>Every part must return as many columns as Part 1</td><td>The parts of a UNION have a different number of columns.</td><td>Add or remove columns.</td></tr>
 <tr><td>The join between … can't be written</td><td>The joins do not connect these tables correctly.</td><td>Join one of them to a different table.</td></tr>
+<tr><td>The join between … is now LEFT too</td><td>The two joins share one <code>ON</code> clause, and an <code>ON</code> clause has one type.</td><td>For information only. To go back, change the type of one of the two joins.</td></tr>
+<tr><td>The sort by … is removed</td><td>The query cannot sort by this column. The message has the reason, for example <code>DISTINCT</code>.</td><td>Select the column for the result and add the sort again, or remove the <code>TOP</code>.</td></tr>
+<tr><td>The sort is now for all parts. TOP of part 1 takes any rows.</td><td>You added a part to a query with <code>TOP</code> and a sort. The sort now applies to the full result.</td><td>If <code>TOP</code> must take the first rows of the sort, remove the new part.</td></tr>
 <tr><td>Nothing to run alone</td><td>The block needs the query around it, or it has no tables.</td><td>See <a href="#run-cannot">Run one part of a query</a>.</td></tr>
 <tr><td>There is no other Visual Query with tables for …</td><td>You clicked <b>+ From another query…</b>, but no other Visual Query is open for this server and login.</td><td>Open the query that you want to add first.</td></tr>
 <tr><td>… uses …, which depends on the database …</td><td>The added query has a function or a type that has a different meaning in the other database.</td><td>Run the two queries in the same database, or remove the function.</td></tr>

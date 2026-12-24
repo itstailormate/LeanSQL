@@ -30,6 +30,9 @@ public sealed class BlockStrip
     /// <summary>"Open as its own Visual Query".</summary>
     public event EventHandler<QueryBlock>? OpenAsOwnRequested;
 
+    /// <summary>"+ Part": adds a part to the result.</summary>
+    public event EventHandler? AddPartRequested;
+
     /// <summary>"+ Subselect": adds one to the block that the user edits (the owner puts it on the canvas).</summary>
     public event EventHandler? AddSubselectRequested;
 
@@ -55,7 +58,8 @@ public sealed class BlockStrip
             if (i > 0) items.Add(SetOperatorButton(query, i - 1));
             items.Add(Chip(query, query.Parts[i], current));
         }
-        items.Add(StripButton("+ Part", "Add a part combined with UNION ALL (change it with the ▾ menu)", () => Open(query.AddPart())));
+        items.Add(StripButton("+ Part", "Add a part combined with UNION ALL (change it with the ▾ menu)",
+            () => AddPartRequested?.Invoke(this, EventArgs.Empty)));
         items.Add(StripSeparator());
 
         items.Add(StripLabel("SUBSELECT"));

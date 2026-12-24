@@ -111,4 +111,55 @@ public class ConditionTests
         row.Op = CompareOp.NotExists;
         Assert.Contains("WHERE NOT EXISTS (", Flat(SqlGenerator.WhereText(new Query(), block)));
     }
+
+    // ───────────────────────────── brackets around OR ─────────────────────────────
+
+    private static async Task<QueryBlock> Orders(string end = "") => (await Import("SELECT o.Id FROM dbo.Orders o " + end)).Parts[0];
+
+    private static string Where(QueryBlock block) => Flat(SqlGenerator.WhereText(new Query(), block));
+
+    [Theory]
+    [InlineData("o.Id = 1 OR o.Id = 2", "( o.Id = 1 OR o.Id = 2 )")]
+    [InlineData("o.Id = 1 or o.Id = 2 AND 1 = 1", "( o.Id = 1 or o.Id = 2 AND 1 = 1 )")]
+    [InlineData("(o.Id = 1 OR o.Id = 2)", "(o.Id = 1 OR o.Id = 2)")]
+    [InlineData("(o.Id = 1 OR o.Id = 2) AND 1 = 1", "(o.Id = 1 OR o.Id = 2) AND 1 = 1")]
+    [InlineData("o.Id = 1 AND 'a OR b' = 'x'", "o.Id = 1 AND 'a OR b' = 'x'")]
+    [InlineData("o.Id = 1 OR", "o.Id = 1 OR")] // the user still types
+    public async Task A_typed_or_beside_a_different_condition_gets_brackets(string typed, string expected)
+    {
+        var block = await Orders("WHERE o.Id > 0");
+        block.Filters.Add(new SqlCondition { Sql = typed });
+        Assert.Equal($"WHERE o.Id > 0 AND {expected}", Where(block));
+        block.Filters.Reverse();
+        Assert.Equal($"WHERE {expected} AND o.Id > 0", Where(block));
+    }
+
+    [Fact]
+    public async Task A_typed_or_alone_gets_no_brackets()
+    {
+        var block = await Orders();
+        block.Filters.Add(new SqlCondition { Sql = "o.Id = 1 OR o.Id = 2" });
+        Assert.Equal("WHERE o.Id = 1 OR o.Id = 2", Where(block));
+    }
+
+    [Fact]
+    public async Task A_comment_after_a_typed_or_does_not_hide_the_bracket()
+    {
+        var block = await Orders("WHERE o.Id > 0");
+        block.Filters.Add(new SqlCondition { Sql = "o.Id = 1 OR o.Id = 2 -- two orders" });
+        Assert.Contains("-- two orders\n)", SqlGenerator.WhereText(new Query(), block));
+    }
+
+    [Fact]
+    public async Task A_typed_or_gets_brackets_in_having_and_in_on()
+    {
+        var q = await Import("SELECT o.CustomerId, COUNT(*) AS N FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.CustomerId " +
+                             "GROUP BY o.CustomerId HAVING COUNT(o.Id) > 1");
+        var or = new SqlCondition { Sql = "1 = 2 OR 1 = 3" };
+        q.Parts[0].GroupFilters.Add(or);
+        q.Parts[0].Joins[0].Conditions.Add(or.Clone());
+        var sql = Flat(SqlGenerator.Generate(q));
+        Assert.Contains("ON c.Id = o.CustomerId AND ( 1 = 2 OR 1 = 3 )", sql);
+        Assert.Contains("HAVING COUNT(o.Id) > 1 AND ( 1 = 2 OR 1 = 3 )", sql);
+    }
 }

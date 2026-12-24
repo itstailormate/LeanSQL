@@ -316,7 +316,7 @@ internal sealed partial class QueryImporter
         if (scope.Column(e) is { } column)
         {
             // A formatted output has a different order: "31.01.2026" comes after "01.12.2026".
-            if (outputs.FirstOrDefault(o => o.Agg == Aggregate.None && o.Ref == column && o.Steps.Count == 0) is { } same) return (same, null);
+            if (outputs.FirstOrDefault(o => o.IsPlainColumn && o.Ref == column) is { } same) return (same, null);
             return _query.AllowsColumnSort ? (null, column) : (null, null);
         }
 

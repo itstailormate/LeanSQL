@@ -13,6 +13,12 @@ public sealed class SortItem
     public bool Descending { get; set; }
 }
 
+/// <summary>Why a sort had to go.</summary>
+public enum SortLoss { ColumnGone, MoreParts, Grouped, Distinct }
+
+/// <summary>A sort that the query cannot keep, with the name that the user knows.</summary>
+public sealed record LostSort(string Name, SortLoss Reason);
+
 /// <summary>
 /// The result of an edit of a call. <paramref name="Removed"/> is the number of items that used columns that the call does not
 /// have now. <paramref name="Broken"/> has the calls that still read such a column.
@@ -36,6 +42,9 @@ public sealed class Query
     public List<SetOperator> SetOps { get; } = new();
 
     public List<SortItem> OrderBy { get; } = new();
+
+    /// <summary>The sorts that had to go. The canvas tells the user, and then it clears the list.</summary>
+    public List<LostSort> LostSorts { get; } = new();
 
     /// <summary>The variables, declared before the query.</summary>
     public VariableList Variables { get; } = new();
@@ -126,7 +135,9 @@ public sealed class Query
         table.SetCall(call, columns);
         bool IsGone(ColumnRef c) => c.Table == table && table.Lacks(c.Column);
 
+        var told = LostSorts.Count;
         var removed = block.RemoveUses(IsGone) + PruneSorts();
+        LostSorts.RemoveRange(told, LostSorts.Count - told); // the message of the edit counts them
         block.NotifyChanged();
         return new CallChange(removed, block.Tables.Where(t => t.Call?.Parts.Any(p => p.Column is { } c && IsGone(c)) == true).ToList());
     }
@@ -227,12 +238,52 @@ public sealed class Query
     /// </summary>
     public bool AllowsColumnSort => Parts.Count == 1 && !Parts[0].IsGrouped && !Parts[0].Distinct;
 
-    /// <summary>Removes the sort items whose column is not there or is not permitted. Returns their number.</summary>
-    private int PruneSorts()
+    /// <summary>
+    /// Removes the sort items whose column is not there or is not permitted, and adds them to <see cref="LostSorts"/>. Returns their
+    /// number.
+    /// </summary>
+    private int PruneSorts() => OrderBy.RemoveAll(sort =>
     {
-        var first = Parts[0];
-        return OrderBy.RemoveAll(s => s.Raw == null && (s.Output != null
-            ? !first.Outputs.Contains(s.Output)
-            : s.Column is not { } column || !AllowsColumnSort || !first.Tables.Contains(column.Table) || column.Table.Lacks(column.Column)));
+        if (sort.Raw != null || CanStay(sort)) return false;
+        LostSorts.Add(new LostSort(NameOf(sort), ReasonFor(sort)));
+        return true;
+    });
+
+    /// <summary>
+    /// True if the query can have the sort. An output and its source column give the same sequence. Thus, if only one of the two is
+    /// permitted, the sort changes to that one.
+    /// </summary>
+    private bool CanStay(SortItem sort)
+    {
+        var outputs = Parts[0].Outputs;
+        if (sort.Output is { } output)
+        {
+            if (outputs.Contains(output)) return true;
+            if (!AllowsColumnSort || !output.IsPlainColumn || !HasSource(output.Ref)) return false;
+            (sort.Output, sort.Column) = (null, output.Ref);
+            return true;
+        }
+        if (!HasSource(sort.Column)) return false;
+        if (AllowsColumnSort) return true;
+        if (outputs.FirstOrDefault(o => o.IsPlainColumn && o.Ref == sort.Column) is not { } same) return false;
+        (sort.Output, sort.Column) = (same, null);
+        return true;
     }
+
+    private bool HasSource(ColumnRef? column) => column != null && Parts[0].Tables.Contains(column.Table) && !column.Table.Lacks(column.Column);
+
+    private SortLoss ReasonFor(SortItem sort) =>
+        !HasSource(sort.Output is { } output ? output.IsPlainColumn ? output.Ref : null : sort.Column) ? SortLoss.ColumnGone
+        : Parts.Count > 1 ? SortLoss.MoreParts
+        : Parts[0].IsGrouped ? SortLoss.Grouped
+        : SortLoss.Distinct;
+
+    /// <summary>The name in the sort list: "Created" for an output, "o.Created" for a source column.</summary>
+    private static string NameOf(SortItem sort) => sort.Output switch
+    {
+        null => sort.Column?.ToString() ?? "",
+        { Alias: { } alias } when alias.Trim().Length > 0 => alias.Trim(),
+        { Ref: { } column, Agg: var agg } => agg == Aggregate.None ? column.Column : $"{agg}_{column.Column}",
+        _ => "a calculated column"
+    };
 }
