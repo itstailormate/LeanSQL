@@ -218,11 +218,17 @@ public static class KeyBindings
     {
         var map = All.ToDictionary(c => c.Command, c => c.Defaults);
         if (overrides == null) return map;
+        var changed = new HashSet<AppCommand>();
         foreach (var (name, texts) in overrides)
         {
             if (!Enum.TryParse<AppCommand>(name, out var command)) continue;
             map[command] = texts.Select(Shortcut.Parse).OfType<Shortcut>().Where(s => WhyNot(s) == null).Distinct().Take(Slots).ToList();
+            changed.Add(command);
         }
+
+        // A new version of LeanSQL can have a new command with a shortcut that the user already gave to a different command. The user wins.
+        var taken = changed.SelectMany(c => map[c]).ToHashSet();
+        foreach (var command in map.Keys.Except(changed).ToList()) map[command] = map[command].Where(s => !taken.Contains(s)).ToList();
         return map;
     }
 }

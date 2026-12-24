@@ -134,10 +134,18 @@ public partial class HistoryWindow : Window
     private void Copy_Click(object sender, RoutedEventArgs e) => ClipboardText.Copy(Selected?.Sql);
     private void Documentation_Click(object sender, RoutedEventArgs e) => DocumentationRequested?.Invoke(this, EventArgs.Empty);
 
-    private void RunGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private HistoryRow? _clicked; // the run of the last single click
+
+    /// <summary>
+    /// A double-click on a run. The first click opens or closes the SQL below the table. Thus, a different row, or the SQL, can be below the
+    /// mouse at the second click. The run of the first click is always the correct one.
+    /// </summary>
+    private void Window_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // The row below the mouse, because the first click of the two can clear the selection. There is no row in the headers.
-        if (e.ChangedButton == MouseButton.Left && RowAt(e) is { Item: HistoryRow row }) GoToRequested?.Invoke(this, row.Run);
+        if (e.ClickCount == 1) _clicked = RowAt(e)?.Item as HistoryRow;
+        if (e.ClickCount != 2 || _clicked is not { } row) return;
+        e.Handled = true;
+        GoToRequested?.Invoke(this, row.Run);
     }
 
     /// <summary>A click on the selected run, or on the empty area below the runs, clears the selection.</summary>

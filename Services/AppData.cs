@@ -73,10 +73,11 @@ public sealed class AppSettings
 
     public const int MaxDefaultTop = 1_000_000;
     public const int MaxHistoryRuns = 25;
+    public const int DefaultHistoryRuns = 10;
 
     private int _rowLimit = DefaultRowLimit;
     private int _defaultTop = 100;
-    private int _historyRuns = 10;
+    private int _historyRuns = DefaultHistoryRuns;
 
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
 

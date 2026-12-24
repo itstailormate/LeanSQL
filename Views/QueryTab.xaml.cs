@@ -81,6 +81,8 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         var hasSelection = Editor.SelectionLength > 0;
         var script = hasSelection ? Editor.SelectedText : Editor.Text;
         var lineOffset = hasSelection ? Editor.Document.GetLineByOffset(Editor.SelectionStart).LineNumber - 1 : 0;
+        if (hasSelection) _nextWords[script] = SqlPlace.NextWord(Editor.Text, Editor.SelectionStart + Editor.SelectionLength);
+        else _nextWords.Remove(script);
         return Results.RunAsync(script, lineOffset, mode: mode);
     }
 
@@ -102,13 +104,16 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Editor.Focus();
     }
 
+    /// <summary>For each selection that ran: the word after it. If a different word follows now, the statement changed.</summary>
+    private readonly Dictionary<string, string> _nextWords = new();
+
     /// <summary>If the SQL is only a part of the text, the method selects it. Then F5 runs the same SQL again.</summary>
     public bool ShowSql(string sql)
     {
-        if (SqlPlace.Find(Editor.Text, sql) is not { } start) return false;
-        if (sql.Length == Editor.Text.Length) return true;
-        Editor.Select(start, sql.Length);
-        var line = Editor.Document.GetLineByOffset(start).LineNumber;
+        if (SqlPlace.Find(Editor.Text, sql, _nextWords.GetValueOrDefault(sql, "")) is not { } place) return false;
+        if (place.Length == Editor.Text.Trim().Length) return true;
+        Editor.Select(place.Start, place.Length);
+        var line = Editor.Document.GetLineByOffset(place.Start).LineNumber;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Editor.ScrollToLine(line)); // after the tab is in front
         return true;
     }

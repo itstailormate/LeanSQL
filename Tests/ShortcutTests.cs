@@ -49,6 +49,15 @@ public class ShortcutTests
     }
 
     [Fact]
+    public void A_shortcut_of_the_user_is_not_lost_to_a_new_command()
+    {
+        var map = KeyBindings.Load(new Dictionary<string, List<string>> { ["Beautify"] = new() { "Ctrl+Shift+H" } });
+        Assert.Equal(new[] { "Ctrl+Shift+H" }, map[AppCommand.Beautify].Select(s => s.ToString()));
+        Assert.Empty(map[AppCommand.History]);
+        Assert.Equal(KeyBindings.Info(AppCommand.Execute).Defaults, map[AppCommand.Execute]);
+    }
+
+    [Fact]
     public void Built_in_shortcuts_are_all_allowed_and_never_shared()
     {
         var all = KeyBindings.All.SelectMany(c => c.Defaults).ToList();

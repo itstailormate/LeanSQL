@@ -57,7 +57,7 @@ public partial class YourDataPanel : UserControl, IDisposable
             _ => (DialogKind.Error, "Delete everything that LeanSQL saved?")
         };
         var owner = Window.GetWindow(this);
-        if (!ThemedDialog.ConfirmKeeping(owner, kind, question, $"This deletes {_data.Describe(part)}. You can't undo this.", "Delete", "Keep")) return;
+        if (!ThemedDialog.ConfirmKeeping(owner, kind, question, _data.Describe(part), "Delete", "Keep")) return;
 
         var problems = _data.Delete(part);
         if (problems.Count > 0)

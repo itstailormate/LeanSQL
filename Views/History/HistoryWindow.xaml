@@ -8,7 +8,8 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Lean.AppBg}"
         Foreground="{DynamicResource Lean.TextBrush}"
-        FontFamily="Segoe UI" FontSize="13">
+        FontFamily="Segoe UI" FontSize="13"
+        PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown">
     <Window.Resources>
         <Style x:Key="Quiet" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
@@ -126,7 +127,7 @@
                       SelectionUnit="FullRow" SelectionMode="Single" RowHeight="30" MaxColumnWidth="4000" GridLinesVisibility="Horizontal"
                       CellStyle="{StaticResource RunCell}" RowStyle="{StaticResource RunRow}"
                       PreviewMouseLeftButtonDown="RunGrid_PreviewMouseLeftButtonDown"
-                      SelectionChanged="RunGrid_SelectionChanged" MouseDoubleClick="RunGrid_MouseDoubleClick"
+                      SelectionChanged="RunGrid_SelectionChanged"
                       PreviewKeyDown="RunGrid_PreviewKeyDown" AutomationProperties.Name="Runs">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Started" Binding="{Binding Started}" Width="150" ElementStyle="{StaticResource Cell}" />

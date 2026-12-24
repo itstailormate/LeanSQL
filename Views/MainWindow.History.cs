@@ -63,17 +63,33 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Opens the SQL of a run in a new query tab, in the database where it ran, but does not run it. If the server has more than one
-    /// session, the method uses the login of the run. If it has none, the method offers to connect.
+    /// Opens the SQL of a run in a new query tab, in the database where it ran, but does not run it.
     /// </summary>
     private void OpenInNewQuery(RunRecord run)
     {
         BringToFront(); // first, because the question about the server belongs to this window
-        var session = _sessions.FirstOrDefault(s => OrganizerRules.SameServer(s.Server, run.Server) && s.UserLabel == run.User)
-                      ?? EnsureSession(run.Server, $"The database {run.Database}");
-        if (session == null) return;
+        if (SessionFor(run) is not { } session) return;
+        if (!OrganizerRules.SameServer(session.Server, run.Server)) return; // the user connected to a different server in the dialog
         IRunnableTab tab = OpenTab(session, run.Database, run.Sql);
         _reopened.Add((tab.Results.TabId, run.TabId, run.Started));
+    }
+
+    /// <summary>
+    /// The session with the server and the login of the run. If only a different login is connected, the method asks: the same SQL can have
+    /// more rights with that login. If the server is not connected, the method offers to connect.
+    /// </summary>
+    private ServerSession? SessionFor(RunRecord run)
+    {
+        var sessions = _sessions.Where(s => OrganizerRules.SameServer(s.Server, run.Server)).ToList();
+        if (sessions.FirstOrDefault(s => s.UserLabel == run.User) is { } same) return same;
+        if (sessions.FirstOrDefault() is not { } other) return EnsureSession(run.Server, $"The database {run.Database}");
+        return ThemedDialog.Ask(this, DialogKind.Question, $"Open this query as {other.UserLabel}?",
+                $"It ran as {run.User} on {run.Server}, but that login isn't connected now.", $"Open as {other.UserLabel}", "Connect…") switch
+            {
+                DialogChoice.Primary => other,
+                DialogChoice.Secondary => Connect(run.Server),
+                _ => null
+            };
     }
 
     private void CloseHistory() => _history?.Close();

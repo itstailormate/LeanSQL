@@ -13,7 +13,7 @@ public class SavedDataTests
     [InlineData(SavedDataPart.Preferences, "your settings, shortcuts, 6 favourites, 4 saved passwords and 3 Table Organizer folders")]
     [InlineData(SavedDataPart.Everything,
         "your settings, shortcuts, 6 favourites, 4 saved passwords, 3 Table Organizer folders and 10 runs of the history")]
-    public void The_question_lists_what_goes(SavedDataPart part, string text) => Assert.Equal(text, SavedData.Describe(part, 6, 4, 3, 10));
+    public void The_question_lists_what_goes(SavedDataPart part, string text) => Assert.Equal(text, SavedData.List(part, 6, 4, 3, 10));
 
     [Theory]
     [InlineData(SavedDataPart.History, 0, 1, "1 run of the history")]
@@ -21,7 +21,17 @@ public class SavedDataTests
     [InlineData(SavedDataPart.Preferences, 0, 5, "your settings and shortcuts")]
     [InlineData(SavedDataPart.Everything, 1, 0, "your settings, shortcuts and 1 favourite")]
     public void The_question_does_not_list_what_is_not_there(SavedDataPart part, int favourites, int runs, string text) =>
-        Assert.Equal(text, SavedData.Describe(part, favourites, 0, 0, runs));
+        Assert.Equal(text, SavedData.List(part, favourites, 0, 0, runs));
+
+    [Theory]
+    [InlineData(SavedDataPart.Preferences, true, 10, "")]
+    [InlineData(SavedDataPart.Preferences, true, 25, "The history then keeps only the 10 newest of its 25 runs. ")]
+    [InlineData(SavedDataPart.Preferences, false, 3, "The history is then on again. ")]
+    [InlineData(SavedDataPart.Everything, true, 25, "")]
+    [InlineData(SavedDataPart.Everything, false, 25, "The history is then on again. ")]
+    [InlineData(SavedDataPart.History, false, 25, "")]
+    public void The_question_tells_what_happens_to_the_history(SavedDataPart part, bool isOn, int runs, string text) =>
+        Assert.Equal(text, SavedData.Effect(part, isOn, runs));
 
     [Theory]
     [InlineData("LeanSQL:3f2504e0-4f89-11d3-9a0c-0305e82c3301", true)]

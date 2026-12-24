@@ -26,6 +26,20 @@ public class SqlSecretsTests
     [InlineData("EXEC dbo.AddUser @name = 'x', @password = 'abc'", "a value for a password")]
     [InlineData("UPDATE dbo.AppUsers SET [Password] = 'abc' WHERE Id = 1", "a value for a password")]
     [InlineData("DECLARE @pwd nvarchar(50) = N'abc'; SELECT 1", "a variable with a password")]
+    [InlineData("INSERT INTO dbo.AppUsers (Name, Password) VALUES ('anna', 'abc')", "INSERT with a password")]
+    [InlineData("INSERT dbo.AppUsers ([UserPassword], Name)\nVALUES ('abc', 'anna')", "INSERT with a password")]
+    [InlineData("UPDATE dbo.AppUsers SET Password = HASHBYTES('SHA2_256', N'abc') WHERE Id = 1", "a value for a password")]
+    [InlineData("UPDATE dbo.AppUsers SET Password = CONVERT(varbinary(64), 'abc') WHERE Id = 1", "a value for a password")]
+    [InlineData("SELECT * FROM dbo.AppUsers WHERE Password IN ('abc', 'def')", "a value for a password")]
+    [InlineData("SELECT * FROM dbo.AppUsers WHERE Password NOT LIKE 'abc%'", "a value for a password")]
+    [InlineData("SELECT * FROM dbo.AppUsers WHERE Password <> 'abc'", "a value for a password")]
+    [InlineData("UPDATE dbo.Users SET [Jelszó] = N'abc'", "a value for a password")]
+    [InlineData("DECLARE @PasswordNew nvarchar(50); SET @PasswordNew = N'abc'", "a variable with a password")]
+    [InlineData("EXEC dbo.Login @user = 'x', @pass = 'abc'", "a variable with a password")]
+    [InlineData("DECLARE @pw nvarchar(50) = 'abc'", "a variable with a password")]
+    [InlineData("EXEC sp_change_users_login 'Auto_Fix', 'mary', NULL, 'abc'", "sp_change_users_login")]
+    [InlineData("EXEC xp_cmdshell 'sqlcmd -S srv -U sa -P abc'", "xp_cmdshell with a password")]
+    [InlineData("EXEC dbo.X @json = N'{\"user\":\"x\",\"password\":\"abc\"}'", "JSON with a password")]
     public void A_password_is_found(string sql, string found) => Assert.Equal(found, SqlSecrets.Find(sql));
 
     [Theory]
@@ -36,6 +50,11 @@ public class SqlSecretsTests
     [InlineData("SELECT Id, PasswordChangedOn FROM dbo.AppUsers WHERE PasswordChangedOn >= '2026-01-01'")]
     [InlineData("CREATE LOGIN [CORP\\anna] FROM WINDOWS")]
     [InlineData("ALTER LOGIN report_reader DISABLE")]
+    [InlineData("INSERT INTO dbo.Copy (Name, Password) SELECT Name, Password FROM dbo.AppUsers")]
+    [InlineData("INSERT INTO dbo.Passwords (Id, Name) VALUES (1, 'x')")]
+    [InlineData("SELECT * FROM dbo.A WHERE X = @pwd AND Y = 'a'")]
+    [InlineData("SELECT @pwCount = 5")]
+    [InlineData("EXEC xp_cmdshell 'dir c:\\'")]
     [InlineData("")]
     public void Other_SQL_stays(string sql) => Assert.Null(SqlSecrets.Find(sql));
 }

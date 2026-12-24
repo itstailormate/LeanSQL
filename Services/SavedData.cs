@@ -23,11 +23,27 @@ public enum SavedDataPart
 /// </summary>
 public sealed class SavedData(FavouritesStore favourites, OrganizerStore organizer)
 {
-    /// <summary>What a delete of this part removes now, as text for the user.</summary>
-    public string Describe(SavedDataPart part) =>
-        Describe(part, favourites.Items.Count, CredentialStore.Count(), CountFolders(organizer.Folders), RunHistory.Current.SavedRuns);
+    /// <summary>What a delete of this part removes and changes now, in sentences for the user.</summary>
+    public string Describe(SavedDataPart part)
+    {
+        var runs = RunHistory.Current.SavedRuns;
+        var list = List(part, favourites.Items.Count, CredentialStore.Count(), CountFolders(organizer.Folders), runs);
+        return $"This deletes {list}. {Effect(part, App.Settings.KeepHistory, runs)}You can't undo this.";
+    }
 
-    internal static string Describe(SavedDataPart part, int favourites, int passwords, int folders, int runs)
+    /// <summary>
+    /// The settings of the history also go back to their defaults. The user did not select the history, thus the question must tell it.
+    /// </summary>
+    internal static string Effect(SavedDataPart part, bool historyIsOn, int runs)
+    {
+        if (part == SavedDataPart.History) return "";
+        var on = historyIsOn ? "" : "The history is then on again. ";
+        var fewer = part == SavedDataPart.Preferences && runs > AppSettings.DefaultHistoryRuns
+            ? $"The history then keeps only the {AppSettings.DefaultHistoryRuns} newest of its {runs} runs. " : "";
+        return on + fewer;
+    }
+
+    internal static string List(SavedDataPart part, int favourites, int passwords, int folders, int runs)
     {
         var items = new List<string>();
         if (part != SavedDataPart.History)
@@ -67,7 +83,7 @@ public sealed class SavedData(FavouritesStore favourites, OrganizerStore organiz
         if (part == SavedDataPart.Everything)
         {
             Try("Documentation page", Documentation.Delete);
-            TempStore.DeleteLeftovers();
+            Try("Files of large results", TempStore.DeleteLeftovers);
         }
         return problems;
 

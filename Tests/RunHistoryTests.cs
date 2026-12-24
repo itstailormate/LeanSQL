@@ -227,12 +227,39 @@ public class RunHistoryTests
 
     [Theory]
     [InlineData("SELECT 1", "SELECT 1", 0)]
+    [InlineData("\r\nSELECT 1\r\n", "SELECT 1", 2)]
     [InlineData("SELECT 1;\nSELECT 2;", "SELECT 2;", 10)]
+    [InlineData("SELECT 1;\nSELECT 2;", "\nSELECT 2;\n", 10)] // the selection had more spaces
     [InlineData("SELECT 10; SELECT 1;", "SELECT 1", 11)] // not in SELECT 10
+    [InlineData("SELECT 1\nGO\nSELECT 2", "SELECT 1", 0)]
+    [InlineData("SELECT 1 -- done", "SELECT 1", 0)]
     [InlineData("SELECT 10", "SELECT 1", null)]
     [InlineData("SELECT 2", "SELECT 1", null)]
     [InlineData("", "SELECT 1", null)]
-    public void The_SQL_of_a_run_is_found_in_its_tab(string text, string sql, int? place) => Assert.Equal(place, SqlPlace.Find(text, sql));
+    public void The_SQL_of_a_run_is_found_in_its_tab(string text, string sql, int? place) =>
+        Assert.Equal(place, SqlPlace.Find(text, sql, "")?.Start);
+
+    /// <summary>If the app selected only the old part, F5 would delete all rows.</summary>
+    [Theory]
+    [InlineData("DELETE FROM dbo.Orders WHERE Id = 5")]
+    [InlineData("DELETE FROM dbo.Orders\r\nWHERE Id = 5;")]
+    [InlineData("DELETE FROM dbo.Orders -- not all\nWHERE Id = 5")]
+    [InlineData("-- DELETE FROM dbo.Orders")]
+    [InlineData("/* DELETE FROM dbo.Orders */ SELECT 1")]
+    [InlineData("SELECT 'DELETE FROM dbo.Orders'")]
+    [InlineData("DELETE FROM dbo.Orders WHERE Name = 'open quote")]
+    public void SQL_that_got_a_new_end_is_a_different_statement(string text) => Assert.Null(SqlPlace.Find(text, "DELETE FROM dbo.Orders", ""));
+
+    [Fact]
+    public void A_selection_is_found_if_the_same_word_still_follows_it()
+    {
+        const string text = "SELECT * FROM (SELECT Id FROM dbo.Orders) AS o";
+        const string part = "SELECT Id FROM dbo.Orders";
+        var next = SqlPlace.NextWord(text, text.IndexOf(part, StringComparison.Ordinal) + part.Length);
+        Assert.Equal(")", next);
+        Assert.Equal(15, SqlPlace.Find(text, part, next)?.Start);
+        Assert.Null(SqlPlace.Find(text.Replace(")", " WHERE Id = 5)"), part, next));
+    }
 
     // ───────────────────────────── the table ─────────────────────────────
 

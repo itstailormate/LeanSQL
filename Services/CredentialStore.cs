@@ -105,13 +105,15 @@ public static class CredentialStore
         catch (Win32Exception) { return 0; }
     }
 
-    /// <summary>Deletes all passwords that LeanSQL saved, also those without a favourite.</summary>
+    /// <summary>Deletes all passwords that LeanSQL saved, also those without a favourite. One that fails does not stop the others.</summary>
     /// <exception cref="Win32Exception">Windows cannot read the list or delete an entry.</exception>
     public static void DeleteAll()
     {
+        var error = 0;
         foreach (var target in Targets())
             if (!CredDelete(target, CredTypeGeneric, 0))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+                error = Marshal.GetLastWin32Error();
+        if (error != 0) throw new Win32Exception(error);
     }
 
     private static List<string> Targets()

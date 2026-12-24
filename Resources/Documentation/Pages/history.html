@@ -16,10 +16,10 @@
 </ol>
 <div class="scroll"><table><thead><tr><th>The tab of the run</th><th>What a double-click does</th></tr></thead><tbody>
 <tr><td>It is open and still has this SQL</td><td>Goes to the tab. If the run was only a part of the text, this part is selected.</td></tr>
-<tr><td>It is open, but you changed this SQL</td><td>Opens the SQL in a new query tab. Your changes stay in the old tab.</td></tr>
+<tr><td>It is open, but you changed this SQL, or added more to it</td><td>Opens the SQL in a new query tab. Your changes stay in the old tab.</td></tr>
 <tr><td>It is closed, or you started LeanSQL again</td><td>Opens the SQL in a new query tab. The next double-click goes to this new tab.</td></tr>
 </tbody></table></div>
-<p>A new query tab uses the database where the SQL ran. An open tab keeps the database that you selected in it. <b>Nothing runs by itself.</b> If the server is not connected, LeanSQL offers to connect.</p>
+<p>A new query tab uses the database where the SQL ran. An open tab keeps the database that you selected in it. <b>Nothing runs by itself.</b> If the server is not connected, LeanSQL offers to connect. If only a different login is connected, LeanSQL asks first, because the same SQL can have more rights with that login.</p>
 <p>To always get a new query tab, click <b>Open in new query</b>. To use the SQL in a different place, click <b>Copy SQL</b>.</p>
 <p>To find a run, type words in the filter box. LeanSQL looks for them in the SQL, and in the names of the tab, the server and the database.</p>
 
@@ -53,10 +53,11 @@
 <li><code>ENCRYPTION BY PASSWORD</code>, and the <code>SECRET</code> of a credential</li>
 <li>Procedures such as <code>sp_addlogin</code> and <code>sp_addlinkedsrvlogin</code></li>
 <li>Connection strings, for example in <code>OPENROWSET</code></li>
-<li>A value for a column or a variable with a name such as <code>Password</code> or <code>@pwd</code></li>
+<li>A value for a column, a variable or a JSON key with a name such as <code>Password</code>, <code>Jelszo</code> or <code>@pwd</code>, also in an <code>INSERT</code> with column names</li>
+<li><code>xp_cmdshell</code> with <code>-P</code> or <code>/user:</code></li>
 </ul>
 <p>If there is a doubt, LeanSQL does not keep the SQL. Thus, this can also occur for SQL without a real password, for example <code>WHERE Password = @p</code>.</p>
-<div class="note caution"><b>LeanSQL cannot recognize all passwords</b><p>A password without such a name beside it looks like all other text. For example, LeanSQL keeps <code>INSERT INTO AppUsers VALUES ('anna', 'secret')</code>. Do not write passwords in such SQL.</p></div>
+<div class="note caution"><b>LeanSQL cannot recognize all passwords</b><p>A password without such a name beside it looks like all other text. For example, LeanSQL keeps <code>INSERT INTO AppUsers VALUES ('anna', 'secret')</code>, because it has no column names. Do not write passwords in such SQL.</p></div>
 
 <h2 id="history-file">The file and its encryption</h2>
 <p>Windows encrypts the file for your Windows account. Other accounts on the computer cannot read it, and a copy of it is not readable on a different computer. Programs that you start can read it, because they run with your account.</p>
