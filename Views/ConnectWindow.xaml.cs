@@ -261,6 +261,12 @@ public partial class ConnectWindow : Window
         // One connection for each server and login: return the open connection (the main window refreshes it).
         if (_open.FirstOrDefault(s => s.Profile.SameConnectionAs(p)) is { } existing)
         {
+            if (existing.DifferencesFrom(p, password) is { } different)
+            {
+                ShowError($"You're already connected to {existing.Server} with this login, but with a different value for: {different}. " +
+                          "Nothing was changed or saved. To use the new values, disconnect the server first, then connect again.");
+                return false;
+            }
             if (saveFavourite) SaveFavourite(p, password);
             Session = existing;
             Reused = true;

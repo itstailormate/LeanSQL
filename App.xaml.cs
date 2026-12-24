@@ -20,6 +20,9 @@ public partial class App : Application
         // Parse the other theme when the app is idle. Then the first theme change is fast.
         var other = Settings.Theme == ThemeKind.Dark ? ThemeKind.Light : ThemeKind.Dark;
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Theme.Preload(other));
+
+        // Rows of large results that a crash of Windows left on the disk. If this fails, the app tries again at the next start.
+        _ = Task.Run(() => TempStore.DeleteLeftovers());
     }
 
     /// <summary>Deletes the settings file. Open windows and tabs use the default settings immediately.</summary>

@@ -16,7 +16,9 @@
 <figure><div class="pic wide"><div class="ui win"><div class="tb"><b>report_reader</b><span class="mu">Database user · SalesDb</span><span class="sp"></span><span class="b">⟳ Refresh</span></div><div style="display:grid;grid-template-columns:200px 1fr;gap:16px;padding:12px"><div><div class="hd">MEMBER OF</div><div style="line-height:2;margin-top:6px">☑ db_datareader<br>☐ db_datawriter<br>☑ report_users</div></div><div><div class="hd">EFFECTIVE PERMISSIONS</div><table style="margin-top:8px"><tr><th>Object</th><th>Permission</th><th>State</th><th>From</th></tr><tr><td>All tables and views</td><td>SELECT</td><td style="color:var(--good)">GRANT</td><td>db_datareader</td></tr><tr><td>dbo.Salaries</td><td>SELECT</td><td style="color:var(--error)">DENY</td><td>report_users</td></tr></table></div></div></div></div><figcaption>The user can read all tables, except dbo.Salaries. The column From shows the role that gives the permission.</figcaption></figure>
 
 <h2 id="security-permissions">Effective permissions</h2>
-<p>The list contains permissions that the item has directly, through its roles, and through <code>public</code>. If one line has <code>DENY</code> and a different line has <code>GRANT</code>, <code>DENY</code> is stronger.</p>
+<p>For a user or a role of a database, the list contains permissions that the item has directly, through its roles, and through <code>public</code>. It also includes a role in a role. If one line has <code>DENY</code> and a different line has <code>GRANT</code>, <code>DENY</code> is stronger.</p>
+
+<p>For a login or a server role, the list contains only permissions that the item has directly. It does not contain the rights that come from server roles, for example <code>sysadmin</code>.</p>
 
 <h2 id="security-change">Change role membership</h2>
 <ol>
@@ -31,6 +33,7 @@
 <ul>
 <li>You cannot grant or deny single permissions on this page. Use <code>GRANT</code> and <code>DENY</code> in a query tab.</li>
 <li>You cannot create logins or users on this page.</li>
+<li>The list does not contain rights that a person has through a Windows or Entra group. Open the group to see them.</li>
 <li>You see only the items that your login can see. To change a role, you need the permission for it.</li>
 </ul>
 </article>

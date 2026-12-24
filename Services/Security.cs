@@ -61,48 +61,61 @@ public static class SecurityCatalog
             r => (r.GetString(0), r.GetString(1)));
 
     /// <summary>
+    /// The principal itself, public, and each role that the principal is in, also a role in a role. "via" is the source for the user. The two
+    /// queries below use the same list, so that they cannot give different answers.
+    /// </summary>
+    private const string RoleChain = """
+        WITH chain AS (
+            SELECT p.principal_id, CAST(N'direct' AS sysname) AS via
+            FROM sys.database_principals p WHERE p.name = @name
+            UNION ALL
+            SELECT p.principal_id, p.name FROM sys.database_principals p WHERE p.name = N'public' AND @name <> N'public'
+            UNION ALL
+            SELECT rm.role_principal_id, r.name
+            FROM chain c
+            JOIN sys.database_role_members rm ON rm.member_principal_id = c.principal_id
+            JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
+        )
+        """;
+
+    internal const string WrittenPermissionsSql = $"""
+        {RoleChain}
+        SELECT DISTINCT
+            CASE dp.class
+                WHEN 0 THEN N'(database)'
+                WHEN 1 THEN QUOTENAME(OBJECT_SCHEMA_NAME(dp.major_id)) + N'.' + QUOTENAME(OBJECT_NAME(dp.major_id))
+                            + ISNULL(N' (' + COL_NAME(dp.major_id, NULLIF(dp.minor_id, 0)) + N')', N'')
+                WHEN 3 THEN N'SCHEMA::' + QUOTENAME(SCHEMA_NAME(dp.major_id))
+                ELSE dp.class_desc
+            END,
+            dp.permission_name, dp.state_desc, c.via
+        FROM chain c
+        JOIN sys.database_permissions dp ON dp.grantee_principal_id = c.principal_id
+        WHERE dp.class <> 1 OR OBJECTPROPERTY(dp.major_id, 'IsMSShipped') = 0
+        ORDER BY 1, 2
+        OPTION (MAXRECURSION 32);
+        """;
+
+    internal const string FixedRolesSql = $"""
+        {RoleChain}
+        SELECT DISTINCT r.name, c.via
+        FROM chain c
+        JOIN sys.database_principals r ON r.principal_id = c.principal_id AND r.is_fixed_role = 1
+        ORDER BY r.name
+        OPTION (MAXRECURSION 32);
+        """;
+
+    /// <summary>
     /// The permissions of a database principal: its own permissions, the permissions of each role that it is in (also through nested
     /// roles) and of public. It also includes the permissions that come from its fixed roles. SQL Server does not store
     /// these as permissions.
     /// </summary>
     public static async Task<List<PermissionRow>> GetDatabasePermissionsAsync(ServerSession s, string database, string principal)
     {
-        var written = s.QueryAsync(database, """
-            WITH chain AS (
-                SELECT p.principal_id, CAST(N'direct' AS sysname) AS via
-                FROM sys.database_principals p WHERE p.name = @name
-                UNION ALL
-                SELECT p.principal_id, p.name FROM sys.database_principals p WHERE p.name = N'public' AND @name <> N'public'
-                UNION ALL
-                SELECT rm.role_principal_id, r.name
-                FROM chain c
-                JOIN sys.database_role_members rm ON rm.member_principal_id = c.principal_id
-                JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id
-            )
-            SELECT DISTINCT
-                CASE dp.class
-                    WHEN 0 THEN N'(database)'
-                    WHEN 1 THEN QUOTENAME(OBJECT_SCHEMA_NAME(dp.major_id)) + N'.' + QUOTENAME(OBJECT_NAME(dp.major_id))
-                                + ISNULL(N' (' + COL_NAME(dp.major_id, NULLIF(dp.minor_id, 0)) + N')', N'')
-                    WHEN 3 THEN N'SCHEMA::' + QUOTENAME(SCHEMA_NAME(dp.major_id))
-                    ELSE dp.class_desc
-                END,
-                dp.permission_name, dp.state_desc, c.via
-            FROM chain c
-            JOIN sys.database_permissions dp ON dp.grantee_principal_id = c.principal_id
-            WHERE dp.class <> 1 OR OBJECTPROPERTY(dp.major_id, 'IsMSShipped') = 0
-            ORDER BY 1, 2
-            OPTION (MAXRECURSION 32);
-            """, ReadPermission, principal);
-        var fixedRoles = s.QueryAsync(database, """
-            SELECT DISTINCT r.name
-            FROM sys.database_role_members rm
-            JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id AND r.is_fixed_role = 1
-            JOIN sys.database_principals m ON m.principal_id = rm.member_principal_id
-            WHERE m.name = @name;
-            """, r => r.GetString(0), principal);
+        var written = s.QueryAsync(database, WrittenPermissionsSql, ReadPermission, principal);
+        var fixedRoles = s.QueryAsync(database, FixedRolesSql, r => FixedRolePermissions(r.GetString(0), r.GetString(1)), principal);
         await Task.WhenAll(written, fixedRoles);
-        return written.Result.Concat(fixedRoles.Result.SelectMany(role => FixedRolePermissions(role))).ToList();
+        return written.Result.Concat(fixedRoles.Result.SelectMany(rows => rows)).ToList();
     }
 
     public static Task<List<PermissionRow>> GetServerPermissionsAsync(ServerSession s, string principal) => s.QueryAsync(null, """
@@ -114,17 +127,18 @@ public static class SecurityCatalog
         """, ReadPermission, principal);
 
     /// <summary>The meaning of membership in a fixed database role. SQL Server does not store it as permissions.</summary>
-    public static IReadOnlyList<PermissionRow> FixedRolePermissions(string role) => role switch
+    /// <param name="via">The source that the user sees: the role, or "direct" on the page of the role itself.</param>
+    public static IReadOnlyList<PermissionRow> FixedRolePermissions(string role, string via) => role switch
     {
-        "db_owner" => new[] { new PermissionRow("(database)", "everything (CONTROL)", "GRANT", role) },
-        "db_datareader" => new[] { new PermissionRow("(all tables and views)", "SELECT", "GRANT", role) },
-        "db_datawriter" => new[] { new PermissionRow("(all tables and views)", "INSERT, UPDATE, DELETE", "GRANT", role) },
-        "db_denydatareader" => new[] { new PermissionRow("(all tables and views)", "SELECT", "DENY", role) },
-        "db_denydatawriter" => new[] { new PermissionRow("(all tables and views)", "INSERT, UPDATE, DELETE", "DENY", role) },
-        "db_ddladmin" => new[] { new PermissionRow("(database)", "create, alter and drop objects", "GRANT", role) },
-        "db_securityadmin" => new[] { new PermissionRow("(database)", "manage roles and permissions", "GRANT", role) },
-        "db_accessadmin" => new[] { new PermissionRow("(database)", "add and remove users", "GRANT", role) },
-        "db_backupoperator" => new[] { new PermissionRow("(database)", "BACKUP DATABASE, BACKUP LOG", "GRANT", role) },
+        "db_owner" => new[] { new PermissionRow("(database)", "everything (CONTROL)", "GRANT", via) },
+        "db_datareader" => new[] { new PermissionRow("(all tables and views)", "SELECT", "GRANT", via) },
+        "db_datawriter" => new[] { new PermissionRow("(all tables and views)", "INSERT, UPDATE, DELETE", "GRANT", via) },
+        "db_denydatareader" => new[] { new PermissionRow("(all tables and views)", "SELECT", "DENY", via) },
+        "db_denydatawriter" => new[] { new PermissionRow("(all tables and views)", "INSERT, UPDATE, DELETE", "DENY", via) },
+        "db_ddladmin" => new[] { new PermissionRow("(database)", "create, alter and drop objects", "GRANT", via) },
+        "db_securityadmin" => new[] { new PermissionRow("(database)", "manage roles and permissions", "GRANT", via) },
+        "db_accessadmin" => new[] { new PermissionRow("(database)", "add and remove users", "GRANT", via) },
+        "db_backupoperator" => new[] { new PermissionRow("(database)", "BACKUP DATABASE, BACKUP LOG", "GRANT", via) },
         _ => Array.Empty<PermissionRow>()
     };
 

@@ -19,10 +19,12 @@ internal sealed class TempStore : IDisposable
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "LeanSQL");
 
     /// <summary>Deletes the files that a crash of Windows left. A file that an open result uses is locked, and stays.</summary>
-    public static void DeleteLeftovers()
+    public static void DeleteLeftovers() => DeleteLeftovers(Folder);
+
+    internal static void DeleteLeftovers(string folder)
     {
-        if (!Directory.Exists(Folder)) return;
-        foreach (var file in Directory.GetFiles(Folder, "*.tmp"))
+        if (!Directory.Exists(folder)) return;
+        foreach (var file in Directory.GetFiles(folder, "*.tmp"))
         {
             try { File.Delete(file); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* in use */ }

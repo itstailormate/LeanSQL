@@ -39,6 +39,7 @@
 
 <h2 id="connect-again">Connect to the same server again</h2>
 <p>LeanSQL keeps one connection for each server and login. If you connect again with the same login, LeanSQL refreshes the open connection and shows a message. It does not open a second one.</p>
+<p>If the encryption, <b>Trust server certificate</b>, <b>Always Encrypted</b> or the password is different, LeanSQL does not use the open connection, and does not save the favourite. Disconnect the server first, then connect again.</p>
 <p>To disconnect, right-click the server in the object explorer, then click <b>Disconnect</b>.</p>
 
 <h2 id="connect-problems">Problems</h2>

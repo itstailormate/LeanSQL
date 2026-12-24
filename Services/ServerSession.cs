@@ -30,6 +30,21 @@ public sealed class ServerSession
 
     public string Server => Profile.Server;
 
+    /// <summary>
+    /// The safety options that are different in <paramref name="wanted"/>, as text for the user ("Encryption, Password"). Null if there are
+    /// none. If there are some, the app must not use this session for it: the user would think that the new options are active.
+    /// </summary>
+    public string? DifferencesFrom(ConnectionProfile wanted, string? password)
+    {
+        var bothStrict = Profile.Encryption == EncryptMode.Strict && wanted.Encryption == EncryptMode.Strict; // always validates
+        var names = new List<string>();
+        if (Profile.Encryption != wanted.Encryption) names.Add("Encryption");
+        if (Profile.TrustServerCertificate != wanted.TrustServerCertificate && !bothStrict) names.Add("Trust server certificate");
+        if (Profile.AlwaysEncrypted != wanted.AlwaysEncrypted) names.Add("Always Encrypted");
+        if (wanted.NeedsPassword && (_password ?? "") != (password ?? "")) names.Add("Password");
+        return names.Count == 0 ? null : string.Join(", ", names);
+    }
+
     public string UserLabel => Profile.Auth switch
     {
         AuthKind.Windows => $"{Environment.UserDomainName}\\{Environment.UserName}",

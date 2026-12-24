@@ -102,11 +102,11 @@ public partial class SecurityTab : UserControl, IDocumentTab
             EnabledBox.IsChecked = _enabled;
 
             PermissionsGrid.ItemsSource = permissions;
-            PermissionsNote.Text = permissions.Count == 0
-                ? "No permissions are granted or denied here beyond what SQL Server gives everyone."
-                : _scope == SecurityScope.Database
-                    ? "Includes what comes through roles (and nested roles), public, and what fixed roles such as db_datareader imply. DENY wins over GRANT."
-                    : "Server-level permissions granted or denied to this principal directly; server roles add theirs.";
+            PermissionsNote.Text = _scope == SecurityScope.Server
+                ? "Only what is granted or denied directly. The rights that come from server roles, for example sysadmin, aren't in this list."
+                : permissions.Count == 0
+                    ? "No permissions are granted or denied here beyond what SQL Server gives everyone."
+                    : "Includes what comes through roles (and nested roles), public, and what fixed roles such as db_datareader imply. DENY wins over GRANT.";
             UpdateScript();
         }
         catch (SqlException ex)
