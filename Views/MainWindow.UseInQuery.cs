@@ -43,10 +43,12 @@ public partial class MainWindow
         {
             // A new copy, because the closed tab still listens to its own query.
             var closed = QueryCopy.Of(result.Source.Query);
+            var name = result.Source.GivenName;
             reopen = () =>
             {
                 var current = Tabs.SelectedItem;
-                OpenBuilder(tab.Session, closed);
+                var opened = OpenBuilder(tab.Session, closed);
+                if (name != null) opened.Rename(name);
                 Tabs.SelectedItem = current; // the user looks at the query that it was taken out of
             };
             RemoveTab(item, result.Source);

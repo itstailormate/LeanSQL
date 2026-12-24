@@ -36,7 +36,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     private readonly Subscriptions _events = new();
     private readonly FlowDiagram _flow;
     private readonly BlockStrip _strip;
-    private readonly string _title;
+    private readonly TabName _name;
     private QueryBlock _block;
     private Refresh _pending;
     private string? _notice; // the next redraw shows it one time (for example "2 joins added from foreign keys")
@@ -53,8 +53,12 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     private enum Refresh { None = 0, Sql = 1, Structure = 2 }
 
     public ServerSession Session { get; }
-    public string Header => _title;
-    public string Title => _title;
+    public string Header => Title;
+    public string Title => _name.Text;
+
+    /// <summary>The name that the user gave the tab. Null if it has its automatic name.</summary>
+    public string? GivenName => _name.Given;
+
     public string HeaderToolTip => _query.Database is { } db ? $"{Session.Server} · {db}" : Session.Server;
 
     // Runs here (Execute, previews): the results panel below the SQL does the work.
@@ -66,7 +70,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     private ResultsPanel Results => ResultsArea.Results;
     ResultsPanel IRunnableTab.Results => Results;
 
-    /// <summary>The run state or the counters changed (the header itself never changes).</summary>
+    /// <summary>The run state, the counters or the name changed.</summary>
     public event EventHandler? StateChanged;
 
     /// <summary>"Open in new query": the main window opens a query tab with the SQL.</summary>
@@ -82,7 +86,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _joinLines = new JoinLines(Surface, EditJoin, EditApply);
         ExecuteButton.Run += ExecuteButton_Run;
         Session = session;
-        _title = $"Visual Query {++_counter}";
+        var title = $"Visual Query {++_counter}";
+        _name = new TabName(() => title);
         _query = query ?? new Query();
         _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         _query.Changed += OnQueryChanged;
@@ -791,22 +796,28 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             return false;
         }
 
-        if (SqlFile.Save(this, _filePath, _title, UserSql(), saveAs) is not { } path) return false;
+        if (SqlFile.Save(this, _filePath, Title, UserSql(), saveAs) is not { } path) return false;
         _filePath = path;
         return true;
     }
 
     // ───────────────────────────── tab ─────────────────────────────
 
+    public void Rename(string name)
+    {
+        _name.Give(name);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public bool ConfirmClose()
     {
         var owner = Window.GetWindow(this);
         if (Results.IsRunning &&
-            !ThemedDialog.Confirm(owner, DialogKind.Warning, $"{_title} is still running",
+            !ThemedDialog.Confirm(owner, DialogKind.Warning, $"{Title} is still running",
                 "Closing it cancels the query.", "Cancel query and close", "Keep running"))
             return false;
         return _query.IsEmpty ||
-               ThemedDialog.ConfirmKeeping(owner, DialogKind.Question, $"Close {_title}?",
+               ThemedDialog.ConfirmKeeping(owner, DialogKind.Question, $"Close {Title}?",
                    "The diagram isn't saved. Use “Open in new query” first if you want to keep the SQL.", "Close", "Keep open");
     }
 

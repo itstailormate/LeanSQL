@@ -14,14 +14,15 @@ public static class SqlFile
     /// the user cancelled or the save failed
     /// (the app already showed the failure).
     /// </summary>
-    public static string? Save(DependencyObject owner, string? path, string defaultName, string text, bool saveAs)
+    /// <param name="title">The name on the tab. The dialog suggests it as the file name if there is no file.</param>
+    public static string? Save(DependencyObject owner, string? path, string title, string text, bool saveAs)
     {
         if (saveAs || path == null)
         {
             var dialog = new SaveFileDialog
             {
                 Filter = "SQL files (*.sql)|*.sql|All files (*.*)|*.*",
-                FileName = path != null ? Path.GetFileName(path) : defaultName + ".sql"
+                FileName = path != null ? Path.GetFileName(path) : NameFor(title)
             };
             if (dialog.ShowDialog() != true) return null;
             path = dialog.FileName;
@@ -37,5 +38,13 @@ public static class SqlFile
             ThemedDialog.Notify(Window.GetWindow(owner), DialogKind.Warning, $"Couldn't save {Path.GetFileName(path)}", ex.Message);
             return null;
         }
+    }
+
+    /// <summary>The file name for a tab. The name on a tab can have characters that a file name cannot have.</summary>
+    internal static string NameFor(string title)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var name = string.Concat(title.Select(c => invalid.Contains(c) ? '_' : c)).TrimEnd('.', ' ');
+        return name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ? name : name + ".sql";
     }
 }

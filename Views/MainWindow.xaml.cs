@@ -239,7 +239,7 @@ public partial class MainWindow : Window
             FontSize = 11,
             ToolTip = "Close (Ctrl+W)"
         };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Children = { title, close } };
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Children = { title, close } };
         var item = new TabItem { Header = header, Content = doc };
 
         void RefreshHeader()
@@ -260,12 +260,38 @@ public partial class MainWindow : Window
             runnable.Results.QueryRequested += (_, sql) => OpenTab(runnable.Session, runnable.Database, sql); // for example, a missing index from the plan
             ListenForJsonQuery(runnable.Results, runnable.Session);
             runnable.Results.BoardName = () => runnable.Title; // the name of its runs on the Client statistics board
+            LetRename(header, runnable);
         }
 
         RefreshHeader();
         Tabs.Items.Add(item);
         Tabs.SelectedItem = item;
         UpdateChrome();
+    }
+
+    /// <summary>
+    /// A double-click on the header, or Rename… in its menu. The two are on the header and not on the TabItem, because a TabItem also gets
+    /// the clicks in the content of its tab.
+    /// </summary>
+    private void LetRename(FrameworkElement header, IRunnableTab tab)
+    {
+        void Rename()
+        {
+            var name = ThemedDialog.AskText(this, "Rename tab",
+                "This changes only the name on the tab, never a saved file. Leave it empty to get the original name back.",
+                tab.Title, TabName.MaxLength);
+            if (name != null) tab.Rename(name);
+        }
+
+        var item = new MenuItem { Header = "Rename…" };
+        item.Click += (_, _) => Rename();
+        header.ContextMenu = new ContextMenu { Items = { item } };
+        header.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount != 2) return;
+            e.Handled = true;
+            Rename();
+        };
     }
 
     /// <summary>

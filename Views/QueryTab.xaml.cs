@@ -18,7 +18,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 {
     private static int _counter;
 
-    private readonly string _defaultTitle;
+    private readonly TabName _name;
 
     private readonly Subscriptions _events = new();
 
@@ -29,7 +29,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     private ResultsPanel Results => ResultsArea.Results;
     ResultsPanel IRunnableTab.Results => Results;
 
-    public string Title => FilePath != null ? Path.GetFileName(FilePath) : _defaultTitle;
+    public string Title => _name.Text;
     public string Header => Title + (IsDirty ? " •" : "");
     public string HeaderToolTip => $"{Session.Server} · {Database}" + (FilePath != null ? $"\n{FilePath}" : "");
     public int CaretLine => Editor.TextArea.Caret.Line;
@@ -43,7 +43,8 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public QueryTab(ServerSession session, string? database, string? text = null, string? filePath = null)
     {
         InitializeComponent();
-        _defaultTitle = $"Query {++_counter}";
+        var number = ++_counter;
+        _name = new TabName(() => FilePath != null ? Path.GetFileName(FilePath) : $"Query {number}");
         Session = session;
         Results.Attach(session, string.IsNullOrWhiteSpace(database) ? session.DefaultDatabase : database);
         Results.StateChanged += (_, _) => Raise();
@@ -117,10 +118,17 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public bool Save(bool saveAs)
     {
         if (SqlFile.Save(this, FilePath, Title, Editor.Text, saveAs) is not { } path) return false;
+        if (path != FilePath) _name.Forget(); // the tab shows the name of its new file
         FilePath = path;
         IsDirty = false;
         Raise();
         return true;
+    }
+
+    public void Rename(string name)
+    {
+        _name.Give(name);
+        Raise();
     }
 
     /// <summary>Asks to stop a query that runs, and to save changes. Returns false if the user cancelled.</summary>

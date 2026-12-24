@@ -66,7 +66,10 @@ public sealed class QueryMerge
         return _added.TakenNames.Contains(name) ? $"{name} is already used. Type a different name." : null;
     }
 
-    /// <summary>A free name: the title of the query without spaces.</summary>
-    public string SuggestedName() =>
-        NameText.Free(string.Concat(_added.Pair.FromTitle.Where(char.IsLetterOrDigit).Take(MaxSuggestedLength)), n => NameProblem(n) != null);
+    /// <summary>A free name: the title of the query, only its letters and digits.</summary>
+    public string SuggestedName()
+    {
+        var name = string.Concat(_added.Pair.FromTitle.Where(char.IsLetterOrDigit).Take(MaxSuggestedLength));
+        return NameText.Free(name.Length > 0 ? name : "Query", n => NameProblem(n) != null);
+    }
 }

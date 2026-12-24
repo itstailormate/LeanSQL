@@ -89,10 +89,12 @@ public partial class ThemedDialog : Window
     }
 
     /// <summary>Asks for a line of text. Returns null if the user cancelled.</summary>
-    public static string? AskText(Window? owner, string heading, string message, string initial)
+    /// <param name="maxLength">The maximum number of characters that the user can type. 0 is no limit.</param>
+    public static string? AskText(Window? owner, string heading, string message, string initial, int maxLength = 0)
     {
         var dlg = new ThemedDialog(DialogKind.Question, heading, message);
         dlg.Input.Text = initial;
+        dlg.Input.MaxLength = maxLength;
         dlg.Input.Visibility = Visibility.Visible;
         dlg.Loaded += (_, _) =>
         {

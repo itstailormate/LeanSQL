@@ -152,6 +152,7 @@ public class QueryMergeTests
         Assert.Equal("Late2", merge.SuggestedName());
         var longTitle = Prepare(await Open(PerCustomer), await Open(All), title: new string('a', 200));
         Assert.Null(longTitle.NameProblem(longTitle.SuggestedName()));
+        Assert.Equal("Query", Prepare(await Open(PerCustomer), await Open(All), title: "!?").SuggestedName());
     }
 
     [Fact]

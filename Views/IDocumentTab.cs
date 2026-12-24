@@ -48,6 +48,9 @@ public interface IRunnableTab : IDocumentTab
     /// <summary>The name of the tab without decorations ("Query 5", "orders.sql"). The app uses it as the label of its runs.</summary>
     string Title { get; }
 
+    /// <summary>Changes only the name on the tab, not its file. An empty name brings the automatic name back.</summary>
+    void Rename(string name);
+
     string Database { get; }
 
     /// <summary>Runs the SQL of the tab: plainly, or with the Performance Analyzer (the ▾ menu of Execute).</summary>
