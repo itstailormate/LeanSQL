@@ -224,6 +224,8 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     private void SelectTop_Click(object sender, RoutedEventArgs e) =>
         QueryRequested?.Invoke(this, Metadata.SelectTop(_schema, _table));
 
+    public bool HasUnsavedWork => false;
+
     public bool ConfirmClose() => true;
 
     public void Dispose() => _cts?.Cancel();

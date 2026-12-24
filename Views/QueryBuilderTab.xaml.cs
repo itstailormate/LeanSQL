@@ -799,7 +799,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── saving ─────────────────────────────
 
-    private string? _filePath;
+    private SavedFile? _file;
 
     /// <summary>Saves the SQL of the builder (with its Created-with and layout lines) to a .sql file.</summary>
     public bool Save(bool saveAs)
@@ -811,8 +811,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             return false;
         }
 
-        if (SqlFile.Save(this, _filePath, Title, UserSql(), saveAs) is not { } path) return false;
-        _filePath = path;
+        if (SqlFile.Save(this, _file, Title, UserSql(), saveAs) is not { } saved) return false;
+        _file = saved;
         return true;
     }
 
@@ -823,6 +823,9 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         _name.Give(name);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The diagram has no "changed" mark. Thus, each query with sources counts, the same as in <see cref="ConfirmClose"/>.</summary>
+    public bool HasUnsavedWork => !_query.IsEmpty || Results.IsRunning;
 
     public bool ConfirmClose()
     {

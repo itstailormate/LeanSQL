@@ -13,6 +13,9 @@ public interface IDocumentTab : IDisposable
 
     string HeaderToolTip { get; }
 
+    /// <summary>True if <see cref="ConfirmClose"/> has a question. A sign-out from Windows needs the answer without a dialog.</summary>
+    bool HasUnsavedWork { get; }
+
     /// <summary>Asks about unsaved work. Returns false if the user wants to keep the tab open.</summary>
     bool ConfirmClose();
 

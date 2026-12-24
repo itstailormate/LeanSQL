@@ -51,6 +51,9 @@ public partial class MainWindow : Window
     private List<(TabItem Item, IDocumentTab Doc)> AllTabs() =>
         Tabs.Items.OfType<TabItem>().Where(i => i.Content is IDocumentTab).Select(i => (i, (IDocumentTab)i.Content)).ToList();
 
+    /// <summary>A tab has work that is lost if the app closes now.</summary>
+    internal bool HasUnsavedWork => AllTabs().Any(t => t.Doc.HasUnsavedWork);
+
     /// <summary>The server for a new query or an opened file: the current tab, then the explorer selection, then any server.</summary>
     private ServerSession? PreferredSession => ActiveDocument?.Session ?? SelectedNode?.Session ?? _sessions.FirstOrDefault();
 
@@ -150,9 +153,9 @@ public partial class MainWindow : Window
 
     // ───────────────────────────── tabs ─────────────────────────────
 
-    private QueryTab OpenTab(ServerSession session, string? database, string? text = null, string? path = null)
+    private QueryTab OpenTab(ServerSession session, string? database, string? text = null, SavedFile? file = null)
     {
-        var tab = new QueryTab(session, database, text, path);
+        var tab = new QueryTab(session, database, text, file);
         tab.CaretMoved += (_, _) =>
         {
             if (ReferenceEquals(tab, ActiveTab)) CaretText.Text = $"Ln {tab.CaretLine}, Col {tab.CaretColumn}";
@@ -523,17 +526,32 @@ public partial class MainWindow : Window
         if (_sessions.Count == 0) Connect();
         if (PreferredSession is not { } session) return;
 
-        foreach (var file in dlg.FileNames)
+        var converted = new List<string>();
+        foreach (var path in dlg.FileNames)
         {
-            string text;
-            try { text = File.ReadAllText(file); }
+            var name = System.IO.Path.GetFileName(path);
+            try
+            {
+                var (file, text, codePage) = SqlFile.Read(path);
+                OpenTab(session, PreferredDatabase(session), text, file);
+                if (codePage != null) converted.Add(name);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                ThemedDialog.Notify(this, DialogKind.Warning, $"Couldn't open {System.IO.Path.GetFileName(file)}", ex.Message);
-                continue;
+                ThemedDialog.Notify(this, DialogKind.Warning, $"Couldn't open {name}", ex.Message);
             }
-            OpenTab(session, PreferredDatabase(session), text, file);
         }
+        NotifyConverted(converted);
+    }
+
+    /// <summary>One message for all files that are not Unicode.</summary>
+    private void NotifyConverted(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return;
+        var page = SqlFile.WindowsCodePage.CodePage;
+        ThemedDialog.Notify(this, DialogKind.Info, $"Opened with code page {page}", names.Count == 1
+            ? $"{names[0]} isn't UTF-8. LeanSQL read it with code page {page}. Save writes it as UTF-8."
+            : Bullets($"These files aren't UTF-8. LeanSQL read them with code page {page}. Save writes them as UTF-8.", names)!);
     }
 
     /// <summary>

@@ -26,7 +26,8 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 
     public ServerSession Session { get; }
     public string Database => Results.Database;
-    public string? FilePath { get; private set; }
+    private SavedFile? _file;
+    public string? FilePath => _file?.Path;
     public bool IsDirty { get; private set; }
     private ResultsPanel Results => ResultsArea.Results;
     ResultsPanel IRunnableTab.Results => Results;
@@ -42,7 +43,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public event EventHandler? CaretMoved;
 
     /// <param name="text">The initial text of the editor. It does not mark the tab as changed.</param>
-    public QueryTab(ServerSession session, string? database, string? text = null, string? filePath = null)
+    public QueryTab(ServerSession session, string? database, string? text = null, SavedFile? file = null)
     {
         InitializeComponent();
         var number = ++_counter;
@@ -52,7 +53,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Results.StateChanged += (_, _) => Raise();
         ResultsArea.Attach(ResultsRow, EditorRow, 300, hiddenUntilFirstRun: true);
         Results.ErrorLineActivated += (_, line) => GoToLine(line);
-        FilePath = filePath;
+        _file = file;
 
         SqlEditor.Configure(Editor);
         EditorDrop.Attach(Editor); // tables and columns dragged from the explorer insert their names
@@ -135,9 +136,9 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 
     public bool Save(bool saveAs)
     {
-        if (SqlFile.Save(this, FilePath, Title, Editor.Text, saveAs) is not { } path) return false;
-        if (path != FilePath) _name.Forget(); // the tab shows the name of its new file
-        FilePath = path;
+        if (SqlFile.Save(this, _file, Title, Editor.Text, saveAs) is not { } saved) return false;
+        if (saved.Path != FilePath) _name.Forget(); // the tab shows the name of its new file
+        _file = saved;
         IsDirty = false;
         Raise();
         return true;
@@ -148,6 +149,8 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         _name.Give(name);
         Raise();
     }
+
+    public bool HasUnsavedWork => IsDirty || Results.IsRunning;
 
     /// <summary>Asks to stop a query that runs, and to save changes. Returns false if the user cancelled.</summary>
     public bool ConfirmClose()

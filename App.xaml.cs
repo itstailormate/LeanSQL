@@ -25,6 +25,16 @@ public partial class App : Application
         _ = Task.Run(() => TempStore.DeleteLeftovers());
     }
 
+    /// <summary>
+    /// Windows signs out or restarts. It does not raise the Closing event of a window, so the app cannot ask there. If there is unsaved
+    /// work, the app stops the sign-out. Then the user can go back and save, or sign out anyway.
+    /// </summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (Windows.OfType<MainWindow>().Any(w => w.HasUnsavedWork)) e.Cancel = true;
+    }
+
     /// <summary>Deletes the settings file. Open windows and tabs use the default settings immediately.</summary>
     /// <exception cref="System.IO.IOException">The app cannot delete the file. Then the settings do not change.</exception>
     public static void ResetSettings()

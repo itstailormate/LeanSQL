@@ -11,6 +11,8 @@
 <tr><td>The connection of this tab is closed</td><td>The server or the network stopped the connection during the run.</td><td>Read the error above it. Run the necessary parts again. A transaction that was open is rolled back, and #temp tables are gone.</td></tr>
 <tr><td>This run returned … results. LeanSQL shows the first 100</td><td>The script returned many results, for example with a <code>SELECT</code> in a loop.</td><td>Nothing is necessary. The full script ran. To see the other results, put them in one <code>SELECT</code>.</td></tr>
 <tr><td>The number after GO in line … is 0 or too large</td><td><code>GO 0</code> skips the batch above it.</td><td>Use <code>GO</code>, or a smaller number.</td></tr>
+<tr><td>… isn't UTF-8. LeanSQL read it with code page …</td><td>The file is not Unicode, for example because an older program saved it.</td><td>Examine the accented letters. If they are correct, nothing is necessary. If not, do not save the file. Open it in the program that made it, and save it as UTF-8 there.</td></tr>
+<tr><td>This file changed outside LeanSQL</td><td>A different program or a different tab saved the file after you opened it.</td><td>To keep both versions, click <b>Cancel</b> and save your query with a new name.</td></tr>
 <tr><td>Still loading</td><td>You want to copy or export the full result, but rows still arrive.</td><td>Wait until the query ends.</td></tr>
 <tr><td>Too many rows for the clipboard</td><td>The result has more than 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
 <tr><td>… rows after the first … could not be written to the temp folder</td><td>The disk with the temp folder is full. The export is not complete.</td><td>Make space on the disk, then run the query again.</td></tr>

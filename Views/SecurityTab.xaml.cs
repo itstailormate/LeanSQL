@@ -220,8 +220,10 @@ public partial class SecurityTab : UserControl, IDocumentTab
         }
     }
 
+    public bool HasUnsavedWork => Changes().Count > 0;
+
     public bool ConfirmClose() =>
-        Changes().Count == 0 ||
+        !HasUnsavedWork ||
         ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Question, $"Close {_name}?",
             "The change script hasn't been run; closing discards it.", "Close", "Keep open");
 
