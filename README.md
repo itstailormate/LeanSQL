@@ -4,7 +4,7 @@ A lightweight SQL Server query client for Windows, mostly focused around Microso
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.2**
+Current version: **1.19.3**
 
 ## Features
 
@@ -15,7 +15,7 @@ Current version: **1.19.2**
 | **[Table Organizer](https://itstailormate.github.io/LeanSQL/#organizer)** | Your own coloured folders for the tables you use most |
 | **[Editor](https://itstailormate.github.io/LeanSQL/#editor)** | Autocomplete, function help, Beautify, and SmartAssist, which underlines mistakes and suggests a fix |
 | **[Results](https://itstailormate.github.io/LeanSQL/#results)** | Rows show while the rest still arrives. Copy and Export CSV always include every row |
-| **[History](https://itstailormate.github.io/LeanSQL/#history)** | The queries that are running and the last 10 you ran, encrypted on your PC and one double-click away |
+| **[History](https://itstailormate.github.io/LeanSQL/#history)** | The queries that are running and the last ones you ran, encrypted on your PC and one double-click away |
 | **[JSON](https://itstailormate.github.io/LeanSQL/#json)** | Read JSON values as a tree or a table, and turn them into columns with a generated query |
 | **[Visual Query](https://itstailormate.github.io/LeanSQL/#visual-query-basics)** | Build a SELECT with boxes and joins, open existing SQL, or [use a finished query in another one](https://itstailormate.github.io/LeanSQL/#visual-query-reuse) |
 | **[Performance Analyzer](https://itstailormate.github.io/LeanSQL/#performance)** | Execution plans, reads per table, and a board that compares your runs |

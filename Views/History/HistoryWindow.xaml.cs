@@ -69,11 +69,14 @@ public partial class HistoryWindow : Window
         _filling = false;
 
         _clock.IsEnabled = rows.Any(r => r.IsRunning);
-        CountText.Text = _problem ?? (rows.Count < _runs.Count ? $"{rows.Count} of {_runs.Count} runs" : "");
+        var isOn = RunHistory.Current.IsOn;
+        CountText.Text = _problem ?? (rows.Count < _runs.Count ? $"{rows.Count} of {_runs.Count} runs"
+            : !isOn && rows.Count > 0 ? "The history is off: new runs aren't saved" : "");
         CountText.SetResourceReference(TextBlock.ForegroundProperty, _problem == null ? "Lean.SubtleTextBrush" : "Lean.WarningBrush");
         EmptyText.Text = rows.Count > 0 ? ""
             : _runs.Count > 0 ? "No run matches the filter."
-            : "Nothing here yet. The next query that you run shows here.";
+            : isOn ? "Nothing here yet. The next query that you run shows here."
+            : "The history is off. You can turn it on in ☰ › Settings.";
         if (Selected == null || Selected != before) ShowSelected();
     }
 

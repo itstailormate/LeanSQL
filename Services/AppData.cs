@@ -44,6 +44,13 @@ public static class AppData
         return File.Exists(path) ? File.ReadAllBytes(path) : null;
     }
 
+    /// <summary>Deletes a file, if there is one. If the app cannot delete the file, the method throws an exception.</summary>
+    public static void Delete(string fileName)
+    {
+        var path = Path.Combine(Folder, fileName);
+        if (File.Exists(path)) File.Delete(path);
+    }
+
     public static void WriteBytes(string fileName, byte[] content)
     {
         Directory.CreateDirectory(Folder);
@@ -64,9 +71,11 @@ public sealed class AppSettings
     public const int DefaultRowLimit = 100_000;
 
     public const int MaxDefaultTop = 1_000_000;
+    public const int MaxHistoryRuns = 25;
 
     private int _rowLimit = DefaultRowLimit;
     private int _defaultTop = 100;
+    private int _historyRuns = 10;
 
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
 
@@ -85,6 +94,16 @@ public sealed class AppSettings
     {
         get => _defaultTop;
         set => _defaultTop = Math.Clamp(value, 1, MaxDefaultTop);
+    }
+
+    /// <summary>Saves the runs in the history. If this is off, there are no new runs, but the saved runs stay until the user deletes them.</summary>
+    public bool KeepHistory { get; set; } = true;
+
+    /// <summary>The number of runs that the history keeps.</summary>
+    public int HistoryRuns
+    {
+        get => _historyRuns;
+        set => _historyRuns = Math.Clamp(value, 1, MaxHistoryRuns);
     }
 
     /// <summary>

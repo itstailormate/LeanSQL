@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using LeanSQL.Services;
+using LeanSQL.Services.History;
 
 namespace LeanSQL.Views;
 
@@ -19,6 +20,11 @@ public partial class SettingsWindow : Window
         Theme.Attach(this);
         RowLimitBox.Text = App.Settings.MaxRowsPerResult.ToString(CultureInfo.InvariantCulture);
         DefaultTopBox.Text = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
+        HistoryBox.IsChecked = App.Settings.KeepHistory;
+        HistoryRunsBox.Text = App.Settings.HistoryRuns.ToString(CultureInfo.InvariantCulture);
+        UpdateClearButton();
+        var events = new Subscriptions().OnHistoryChanged((_, _) => UpdateClearButton()); // a run can end while this window is open
+        Closed += (_, _) => events.Dispose();
         LayoutCommentBox.IsChecked = App.Settings.BuilderLayoutComment;
         SmartAssistBox.IsChecked = App.Settings.SmartAssist;
         SmartAssistNamesBox.IsChecked = App.Settings.SmartAssistNames;
@@ -91,6 +97,54 @@ public partial class SettingsWindow : Window
     private void Preset_Click(object sender, RoutedEventArgs e) =>
         RowLimitBox.Text = (string)((Button)sender).Tag;
 
+    // ───────────────────────────── history ─────────────────────────────
+
+    /// <summary>The number of runs to keep. Null if it is not a number in the permitted range.</summary>
+    private int? HistoryRuns => ParseRows(HistoryRunsBox.Text) is { } n and >= 1 and <= AppSettings.MaxHistoryRuns ? n : null;
+
+    private void HistoryRunsBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        HistoryRunsError.Text = $"Enter a number between 1 and {AppSettings.MaxHistoryRuns}.";
+        HistoryRunsError.Visibility = HistoryRuns == null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static int SavedRuns() => RunHistory.Current.Read().Runs.Count(r => r.Outcome != RunOutcome.Running);
+
+    /// <summary>The button is off if there is nothing to delete. A file that the app cannot read now can contain runs.</summary>
+    private void UpdateClearButton() => ClearHistoryButton.IsEnabled = SavedRuns() > 0 || RunHistory.Current.Read().Problem != null;
+
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (ThemedDialog.ConfirmKeeping(this, DialogKind.Question, "Delete all saved runs?",
+                "You can't undo this. Open tabs and saved files stay as they are.", "Delete", "Keep"))
+            ClearHistory();
+    }
+
+    private void ClearHistory()
+    {
+        if (RunHistory.Current.Clear() is { } problem)
+            ThemedDialog.Notify(this, DialogKind.Warning, "Couldn't delete the history", problem);
+    }
+
+    /// <summary>
+    /// The user switches the history off: asks what to do with the saved runs. Null: the user cancelled, and the settings stay open.
+    /// </summary>
+    private bool? AskToDeleteRuns()
+    {
+        var saved = SavedRuns();
+        if (!App.Settings.KeepHistory || HistoryBox.IsChecked == true || saved == 0) return false;
+        return ThemedDialog.Ask(this, DialogKind.Question, "Delete the saved runs too?",
+                $"New runs won't be saved any more. The history still has {saved} saved {(saved == 1 ? "run" : "runs")}.",
+                "Keep them", "Delete them") switch
+            {
+                DialogChoice.Primary => false,
+                DialogChoice.Secondary => true,
+                _ => null
+            };
+    }
+
+    // ───────────────────────────── save ─────────────────────────────
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         if (ParseRows(RowLimitBox.Text) is not { } n || n < AppSettings.MinRowLimit || n > AppSettings.MaxRowLimit)
@@ -105,8 +159,18 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        if (HistoryBox.IsChecked == true && HistoryRuns == null)
+        {
+            HistoryRunsBox.Focus();
+            return;
+        }
+
+        if (AskToDeleteRuns() is not { } deleteRuns) return;
+
         App.Settings.MaxRowsPerResult = n;
         App.Settings.DefaultTop = top;
+        App.Settings.KeepHistory = HistoryBox.IsChecked == true;
+        if (HistoryRuns is { } runs) App.Settings.HistoryRuns = runs;
         App.Settings.BuilderLayoutComment = LayoutCommentBox.IsChecked == true;
         App.Settings.SmartAssist = SmartAssistBox.IsChecked == true;
         App.Settings.SmartAssistNames = SmartAssistNamesBox.IsChecked == true;
@@ -121,6 +185,8 @@ public partial class SettingsWindow : Window
         if (NotifyBox.SelectedValue is NotifyMode notify) App.Settings.NotifyWhenDone = notify;
         KeyBindings.Apply(_shortcuts.ToDictionary(p => p.Key, p => (IReadOnlyList<Shortcut>)p.Value)); // also saves the settings
         App.Settings.Save();
+        if (deleteRuns) ClearHistory(); // after the save: a run that ends now does not write the file again
+        RunHistory.Current.ApplySettings();
         DialogResult = true;
     }
 

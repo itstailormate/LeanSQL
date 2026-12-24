@@ -82,17 +82,18 @@ public class RunHistoryTests
     // ───────────────────────────── the file ─────────────────────────────
 
     private byte[]? _file;
-    private RunHistory NewHistory() => new(() => _file, bytes => _file = bytes);
+    private int _limit = 10;
+    private RunHistory NewHistory() => new(() => _file, bytes => _file = bytes, () => _file = null, () => _limit);
 
     [Fact]
     public void The_newest_run_is_first_and_the_oldest_goes_away()
     {
         var history = NewHistory();
-        for (var i = 1; i <= RunHistory.MaxRuns + 2; i++) history.End(Start($"SELECT {i}", second: i));
+        for (var i = 1; i <= 12; i++) history.End(Start($"SELECT {i}", second: i));
 
         var runs = NewHistory().Read().Runs; // a new start of the app reads the same runs
-        Assert.Equal(RunHistory.MaxRuns, runs.Count);
-        Assert.Equal($"SELECT {RunHistory.MaxRuns + 2}", runs[0].Sql);
+        Assert.Equal(10, runs.Count);
+        Assert.Equal("SELECT 12", runs[0].Sql);
         Assert.Equal("SELECT 3", runs[^1].Sql);
     }
 
@@ -154,24 +155,72 @@ public class RunHistoryTests
     public void A_locked_file_does_not_disturb_a_run_and_keeps_its_runs()
     {
         var writes = 0;
-        var history = new RunHistory(() => throw new IOException("in use"), _ => writes++);
+        var history = new RunHistory(() => throw new IOException("in use"), _ => writes++, () => throw new IOException("in use"), () => _limit);
         history.End(Start());
         Assert.Equal(0, writes);
         Assert.Contains("in use", history.Read().Problem);
         history.Start(Start());
         Assert.Single(history.Read().Runs); // the runs in progress still show
+        Assert.Equal("in use", history.Clear());
     }
 
     [Fact]
     public void A_failed_save_shows_its_reason_until_the_next_save()
     {
         var full = true;
-        var history = new RunHistory(() => _file, bytes => _file = full ? throw new IOException("disk full") : bytes);
+        var history = new RunHistory(() => _file, bytes => _file = full ? throw new IOException("disk full") : bytes,
+            () => _file = null, () => _limit);
         history.End(Start());
         Assert.Contains("disk full", history.Read().Problem);
         full = false;
         history.End(Start());
         Assert.Null(history.Read().Problem);
+    }
+
+    // ───────────────────────────── the settings ─────────────────────────────
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(10, 10)]
+    [InlineData(1000, 25)]
+    public void The_number_of_runs_has_limits(int value, int saved) => Assert.Equal(saved, new AppSettings { HistoryRuns = value }.HistoryRuns);
+
+    [Fact]
+    public void The_history_is_on_with_10_runs_by_default() =>
+        Assert.Equal((true, 10), (new AppSettings().KeepHistory, new AppSettings().HistoryRuns));
+
+    [Fact]
+    public void A_lower_number_removes_the_oldest_runs_immediately()
+    {
+        var history = NewHistory();
+        for (var i = 1; i <= 5; i++) history.End(Start($"SELECT {i}", second: i));
+        _limit = 2;
+        history.ApplySettings();
+        Assert.Equal(new[] { "SELECT 5", "SELECT 4" }, NewHistory().Read().Runs.Select(r => r.Sql));
+    }
+
+    [Fact]
+    public void Switched_off_it_gets_no_new_runs_and_keeps_the_saved_runs()
+    {
+        var history = NewHistory();
+        history.End(Start("SELECT 1", second: 1));
+        history.Start(Start("SELECT 2", second: 2));
+        _limit = 0;
+        history.ApplySettings();
+        Assert.Equal("SELECT 1", Assert.Single(history.Read().Runs).Sql); // the run in progress does not show
+        history.End(Start("SELECT 2", second: 2));
+        Assert.Equal("SELECT 1", Assert.Single(history.Read().Runs).Sql);
+    }
+
+    [Fact]
+    public void Clear_deletes_the_file_but_not_a_run_in_progress()
+    {
+        var history = NewHistory();
+        history.End(Start("SELECT 1", second: 1));
+        history.Start(Start("SELECT 2", second: 2));
+        Assert.Null(history.Clear());
+        Assert.Null(_file);
+        Assert.Equal("SELECT 2", Assert.Single(history.Read().Runs).Sql);
     }
 
     // ───────────────────────────── the way back to the tab ─────────────────────────────

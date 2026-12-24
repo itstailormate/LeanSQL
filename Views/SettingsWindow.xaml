@@ -53,6 +53,21 @@
                                    Text="This is how many rows the grid shows and you can scroll through. Rows beyond it are still read, counted and saved to a temporary file, so Export CSV and copying a whole result always include every row. Takes effect on the next query run." />
                     </Border>
 
+                    <TextBlock Text="HISTORY" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
+                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                    <CheckBox x:Name="HistoryBox" Content="Keep a history of the queries that I run" MinWidth="0" />
+                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
+                               Text="Saved on this PC, only for your Windows account. Never the results, and never SQL with a password that LeanSQL recognizes." />
+                    <StackPanel Margin="28,10,0,0" IsEnabled="{Binding IsChecked, ElementName=HistoryBox}">
+                        <TextBlock Text="Runs to keep" Style="{StaticResource SectionLabel}" />
+                        <TextBox x:Name="HistoryRunsBox" Width="130" HorizontalAlignment="Left" TextChanged="HistoryRunsBox_TextChanged"
+                                 AutomationProperties.Name="Runs to keep" />
+                        <TextBlock x:Name="HistoryRunsError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                   Foreground="{DynamicResource Lean.ErrorBrush}" />
+                    </StackPanel>
+                    <Button x:Name="ClearHistoryButton" Content="Clear history…" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                            Margin="28,12,0,0" Click="ClearHistory_Click" />
+
                     <TextBlock Text="EDITOR" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
                                Foreground="{DynamicResource Lean.SubtleTextBrush}" />
                     <CheckBox x:Name="SmartAssistBox" Content="SmartAssist: underline mistakes as you type" MinWidth="0" Click="SmartAssistBox_Click" />

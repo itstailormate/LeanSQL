@@ -1,6 +1,6 @@
 <article id="history">
 <h1>History</h1>
-<p class="lead">The history shows the last 10 runs of all query tabs. Use it to find a query that you closed or changed.</p>
+<p class="lead">The history shows the last runs of all query tabs. By default, it keeps 10 runs. Use it to find a query that you closed or changed.</p>
 <dl class="facts">
 <dt>Location</dt><dd><b>☰ › History</b>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></dd>
 <dt>File</dt><dd><code>%APPDATA%\LeanSQL\history.dat</code>, encrypted</dd>
@@ -34,8 +34,16 @@
 <tr><td>Failed and cancelled runs, and runs that stopped because you closed the tab</td><td>SQL that you typed but did not run</td></tr>
 <tr><td>The time, the tab, the server, your login, the database, the number of rows and the first error message</td><td>The rows of the results</td></tr>
 </tbody></table></div>
-<p>The history stays when you close LeanSQL. When there are more than 10 runs, LeanSQL removes the oldest run.</p>
-<div class="note caution"><b>The history does not replace a file</b><p>After 10 more runs, a query is not in the history. Save important queries with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p></div>
+<p>The history stays when you close LeanSQL. When there are more runs than the number in <b>Settings</b>, LeanSQL removes the oldest run.</p>
+<div class="note caution"><b>The history does not replace a file</b><p>After some more runs, a query is not in the history. Save important queries with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p></div>
+
+<h2 id="history-settings">Change or delete the history</h2>
+<p>Click <b>☰ › Settings</b> and go to <b>History</b>.</p>
+<ul>
+<li><b>Runs to keep</b>: a number from 1 to 25. With a lower number, LeanSQL removes the oldest runs immediately.</li>
+<li><b>Clear history…</b>: deletes all saved runs. You cannot undo this. A query that is running stays in the list, and LeanSQL saves it when it ends.</li>
+<li><b>Keep a history of the queries that I run</b>: if you clear this check box, LeanSQL does not save new runs. When you click <b>Save</b>, LeanSQL asks if you want to keep or delete the saved runs.</li>
+</ul>
 
 <h2 id="history-passwords">Passwords</h2>
 <p>If the SQL contains a password, LeanSQL does not keep the SQL. The run stays in the list with the text <b>SQL not kept: contains a password</b>. You cannot open or copy this SQL again. LeanSQL also does not keep the text of its error message, because the message can repeat a part of the SQL.</p>
@@ -55,6 +63,6 @@
 <ul>
 <li>SQL and error messages can contain values, for example a name in a <code>WHERE</code>. Think of this before you give your Windows account to a different person.</li>
 <li>If Windows cannot decrypt the file, for example after you moved it to a new computer, the history starts empty.</li>
-<li>To delete the history, close LeanSQL and delete the file.</li>
+<li>To delete the file, click <b>Clear history…</b> in <b>Settings</b>.</li>
 </ul>
 </article>
