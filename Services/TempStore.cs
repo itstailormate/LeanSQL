@@ -16,11 +16,23 @@ internal sealed class TempStore : IDisposable
     private readonly BinaryReader _reader;
     private bool _atEnd = true; // do not seek on appends that follow each other, because a seek flushes the write buffer
 
+    private static readonly string Folder = Path.Combine(Path.GetTempPath(), "LeanSQL");
+
+    /// <summary>Deletes the files that a crash of Windows left. A file that an open result uses is locked, and stays.</summary>
+    public static void DeleteLeftovers()
+    {
+        if (!Directory.Exists(Folder)) return;
+        foreach (var file in Directory.GetFiles(Folder, "*.tmp"))
+        {
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* in use */ }
+        }
+    }
+
     public TempStore()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL");
-        Directory.CreateDirectory(folder);
-        _file = new FileStream(Path.Combine(folder, $"{Guid.NewGuid():N}.tmp"), FileMode.CreateNew,
+        Directory.CreateDirectory(Folder);
+        _file = new FileStream(Path.Combine(Folder, $"{Guid.NewGuid():N}.tmp"), FileMode.CreateNew,
             FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
         _writer = new BinaryWriter(_file, Encoding.UTF8, leaveOpen: true);
         _reader = new BinaryReader(_file, Encoding.UTF8, leaveOpen: true);

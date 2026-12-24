@@ -14,12 +14,14 @@ public sealed class OrganizerStore
 
     private readonly OrganizerFile _file;
     private readonly Action<OrganizerFile> _save;
+    private readonly Action _delete;
 
-    public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f)) { }
+    public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f), DeleteFiles) { }
 
-    /// <summary>For tests: the location of the file for reads and writes.</summary>
-    public OrganizerStore(Func<OrganizerFile> load, Action<OrganizerFile> save)
+    /// <summary>For tests: the location of the file for reads, writes and the delete.</summary>
+    public OrganizerStore(Func<OrganizerFile> load, Action<OrganizerFile> save, Action? delete = null)
     {
+        _delete = delete ?? (() => { });
         try
         {
             _file = load();
@@ -38,7 +40,7 @@ public sealed class OrganizerStore
     /// The app could not read organizer.json. Edits operate for this session, but the app does not save them. Thus, the
     /// file stays safe.
     /// </summary>
-    public bool LoadFailed { get; }
+    public bool LoadFailed { get; private set; }
 
     public IReadOnlyList<OrganizerFolder> Folders => _file.Folders;
 
@@ -88,6 +90,21 @@ public sealed class OrganizerStore
             }
             return list;
         }
+    }
+
+    /// <summary>Deletes all folders and the file. If the app cannot delete the file, the method throws an exception and changes nothing.</summary>
+    public void Clear()
+    {
+        _delete();
+        _file.Folders.Clear();
+        LoadFailed = false; // there is no file to keep safe now
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static void DeleteFiles()
+    {
+        AppData.Delete(FileName);
+        AppData.Delete(FileName + ".bad");
     }
 
     public OrganizerFolder AddFolder(OrganizerFolder? parent, string name)

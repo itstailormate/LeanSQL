@@ -7,7 +7,7 @@
 </dl>
 
 <h2 id="settings-general">All settings</h2>
-<p>The settings are on three tabs: <b>General</b>, <b>Query</b> and <b>Analyzers</b>. The shortcuts have their own tab. The changes apply when you click <b>Save</b>.</p>
+<p>The settings are on three tabs: <b>General</b>, <b>Query</b> and <b>Analyzers</b>. The shortcuts and <b>Your Data</b> have their own tabs. The changes apply when you click <b>Save</b>.</p>
 <input class="filter" type="search" id="settings-filter" aria-label="Filter the settings" placeholder="Filter the settings">
 <div class="scroll"><table><thead><tr><th>Setting</th><th>Tab</th><th>Default</th><th>Effect</th></tr></thead><tbody>
 <tr><td>Windows notification when a query finishes</td><td>General</td><td>When I'm not looking at it</td><td>You can also select Always or Never.</td></tr>
@@ -32,11 +32,26 @@
 <h2 id="settings-theme">Light and dark mode</h2>
 <p>Use the switch <b>Light mode</b> in the toolbar. LeanSQL remembers it.</p>
 
+<h2 id="settings-delete">Delete saved data</h2>
+<ol>
+<li>Click <b>☰ › Settings</b>, then open the tab <b>Your Data</b>.</li>
+<li>Select what you want to delete, then click <b>Delete…</b>.</li>
+<li>Read the list in the last question. To delete the data, click <b>Delete</b>. To stop, click <b>Keep</b>.</li>
+</ol>
+<p>LeanSQL deletes the data immediately. You do not have to click <b>Save</b>.</p>
+<div class="scroll"><table><thead><tr><th>Selection</th><th>What LeanSQL deletes</th></tr></thead><tbody>
+<tr><td>Query history</td><td>All saved runs of the <a href="#history">History</a></td></tr>
+<tr><td>Preferences</td><td>Settings, shortcuts, favourites with their saved passwords, and Table Organizer folders</td></tr>
+<tr><td>Everything</td><td>The two selections above, the file of this documentation, and files of large results that a crash left</td></tr>
+</tbody></table></div>
+<p>Open tabs, connections and your <code>.sql</code> files stay. LeanSQL deletes only its own passwords from Windows Credential Manager. If LeanSQL is open more than one time, close the other windows first. If not, they can save their settings again.</p>
+<div class="note caution"><b>You cannot undo this</b><p>After you delete the preferences, all settings have their default value. Thus, the history is on again and keeps 10 runs, also if you changed this before.</p></div>
+
 <h2 id="settings-reset">Go back to the default settings</h2>
+<p>To keep your favourites and Table Organizer folders, delete only the file of the settings:</p>
 <ol>
 <li>Close LeanSQL.</li>
 <li>Delete <code>%APPDATA%\LeanSQL\settings.json</code>.</li>
 <li>Start LeanSQL.</li>
 </ol>
-<p>Your favourites and Table Organizer folders stay, because they are in different files.</p>
 </article>

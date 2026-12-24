@@ -48,7 +48,8 @@ public static class AppData
     public static void Delete(string fileName)
     {
         var path = Path.Combine(Folder, fileName);
-        if (File.Exists(path)) File.Delete(path);
+        foreach (var file in new[] { path, path + ".tmp" }) // a write that stopped can leave its temp file
+            if (File.Exists(file)) File.Delete(file);
     }
 
     public static void WriteBytes(string fileName, byte[] content)
@@ -160,13 +161,17 @@ public sealed class AppSettings
     public bool AnalysisGuessSamePrefix { get; set; }
 
     public static AppSettings Load() => AppData.Load<AppSettings>(FileName);
+    public static void DeleteFile() => AppData.Delete(FileName);
+
     public void Save()
     {
         AppData.Save(FileName, this);
-        Saved?.Invoke(this, EventArgs.Empty);
+        RaiseSaved();
     }
 
-    /// <summary>The settings were saved. Features that read the settings while they operate (SmartAssist, …) read them again.</summary>
+    public void RaiseSaved() => Saved?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>The settings were saved, or they are the default settings again. Features that read the settings while they operate (SmartAssist, …) read them again.</summary>
     public static event EventHandler? Saved;
 }
 

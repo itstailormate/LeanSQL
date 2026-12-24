@@ -22,6 +22,17 @@ public partial class App : Application
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Theme.Preload(other));
     }
 
+    /// <summary>Deletes the settings file. Open windows and tabs use the default settings immediately.</summary>
+    /// <exception cref="System.IO.IOException">The app cannot delete the file. Then the settings do not change.</exception>
+    public static void ResetSettings()
+    {
+        AppSettings.DeleteFile();
+        Settings = new AppSettings();
+        KeyBindings.Reload();
+        Theme.Apply(Settings.Theme);
+        Settings.RaiseSaved();
+    }
+
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Keep the app open if an unexpected error occurs. This keeps the unsaved queries of the user.

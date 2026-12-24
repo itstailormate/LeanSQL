@@ -15,17 +15,17 @@ public partial class SettingsWindow : Window
     /// </summary>
     private const double TypicalBytesPerRow = 800;
 
-    public SettingsWindow()
+    public SettingsWindow(SavedData data)
     {
         InitializeComponent();
+        DataPanel.Attach(data);
+        DataPanel.PreferencesDeleted += (_, _) => Close(); // if it stays open, Save writes the old values again
+        Closed += (_, _) => DataPanel.Dispose();
         Theme.Attach(this);
         RowLimitBox.Text = App.Settings.MaxRowsPerResult.ToString(CultureInfo.InvariantCulture);
         DefaultTopBox.Text = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
         HistoryBox.IsChecked = App.Settings.KeepHistory;
         HistoryRunsBox.Text = App.Settings.HistoryRuns.ToString(CultureInfo.InvariantCulture);
-        UpdateClearButton();
-        var events = new Subscriptions().OnHistoryChanged((_, _) => UpdateClearButton()); // a run can end while this window is open
-        Closed += (_, _) => events.Dispose();
         LayoutCommentBox.IsChecked = App.Settings.BuilderLayoutComment;
         SmartAssistBox.IsChecked = App.Settings.SmartAssist;
         SmartAssistNamesBox.IsChecked = App.Settings.SmartAssistNames;
@@ -108,18 +108,6 @@ public partial class SettingsWindow : Window
         HistoryRunsError.Visibility = HistoryRuns == null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static int SavedRuns() => RunHistory.Current.Read().Runs.Count(r => r.Outcome != RunOutcome.Running);
-
-    /// <summary>The button is off if there is nothing to delete. A file that the app cannot read now can contain runs.</summary>
-    private void UpdateClearButton() => ClearHistoryButton.IsEnabled = SavedRuns() > 0 || RunHistory.Current.Read().Problem != null;
-
-    private void ClearHistory_Click(object sender, RoutedEventArgs e)
-    {
-        if (ThemedDialog.ConfirmKeeping(this, DialogKind.Question, "Delete all saved runs?",
-                "You can't undo this. Open tabs and saved files stay as they are.", "Delete", "Keep"))
-            ClearHistory();
-    }
-
     private void ClearHistory()
     {
         if (RunHistory.Current.Clear() is { } problem)
@@ -131,7 +119,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private bool? AskToDeleteRuns()
     {
-        var saved = SavedRuns();
+        var saved = RunHistory.Current.SavedRuns;
         if (!App.Settings.KeepHistory || HistoryBox.IsChecked == true || saved == 0) return false;
         return ThemedDialog.Ask(this, DialogKind.Question, "Delete the saved runs too?",
                 $"New runs won't be saved any more. The history still has {saved} saved {(saved == 1 ? "run" : "runs")}.",

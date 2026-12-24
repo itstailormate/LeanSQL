@@ -183,6 +183,13 @@ public static class KeyBindings
         return null;
     }
 
+    /// <summary>Reads the shortcuts from the settings again, after different settings replaced them.</summary>
+    public static void Reload()
+    {
+        _loaded = null;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
     private static string KeyLabel(Key key) => new Shortcut(key, ModifierKeys.None).ToString();
 
     /// <summary>

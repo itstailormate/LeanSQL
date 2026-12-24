@@ -42,7 +42,17 @@ public static class CredentialStore
     [DllImport("advapi32.dll")]
     private static extern void CredFree(IntPtr buffer);
 
-    private static string Target(Guid id) => $"LeanSQL:{id:D}";
+    [DllImport("advapi32.dll", EntryPoint = "CredEnumerateW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CredEnumerate(string filter, int flags, out int count, out IntPtr credentials);
+
+    private const string Prefix = "LeanSQL:";
+    private const int NotFound = 1168; // ERROR_NOT_FOUND: no entry agrees with the filter
+
+    private static string Target(Guid id) => $"{Prefix}{id:D}";
+
+    /// <summary>True only for an entry that <see cref="Save"/> made. The app must never delete the entry of a different program.</summary>
+    internal static bool IsOurs(string? target) =>
+        target != null && target.StartsWith(Prefix, StringComparison.Ordinal) && Guid.TryParseExact(target[Prefix.Length..], "D", out _);
 
     public static void Save(Guid id, string userName, string password)
     {
@@ -87,4 +97,40 @@ public static class CredentialStore
     }
 
     public static void Delete(Guid id) => CredDelete(Target(id), CredTypeGeneric, 0);
+
+    /// <summary>The number of saved passwords, also of those without a favourite. 0 if Windows cannot read the list.</summary>
+    public static int Count()
+    {
+        try { return Targets().Count; }
+        catch (Win32Exception) { return 0; }
+    }
+
+    /// <summary>Deletes all passwords that LeanSQL saved, also those without a favourite.</summary>
+    /// <exception cref="Win32Exception">Windows cannot read the list or delete an entry.</exception>
+    public static void DeleteAll()
+    {
+        foreach (var target in Targets())
+            if (!CredDelete(target, CredTypeGeneric, 0))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    private static List<string> Targets()
+    {
+        if (!CredEnumerate(Prefix + "*", 0, out var count, out var list))
+        {
+            var error = Marshal.GetLastWin32Error();
+            return error == NotFound ? new List<string>() : throw new Win32Exception(error);
+        }
+        try
+        {
+            return Enumerable.Range(0, count)
+                .Select(i => Marshal.PtrToStructure<Credential>(Marshal.ReadIntPtr(list, i * IntPtr.Size)))
+                .Where(c => c.Type == CredTypeGeneric && IsOurs(c.TargetName))
+                .Select(c => c.TargetName).ToList();
+        }
+        finally
+        {
+            CredFree(list);
+        }
+    }
 }

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         InitOrganizer();
         var events = new Subscriptions()
             .OnShortcutsChanged(OnShortcutsChanged)
+            .OnThemeChanged((_, _) => SyncThemeSwitch())
             .OnCatalogChanged((_, _) => RefreshOrganizerStates()) // a refresh or a DROP can make an item "not found"
             .OnSettingsSaved((_, _) => UpdateFilterRow());
         Closed += (_, _) => events.Dispose();
@@ -477,7 +478,8 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e) => new SettingsWindow { Owner = this }.ShowDialog();
+    private void Settings_Click(object sender, RoutedEventArgs e) => 
+        new SettingsWindow(new SavedData(_favourites, _organizer)) { Owner = this }.ShowDialog();
     private void Documentation_Click(object sender, RoutedEventArgs e) => OpenDocumentation();
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
@@ -500,7 +502,6 @@ public partial class MainWindow : Window
         Theme.Apply(kind);
         App.Settings.Theme = kind;
         App.Settings.Save();
-        SyncThemeSwitch();
     }
 
     /// <summary>The switch is on in light mode. Its label shows the mode that a click changes to.</summary>

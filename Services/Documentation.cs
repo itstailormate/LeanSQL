@@ -36,6 +36,12 @@ public static class Documentation
         return reader.ReadToEnd();
     }
 
+    /// <summary>Deletes the file. The next <see cref="Open"/> writes it again.</summary>
+    public static void Delete()
+    {
+        if (File.Exists(FilePath)) File.Delete(FilePath);
+    }
+
     /// <summary>Writes the HTML to a file and opens it. The file is new each time, thus it always agrees with the version of the app.</summary>
     /// <exception cref="IOException">The app cannot write the file.</exception>
     /// <exception cref="UnauthorizedAccessException">The app cannot write the file.</exception>

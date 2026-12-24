@@ -1,0 +1,68 @@
+using System.IO;
+using LeanSQL.Services;
+using LeanSQL.Services.Organizer;
+using Xunit;
+
+namespace LeanSQL.Tests;
+
+/// <summary>Delete saved data: the text of the last question, and the rules that protect other data. No test touches real data.</summary>
+public class SavedDataTests
+{
+    [Theory]
+    [InlineData(SavedDataPart.History, "10 runs of the history")]
+    [InlineData(SavedDataPart.Preferences, "your settings, shortcuts, 6 favourites, 4 saved passwords and 3 Table Organizer folders")]
+    [InlineData(SavedDataPart.Everything,
+        "your settings, shortcuts, 6 favourites, 4 saved passwords, 3 Table Organizer folders and 10 runs of the history")]
+    public void The_question_lists_what_goes(SavedDataPart part, string text) => Assert.Equal(text, SavedData.Describe(part, 6, 4, 3, 10));
+
+    [Theory]
+    [InlineData(SavedDataPart.History, 0, 1, "1 run of the history")]
+    [InlineData(SavedDataPart.History, 0, 0, "the history")]
+    [InlineData(SavedDataPart.Preferences, 0, 5, "your settings and shortcuts")]
+    [InlineData(SavedDataPart.Everything, 1, 0, "your settings, shortcuts and 1 favourite")]
+    public void The_question_does_not_list_what_is_not_there(SavedDataPart part, int favourites, int runs, string text) =>
+        Assert.Equal(text, SavedData.Describe(part, favourites, 0, 0, runs));
+
+    [Theory]
+    [InlineData("LeanSQL:3f2504e0-4f89-11d3-9a0c-0305e82c3301", true)]
+    [InlineData("LeanSQL:something else", false)]
+    [InlineData("LeanSQL:", false)]
+    [InlineData("OtherApp:3f2504e0-4f89-11d3-9a0c-0305e82c3301", false)]
+    [InlineData(null, false)]
+    public void Only_passwords_of_LeanSQL_count(string? target, bool ours) => Assert.Equal(ours, CredentialStore.IsOurs(target));
+
+    [Fact]
+    public void The_organizer_forgets_its_folders_and_does_not_write_them_again()
+    {
+        OrganizerFile? saved = null;
+        var store = new OrganizerStore(() => new OrganizerFile(), f => saved = f, () => saved = null);
+        store.AddFolder(null, "Lab results");
+        store.Clear();
+        Assert.Null(saved);
+        Assert.Empty(store.Folders);
+
+        store.AddFolder(null, "New");
+        Assert.Equal("New", Assert.Single(saved!.Folders).Name);
+    }
+
+    [Fact]
+    public void If_the_file_is_locked_the_organizer_keeps_its_folders()
+    {
+        var store = new OrganizerStore(() => new OrganizerFile(), _ => { }, () => throw new IOException("in use"));
+        store.AddFolder(null, "Lab results");
+        Assert.Throws<IOException>(store.Clear);
+        Assert.Single(store.Folders);
+    }
+
+    [Fact]
+    public void After_a_delete_the_organizer_saves_again_also_if_it_could_not_read_the_file()
+    {
+        var saves = 0;
+        var store = new OrganizerStore(() => throw new IOException("in use"), _ => saves++, () => { });
+        store.AddFolder(null, "A");
+        Assert.Equal(0, saves);
+        store.Clear();
+        store.AddFolder(null, "B");
+        Assert.Equal(1, saves);
+    }
+}

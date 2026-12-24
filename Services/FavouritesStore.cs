@@ -29,6 +29,13 @@ public sealed class FavouritesStore
         AppData.Save(FileName, _items);
     }
 
+    /// <summary>Deletes all favourites. <see cref="CredentialStore.DeleteAll"/> deletes their passwords.</summary>
+    public void Clear()
+    {
+        AppData.Delete(FileName);
+        _items.Clear();
+    }
+
     /// <summary>The saved password of a favourite, if it has one.</summary>
     public static string? SavedPassword(ConnectionProfile profile) =>
         profile.NeedsPassword && profile.RememberPassword ? CredentialStore.Load(profile.Id) : null;

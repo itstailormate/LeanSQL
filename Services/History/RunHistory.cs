@@ -41,6 +41,9 @@ public sealed class RunHistory(Func<byte[]?> read, Action<byte[]> write, Action 
         }
     }
 
+    /// <summary>The number of runs in the file. 0 if the app cannot read it.</summary>
+    public int SavedRuns => Read().Runs.Count(r => r.Outcome != RunOutcome.Running);
+
     private IEnumerable<RunRecord> InProgress => IsOn ? _running : Array.Empty<RunRecord>();
 
     /// <summary>The run is in progress. The file gets it when it ends.</summary>
