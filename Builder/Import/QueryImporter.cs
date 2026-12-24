@@ -305,16 +305,18 @@ internal sealed partial class QueryImporter
         if (e is IntegerLiteral { Value: var position } && int.TryParse(position, out var n) && n >= 1 && n <= outputs.Count)
             return (outputs[n - 1], null);
 
-        if (e is ColumnReferenceExpression { MultiPartIdentifier.Identifiers: [var single] })
+        if (e is ColumnReferenceExpression { Collation: null, MultiPartIdentifier.Identifiers: [var single] })
         {
             var names = scope.Block.OutputNames();
             var i = names.ToList().FindIndex(x => x.IsSameName(single.Value));
-            if (i >= 0) return (outputs[i], null);
+            // In the SQL, a formatted column without an alias has no name. The builder gives it the name of its source column.
+            if (i >= 0 && (!string.IsNullOrWhiteSpace(outputs[i].Alias) || outputs[i].Steps.Count == 0)) return (outputs[i], null);
         }
 
         if (scope.Column(e) is { } column)
         {
-            if (outputs.FirstOrDefault(o => o.Agg == Aggregate.None && o.Ref == column) is { } same) return (same, null);
+            // A formatted output has a different order: "31.01.2026" comes after "01.12.2026".
+            if (outputs.FirstOrDefault(o => o.Agg == Aggregate.None && o.Ref == column && o.Steps.Count == 0) is { } same) return (same, null);
             return _query.AllowsColumnSort ? (null, column) : (null, null);
         }
 

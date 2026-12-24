@@ -30,10 +30,13 @@ public static partial class SqlImport
     public static Task<ImportResult> ImportAsync(string sql, string database,
         Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf) => ImportAsync(new ScriptQuery(sql), database, columnsOf);
 
-    /// <summary>The same, for a query that <see cref="QueryAt"/> took out of a script.</summary>
+    /// <summary>
+    /// The same, for a query that <see cref="QueryAt"/> took out of a script. The database of its USE replaces <paramref name="database"/>.
+    /// </summary>
     public static async Task<ImportResult> ImportAsync(ScriptQuery script, string database,
         Func<string, string, string, Task<IReadOnlyList<BuilderColumn>?>> columnsOf)
     {
+        database = script.Database ?? database;
         var sql = script.Sql;
         var (setters, statement) = ParseScript(sql);
         var cteNames = statement.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value) ?? Array.Empty<string>();

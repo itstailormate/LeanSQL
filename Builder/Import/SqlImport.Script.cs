@@ -11,6 +11,9 @@ public sealed record ScriptQuery(string Sql)
 
     /// <summary>Statements that can change the result, and that a Visual Query cannot hold (SET DATEFORMAT dmy).</summary>
     public IReadOnlyList<string> LeftOutStatements { get; init; } = Array.Empty<string>();
+
+    /// <summary>The database of the last USE before the query. Null if there is no USE: then it is the database of the tab.</summary>
+    public string? Database { get; init; }
 }
 
 /// <summary>Takes the query to open out of a script: the SELECT, with the variables that it needs.</summary>
@@ -29,7 +32,7 @@ public static partial class SqlImport
     /// <summary>
     /// The selection, or the statement at the cursor (or the last statement before it) if <paramref name="length"/> is 0. The
     /// DECLARE and SET statements above it in the same batch come with it, and also the comments above them. The builder writes its
-    /// layout line in these comments.
+    /// layout line in these comments. The last USE before the query gives its database, also from an earlier batch.
     /// </summary>
     /// <exception cref="ImportException">The query cannot run without a different statement of the script.</exception>
     public static ScriptQuery QueryAt(string script, int start, int length) => length > 0 ? Selected(script, start, length) : AtCursor(script, start);
@@ -44,7 +47,7 @@ public static partial class SqlImport
 
         var at = pieces[index];
         return at.IsQuery
-            ? WithVariables(pieces.Take(index).Where(p => p.Batch == at.Batch).ToList(), at)
+            ? WithVariables(pieces.Take(index).Where(p => p.Batch == at.Batch).ToList(), at) with { Database = LastUse(pieces.Take(index)) }
             : new ScriptQuery(at.Leading + at.Text);
     }
 
@@ -58,30 +61,36 @@ public static partial class SqlImport
         var query = pieces[^1];
         var before = pieces.SkipLast(1).ToList();
         if (before.Any(p => !p.SetsVariables && p.Statement is not (SetOnOffStatement or PrintStatement or DeclareTableVariableStatement
-                or SetCommandStatement or SetRowCountStatement)))
+                or SetCommandStatement or SetRowCountStatement or UseStatement)))
             return new ScriptQuery(selection);
 
-        // Variables end at a GO, also at a GO in the selection.
-        var above = pieces[0].Batch == query.Batch ? Above(script, start, start + length) : Array.Empty<Piece>();
-        return WithVariables(above.Concat(before.Where(p => p.Batch == query.Batch)).ToList(), query);
+        // Variables end at a GO, also at a GO in the selection. The database of a USE does not.
+        var (above, batch) = Above(script, start, start + length);
+        var sameBatch = pieces[0].Batch == query.Batch ? above.Where(p => p.Batch == batch) : Array.Empty<Piece>();
+        return WithVariables(sameBatch.Concat(before.Where(p => p.Batch == query.Batch)).ToList(), query)
+            with { Database = LastUse(above.Concat(before)) };
     }
 
+    /// <summary>The database of the last USE. Null if there is no USE.</summary>
+    private static string? LastUse(IEnumerable<Piece> pieces) =>
+        pieces.Select(p => p.Statement).OfType<UseStatement>().LastOrDefault()?.DatabaseName.Value;
+
     /// <summary>
-    /// The statements that run before the selection in the same batch. Empty if the script does not parse: then the selection opens
-    /// alone, and its variables are not declared.
+    /// The statements that run before the selection, in all batches, and the batch where the selection starts. Empty if the script does
+    /// not parse: then the selection opens alone, and its variables are not declared.
     /// </summary>
-    private static IReadOnlyList<Piece> Above(string script, int start, int end)
+    private static (IReadOnlyList<Piece> Pieces, int Batch) Above(string script, int start, int end)
     {
         List<Piece> pieces;
         try { pieces = PiecesOf(script); }
-        catch (ImportException) { return Array.Empty<Piece>(); }
-        if (pieces.Find(p => p.End > start) is not { } at) return Array.Empty<Piece>();
+        catch (ImportException) { return (Array.Empty<Piece>(), 0); }
+        if (pieces.Find(p => p.End > start) is not { } at) return (Array.Empty<Piece>(), 0);
 
         // The selection can be in a BEGIN … END, a TRY or a procedure. Then the statements before it in there also run first.
         var inner = new StatementsBefore(start, end);
         at.Statement.Accept(inner);
         Piece PieceOf(TSqlStatement s) => new(s, script.Substring(s.StartOffset, s.FragmentLength), "", s.StartOffset + s.FragmentLength, at.Batch);
-        return pieces.Where(p => p.Batch == at.Batch && p.End <= start).Concat(inner.Found.Select(PieceOf)).ToList();
+        return (pieces.Where(p => p.End <= start).Concat(inner.Found.Select(PieceOf)).ToList(), at.Batch);
     }
 
     /// <summary>

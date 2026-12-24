@@ -329,17 +329,17 @@ internal sealed partial class QueryImporter
 
     /// <summary>
     /// A THEN or ELSE value as the CASE editor types it. Text in quotes and numbers stay as written. All other values
-    /// become =SQL.
+    /// become =SQL, also a text with COLLATE.
     /// </summary>
     private string ResultText(ScalarExpression e) => e switch
     {
-        StringLiteral or IntegerLiteral or NumericLiteral or NullLiteral => Text(e),
+        StringLiteral { Collation: null } or IntegerLiteral or NumericLiteral or NullLiteral => Text(e),
         _ when IsVariable(e) => Text(e),
         _ => "=" + Text(e)
     };
 
-    /// <summary>A variable of the query. In a value box, its name is sufficient.</summary>
-    private bool IsVariable(ScalarExpression e) => e is VariableReference variable && _variables.Contains(variable.Name);
+    /// <summary>A variable of the query, without COLLATE. In a value box, its name is sufficient.</summary>
+    private bool IsVariable(ScalarExpression e) => e is VariableReference { Collation: null } variable && _variables.Contains(variable.Name);
 
     // ───────────────────────────── conditions ─────────────────────────────
 
@@ -482,11 +482,11 @@ internal sealed partial class QueryImporter
     /// <summary>
     /// A value as the builder types it, so that the generated SQL is the same as the original SQL. Text
     /// literals keep their quotes. Numbers stay bare if the column is numeric.
-    /// All other values (numbers on other columns, functions, expressions) become =SQL.
+    /// All other values (numbers on other columns, functions, expressions, a value with COLLATE) become =SQL.
     /// </summary>
     private string ValueText(ScalarExpression e, ColumnRef column, bool numeric = false)
     {
-        if (e is StringLiteral) return Text(e);
+        if (e is StringLiteral { Collation: null }) return Text(e);
         if (e is NullLiteral) return "NULL";
         if (IsVariable(e)) return Text(e);
         var text = Text(e);

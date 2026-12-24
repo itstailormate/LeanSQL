@@ -363,7 +363,9 @@ public partial class MainWindow : Window
         _syncingDatabaseCombo = true;
         if (!ReferenceEquals(DatabaseCombo.ItemsSource, runnable?.Session.DatabaseNames))
             DatabaseCombo.ItemsSource = runnable?.Session.DatabaseNames;
-        DatabaseCombo.SelectedItem = runnable?.Database;
+        // USE salesdb is correct for SalesDb, but the box finds only the exact name.
+        var names = runnable?.Session.DatabaseNames;
+        DatabaseCombo.SelectedItem = names?.FirstOrDefault(n => n == runnable!.Database) ?? names?.FirstOrDefault(n => n.IsSameName(runnable!.Database));
         _syncingDatabaseCombo = false;
 
         if (runnable == null)

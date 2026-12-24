@@ -239,4 +239,43 @@ public class VariableImportTests
     [InlineData("DECLARE @x int = 1, @y int; SET @y = 2; |SELECT @x AS A|", "DECLARE @x int = 1, @y int;\nSET @y = 2;")]
     public void Statements_for_other_variables_do_not_stop_the_query(string script, string setters) =>
         Assert.Equal(setters + "\nSELECT @x AS A", At(script));
+
+    // ───────────────────────────── the database of a USE ─────────────────────────────
+
+    [Theory]
+    [InlineData("USE LabB;\nGO\nSELECT 1| AS A;", "LabB")]
+    [InlineData("USE [Lab B]\nSELECT 1| AS A;", "Lab B")]
+    [InlineData("USE LabA; SELECT 1| AS A; USE LabB; SELECT 2 AS B;", "LabA")]
+    [InlineData("USE LabA; SELECT 1 AS A; USE LabB; SELECT 2| AS B;", "LabB")]
+    [InlineData("USE LabA\nGO\nUSE LabB\nGO\nDECLARE @x int = 1;\nSELECT @x| AS A;", "LabB")]
+    [InlineData("SELECT 1| AS A;\nGO\nUSE LabB;", null)]
+    [InlineData("SELECT 1| AS A;", null)]
+    [InlineData("|USE LabB; SELECT 1 AS A;|", "LabB")]
+    [InlineData("USE LabA; |USE LabB;\nGO\nSELECT 1 AS A;|", "LabB")] // the USE in the selection is the last one
+    [InlineData("USE LabB;\nGO\n|SELECT 1 AS A;|", "LabB")]
+    [InlineData("USE LabB;\nGO\nSELECT 0 AS Z; |SET NOCOUNT ON;\nGO\nSELECT 1 AS A;|", "LabB")]
+    [InlineData("BEGIN USE LabB; |SELECT 1 AS A;| END", "LabB")]
+    [InlineData("USE LabA; |USE LabB; SELECT 1 AS A;| SELECT FROM WHERE", "LabB")] // the script does not parse
+    [InlineData("USE LabA; |SELECT 1 AS A;| SELECT FROM WHERE", null)]
+    public void The_last_use_before_the_query_gives_the_database(string script, string? database) =>
+        Assert.Equal(database, Take(script).Database);
+
+    [Fact]
+    public void A_use_does_not_come_into_the_sql_and_variables_still_end_at_a_go()
+    {
+        Assert.Equal("DECLARE @x int = 1;\nSELECT @x AS A", At("|DECLARE @x int = 1; USE LabB; SELECT @x AS A|"));
+        Assert.Equal("SELECT @x AS A", At("DECLARE @x int = 1;\nUSE LabB;\nGO\nSELECT @x| AS A"));
+    }
+
+    [Theory]
+    [InlineData("DECLARE @c varchar(9) = 'a' COLLATE Latin1_General_CI_AI;", "@c varchar(9) = ='a' COLLATE Latin1_General_CI_AI")]
+    [InlineData("DECLARE @c nchar(2) = N'HU' COLLATE Latin1_General_CI_AI;", "@c nchar(2) = =N'HU' COLLATE Latin1_General_CI_AI")]
+    [InlineData("DECLARE @b varchar(9) = 'a'; DECLARE @c varchar(9) = @b COLLATE Latin1_General_CI_AI;",
+        "@b varchar(9) = a | @c varchar(9) = =@b COLLATE Latin1_General_CI_AI")]
+    public async Task A_declared_value_keeps_its_collate(string setters, string rows)
+    {
+        Assert.Equal(rows, await Variables($"{setters} {Select}"));
+        var (_, sql) = await Check.Import($"{setters} {Select};");
+        Assert.StartsWith(setters.Replace("; ", ";\n"), sql);
+    }
 }

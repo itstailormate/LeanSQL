@@ -88,6 +88,7 @@ internal static class VariableImport
 
         return value switch
         {
+            PrimaryExpression { Collation: not null } => "=" + text,
             VariableReference => text,
             StringLiteral literal when literal.Value.Length > 0 && !literal.Value.Contains('@') && GivesSameSql(literal.Value) => literal.Value,
             StringLiteral => text,

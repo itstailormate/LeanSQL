@@ -236,4 +236,88 @@ public class SqlImportTests
         var caret = script.IndexOf("o.Id", StringComparison.Ordinal);
         Assert.StartsWith("SELECT o.Id", SqlImport.QueryAt(script, caret, 0).Sql);
     }
+
+    // ───────────────────────────── the target of a sort ─────────────────────────────
+
+    private const string DayText = "CONVERT(nvarchar(10), o.Created, 104)";
+
+    [Theory]
+    [InlineData("SELECT TOP (10) o.Id, " + DayText + " AS Day", "o.Created DESC", "o.Created DESC")]
+    [InlineData("SELECT TOP (10) o.Id, " + DayText + " AS Created", "o.Created DESC", "o.Created DESC")]
+    [InlineData("SELECT o.Id, " + DayText + " AS Day, o.Created", "o.Created", "Created")] // the plain column is also in the result
+    [InlineData("SELECT o.Id, " + DayText + " AS Day", "Created", "o.Created")]
+    public Task A_sort_by_a_column_does_not_become_a_sort_by_its_formatted_text(string select, string sort, string expected) =>
+        AssertRoundTrip($"{select} FROM dbo.Orders AS o ORDER BY {sort}", $"{select} FROM dbo.Orders AS o ORDER BY {expected};");
+
+    [Theory]
+    [InlineData("Created", "Created")]
+    [InlineData("2", "Created")]
+    public async Task A_sort_by_a_formatted_output_stays_a_sort_by_the_output(string sort, string expected)
+    {
+        const string select = "SELECT o.Id, " + DayText + " AS Created FROM dbo.Orders AS o";
+        var result = await AssertRoundTrip($"{select} ORDER BY {sort}", $"{select} ORDER BY {expected};");
+        Assert.Same(result.Query.Parts[0].Outputs[1], Assert.Single(result.Query.OrderBy).Output);
+    }
+
+    [Fact]
+    public async Task A_formatted_column_without_a_name_is_not_the_target_of_a_sort()
+    {
+        var (result, sql) = await Import($"SELECT o.Id, {DayText} FROM dbo.Orders AS o ORDER BY Created");
+        Assert.Null(Assert.Single(result.Query.OrderBy).Output);
+        Assert.EndsWith("ORDER BY o.Created;", ImportCheck.Flat(sql));
+    }
+
+    [Theory]
+    [InlineData("SELECT DISTINCT " + DayText + " AS Day FROM dbo.Orders AS o", "o.Created")] // not a valid query, but the meaning must not change
+    [InlineData("SELECT c.Name FROM dbo.Customers AS c", "Name COLLATE Latin1_General_BIN2")]
+    [InlineData("SELECT c.Name AS N FROM dbo.Customers AS c", "c.Name COLLATE Latin1_General_BIN2")]
+    public async Task A_sort_that_the_list_cannot_show_stays_as_written(string select, string sort)
+    {
+        var result = await AssertRoundTrip($"{select} ORDER BY {sort}", $"{select} ORDER BY {sort};");
+        Assert.Equal(sort, Assert.Single(result.Query.OrderBy).Raw);
+    }
+
+    // ───────────────────────────── values with COLLATE ─────────────────────────────
+
+    [Theory]
+    [InlineData("c.Name = @name COLLATE Latin1_General_CI_AI")]
+    [InlineData("c.Name = N'Ann' COLLATE Latin1_General_CI_AI")]
+    [InlineData("c.Name <> @name COLLATE Latin1_General_CI_AI")]
+    [InlineData("c.Name NOT LIKE @name COLLATE Latin1_General_CI_AI")]
+    [InlineData("c.Name LIKE N'A%' COLLATE Latin1_General_CI_AI")]
+    [InlineData("c.Name IN (@name COLLATE Latin1_General_CI_AI, N'a, b' COLLATE Latin1_General_CI_AI, N'c', @name)")]
+    [InlineData("c.Name BETWEEN @name COLLATE Latin1_General_CI_AI AND N'Z' COLLATE Latin1_General_CI_AI")]
+    public Task A_value_keeps_its_collate(string condition)
+    {
+        var sql = $"DECLARE @name nvarchar(50) = N'Ann'; SELECT c.Id FROM dbo.Customers AS c WHERE {condition};";
+        return AssertRoundTrip(sql, sql);
+    }
+
+    [Theory]
+    [InlineData("CASE WHEN c.Active = 1 THEN @name COLLATE Latin1_General_CI_AI ELSE N'x' COLLATE Latin1_General_CI_AI END")]
+    [InlineData("COALESCE(c.Name, @name COLLATE Latin1_General_CI_AI)")]
+    public Task A_result_value_keeps_its_collate(string expression)
+    {
+        var sql = $"DECLARE @name nvarchar(50) = N'Ann'; SELECT {expression} AS X FROM dbo.Customers AS c;";
+        return AssertRoundTrip(sql, sql);
+    }
+
+    // ───────────────────────────── USE above the query ─────────────────────────────
+
+    [Theory]
+    [InlineData("USE LabB;\nGO\nSELECT o.Id FROM dbo.Orders o;", "LabB")]
+    [InlineData("SELECT o.Id FROM dbo.Orders o;", "Shop")]
+    public async Task The_query_opens_in_the_database_of_the_use(string script, string expected)
+    {
+        var databases = new List<string>();
+        var result = await SqlImport.ImportAsync(SqlImport.QueryAt(script, script.Length, 0), "Shop", (database, schema, table) =>
+        {
+            databases.Add(database);
+            return Columns(database, schema, table);
+        });
+        Assert.Equal(expected, result.Query.Database);
+        Assert.Equal(expected, Assert.Single(databases));
+        Assert.Empty(result.LeftOut);
+        Assert.Contains("FROM dbo.Orders AS o", ImportCheck.Flat(SqlGenerator.Generate(result.Query))); // no database before the table
+    }
 }
