@@ -96,6 +96,7 @@ public sealed partial record RunRecord
     private string? ErrorText(QueryRunResult result, int lineOffset)
     {
         if (result.Messages.FirstOrDefault(m => m.IsError)?.Text is not { } text) return null;
+        if (RunMessages.IsInProcedure(text)) return Sql == null ? text.Split('\n')[0] : text; // its line is not a line of the selection
         if (MessageNumbers().Match(text) is not { Success: true } numbers) return Sql == null ? null : text;
         var line = int.Parse(numbers.Groups["line"].Value) - lineOffset;
         var heading = numbers.Groups["start"].Value + Math.Max(line, 0);

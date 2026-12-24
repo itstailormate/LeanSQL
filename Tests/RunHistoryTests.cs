@@ -43,6 +43,16 @@ public class RunHistoryTests
         Assert.Equal("Msg 207, Level 16, State 1, Line 2\nInvalid column name 'x'.",
             Start().End(Failed("Msg 207, Level 16, State 1, Line 12\nInvalid column name 'x'."), TimeSpan.Zero, lineOffset: 10).Error);
 
+    /// <summary>The line is a line of the procedure, thus the selection does not change it.</summary>
+    [Fact]
+    public void An_error_in_a_procedure_keeps_its_line()
+    {
+        const string error = "Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12\nDivide by zero.";
+        Assert.Equal(error, Start().End(Failed(error), TimeSpan.Zero, lineOffset: 10).Error);
+        Assert.Equal("Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12",
+            Start("EXEC dbo.Totals; CREATE LOGIN x WITH PASSWORD = 'abc'").End(Failed(error), TimeSpan.Zero, 10).Error);
+    }
+
     [Fact]
     public void SQL_with_a_password_is_not_in_the_run_and_not_in_its_error()
     {

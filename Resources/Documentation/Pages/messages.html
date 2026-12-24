@@ -8,6 +8,9 @@
 <tr><td>You're already connected to … with this login, but with a different value for: …</td><td>The open connection has a different encryption, certificate option, Always Encrypted option or password.</td><td>Right-click the server in the object explorer and click <b>Disconnect</b>. Then connect again.</td></tr>
 <tr><td>Couldn't switch to …</td><td>The database is offline, or your login cannot use it.</td><td>Select a different database, or ask your administrator.</td></tr>
 <tr><td>Query completed with errors</td><td>One or more statements failed.</td><td>Open <b>Messages</b> and double-click the error.</td></tr>
+<tr><td>The connection of this tab is closed</td><td>The server or the network stopped the connection during the run.</td><td>Read the error above it. Run the necessary parts again. A transaction that was open is rolled back, and #temp tables are gone.</td></tr>
+<tr><td>This run returned … results. LeanSQL shows the first 100</td><td>The script returned many results, for example with a <code>SELECT</code> in a loop.</td><td>Nothing is necessary. The full script ran. To see the other results, put them in one <code>SELECT</code>.</td></tr>
+<tr><td>The number after GO in line … is 0 or too large</td><td><code>GO 0</code> skips the batch above it.</td><td>Use <code>GO</code>, or a smaller number.</td></tr>
 <tr><td>Still loading</td><td>You want to copy or export the full result, but rows still arrive.</td><td>Wait until the query ends.</td></tr>
 <tr><td>Too many rows for the clipboard</td><td>The result has more than 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
 <tr><td>… rows after the first … could not be written to the temp folder</td><td>The disk with the temp folder is full. The export is not complete.</td><td>Make space on the disk, then run the query again.</td></tr>

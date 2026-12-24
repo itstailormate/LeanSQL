@@ -76,6 +76,12 @@ public class SourceQueryTests
         Assert.Equal("SELECT Id FROM S", SourceQuery.For(batch, 1, new[] { "Id" }, total: 2).Body);
     }
 
+    /// <summary>An error in the first SELECT can remove its result. Then result 0 is from the second one.</summary>
+    [Fact]
+    public void Fewer_results_than_queries_is_refused() =>
+        Assert.Contains("can't tell which query",
+            Assert.Throws<ImportException>(() => SourceQuery.For("SELECT Id FROM R; SELECT Id FROM S", 0, new[] { "Id" }, total: 1)).Message);
+
     [Theory]
     [InlineData("DECLARE @id int; INSERT T (A) VALUES (1); SET @id = SCOPE_IDENTITY(); SELECT Id FROM T WHERE Id = @id")]
     [InlineData("DECLARE @n int; UPDATE T SET A = 1; SET @n = @@ROWCOUNT; SELECT Id FROM T WHERE Id = @n")]

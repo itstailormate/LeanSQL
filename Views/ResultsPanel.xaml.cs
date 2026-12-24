@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,8 +17,6 @@ namespace LeanSQL.Views;
 /// </summary>
 public partial class ResultsPanel : UserControl, IDisposable
 {
-    private static readonly Regex ErrorLine = new(@"Line (\d+)", RegexOptions.Compiled);
-
     /// <summary>
     /// The UI time for each tick to move received rows into grids. Thus, the window stays responsive at all download
     /// speeds.
@@ -313,9 +310,8 @@ public partial class ResultsPanel : UserControl, IDisposable
 
     private void Messages_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (MessagesList.SelectedItem is not MessageLine { IsError: true } msg) return;
-        var m = ErrorLine.Match(msg.Text);
-        if (m.Success && int.TryParse(m.Groups[1].Value, out var line) && line >= 1) ErrorLineActivated?.Invoke(this, line);
+        if (MessagesList.SelectedItem is MessageLine { IsError: true } msg && RunMessages.LineOf(msg.Text) is { } line)
+            ErrorLineActivated?.Invoke(this, line);
     }
 
     // ───────────────────────────── JSON viewer ─────────────────────────────

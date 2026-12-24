@@ -86,6 +86,7 @@ public sealed class ResultGridTabs
     {
         var name = Label ?? $"Results {number}";
         return !rs.IsComplete ? $"{name} ({rs.TotalRows:N0}…)"
+            : rs.Partial ? $"{name} ({rs.TotalRows:N0}, incomplete)"
             : rs.Truncated ? $"{name} ({rs.KeptRows:N0} of {rs.TotalRows:N0})"
             : $"{name} ({rs.TotalRows:N0})";
     }

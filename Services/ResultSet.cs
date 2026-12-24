@@ -7,7 +7,10 @@ namespace LeanSQL.Services;
 /// <summary>Where a result came from: the text of its batch, its number (from 0) in the results of that batch, and the database.</summary>
 public sealed record ResultSource(string Batch, int Index, string Database)
 {
-    /// <summary>The number of results of the full batch. 0 until the batch ends, and if it stops with an error.</summary>
+    /// <summary>
+    /// The number of results of the full batch, also those after an error and those that do not show. 0 (not known) until the batch
+    /// ends, and if a cancel or a severe error stopped it.
+    /// </summary>
     public int Total { get; set; }
 }
 
@@ -61,6 +64,9 @@ public sealed class ResultSet : IDisposable
     /// <summary>The app could not write the rows after the memory limit to the disk. Thus, exports do not have them.</summary>
     public bool OverflowFailed { get; private set; }
 
+    /// <summary>An error or a cancel stopped the result, so that rows can be missing. Known when <see cref="IsComplete"/> is true.</summary>
+    public bool Partial { get; private set; }
+
     // ───────────────────────────── query thread ─────────────────────────────
 
     internal void Add(string?[] row, int keepInMemory)
@@ -83,6 +89,9 @@ public sealed class ResultSet : IDisposable
     }
 
     internal void Complete() => _complete = true;
+
+    /// <summary>Before <see cref="Complete"/>, because the UI reads it after that.</summary>
+    internal void MarkPartial() => Partial = true;
 
     private string StoreLongValue(int row, int column, string value)
     {
