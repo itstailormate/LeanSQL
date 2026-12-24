@@ -76,7 +76,7 @@ public partial class HistoryWindow : Window
         EmptyText.Text = rows.Count > 0 ? ""
             : _runs.Count > 0 ? "No run matches the filter."
             : isOn ? "Nothing here yet. The next query that you run shows here."
-            : "The history is off. You can turn it on in ☰ › Settings.";
+            : "The history is off. You can turn it on in ☰ › Settings › General.";
         if (Selected == null || Selected != before) ShowSelected();
     }
 

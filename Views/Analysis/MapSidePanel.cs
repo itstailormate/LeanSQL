@@ -39,7 +39,7 @@ internal sealed class MapSidePanel : Border
         _guessSwitch.SetResourceReference(Control.ForegroundProperty, "Lean.TextBrush");
         _noLinksSwitch.SetResourceReference(Control.ForegroundProperty, "Lean.TextBrush");
         _guessSwitch.ToolTip = $"Grey dashed lines where column names suggest a link with no foreign key ({LinkGuesser.DrawFrom}% or more). " +
-                               "They count as links: they bring tables in around a table and group the map. Settings › Database Analyzer sets which modes show them.";
+                               "They count as links: they bring tables in around a table and group the map. Settings › Analyzers sets which modes show them.";
         // The switch is the Database Analyzer setting "Show guessed links in Schema map". It is one value. It is saved, and all
         // open analyzer windows and the Settings window share it.
         _guessSwitch.IsChecked = App.Settings.AnalysisGuessLinks;

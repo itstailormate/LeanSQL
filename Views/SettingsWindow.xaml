@@ -10,6 +10,20 @@
         Background="{DynamicResource Lean.PanelBg}"
         Foreground="{DynamicResource Lean.TextBrush}"
         FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="SectionHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,22,0,10" />
+            <Setter Property="Foreground" Value="{DynamicResource Lean.SubtleTextBrush}" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Lean.SubtleTextBrush}" />
+        </Style>
+    </Window.Resources>
+
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource Lean.FooterBg}"
                 BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="0,1,0,0" Padding="20,12">
@@ -25,114 +39,115 @@
                 <TabItem Header="General">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="0,0,8,20">
+                            <TextBlock Text="NOTIFICATIONS" Style="{StaticResource SectionHeading}" />
+                            <TextBlock Text="Windows notification when a query finishes" Style="{StaticResource SectionLabel}" />
+                            <ComboBox x:Name="NotifyBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Mode" />
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}"
+                                       Text="Click the notification to go back to the query. Cancelled queries don't notify." />
 
-                    <TextBlock Text="RESULTS" FontSize="11" FontWeight="SemiBold" Margin="0,18,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                            <TextBlock Text="TABLE ORGANIZER" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="OrganizerFilterBox" Content="Show the filter box in the Table Organizer" MinWidth="0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="Off: the filter box is hidden while the Table Organizer is showing. It stays in the Servers view." />
 
-                    <TextBlock Text="Rows kept in memory per result set" Style="{StaticResource SectionLabel}" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBox x:Name="RowLimitBox" Width="130" TextChanged="RowLimitBox_TextChanged"
-                                 AutomationProperties.Name="Rows kept in memory per result set" />
-                        <WrapPanel VerticalAlignment="Center" Margin="10,0,0,0">
-                            <Button Content="50k" Tag="50000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
-                            <Button Content="100k" Tag="100000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
-                            <Button Content="200k" Tag="200000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
-                            <Button Content="500k" Tag="500000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
-                            <Button Content="1M" Tag="1000000" Style="{StaticResource SmallButton}" Click="Preset_Click" />
-                        </WrapPanel>
-                    </StackPanel>
+                            <TextBlock Text="HISTORY" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="HistoryBox" Content="Keep a history of the queries that I run" MinWidth="0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="Saved on this PC, only for your Windows account. Never the results, and never SQL with a password that LeanSQL recognizes." />
+                            <StackPanel Margin="28,10,0,0" IsEnabled="{Binding IsChecked, ElementName=HistoryBox}">
+                                <TextBlock Text="Runs to keep" Style="{StaticResource SectionLabel}" />
+                                <TextBox x:Name="HistoryRunsBox" Width="130" HorizontalAlignment="Left" TextChanged="HistoryRunsBox_TextChanged"
+                                         AutomationProperties.Name="Runs to keep" />
+                                <TextBlock x:Name="HistoryRunsError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Foreground="{DynamicResource Lean.ErrorBrush}" />
+                            </StackPanel>
+                            <Button x:Name="ClearHistoryButton" Content="Clear history…" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                                    Margin="28,12,0,0" Click="ClearHistory_Click" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Query">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,8,20">
+                            <TextBlock Text="RESULTS" Style="{StaticResource SectionHeading}" />
 
-                    <TextBlock x:Name="EstimateText" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <TextBlock x:Name="ErrorText" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                               Foreground="{DynamicResource Lean.ErrorBrush}" />
+                            <TextBlock Text="Rows kept in memory per result set" Style="{StaticResource SectionLabel}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="RowLimitBox" Width="130" TextChanged="RowLimitBox_TextChanged"
+                                         AutomationProperties.Name="Rows kept in memory per result set" />
+                                <WrapPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Button Content="50k" Tag="50000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
+                                    <Button Content="100k" Tag="100000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
+                                    <Button Content="200k" Tag="200000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
+                                    <Button Content="500k" Tag="500000" Style="{StaticResource SmallButton}" Margin="0,0,4,0" Click="Preset_Click" />
+                                    <Button Content="1M" Tag="1000000" Style="{StaticResource SmallButton}" Click="Preset_Click" />
+                                </WrapPanel>
+                            </StackPanel>
 
-                    <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1"
-                            Background="{DynamicResource Lean.FooterBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
-                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                                   Text="This is how many rows the grid shows and you can scroll through. Rows beyond it are still read, counted and saved to a temporary file, so Export CSV and copying a whole result always include every row. Takes effect on the next query run." />
-                    </Border>
+                            <TextBlock x:Name="EstimateText" Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+                            <TextBlock x:Name="ErrorText" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Lean.ErrorBrush}" />
 
-                    <TextBlock Text="HISTORY" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <CheckBox x:Name="HistoryBox" Content="Keep a history of the queries that I run" MinWidth="0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="Saved on this PC, only for your Windows account. Never the results, and never SQL with a password that LeanSQL recognizes." />
-                    <StackPanel Margin="28,10,0,0" IsEnabled="{Binding IsChecked, ElementName=HistoryBox}">
-                        <TextBlock Text="Runs to keep" Style="{StaticResource SectionLabel}" />
-                        <TextBox x:Name="HistoryRunsBox" Width="130" HorizontalAlignment="Left" TextChanged="HistoryRunsBox_TextChanged"
-                                 AutomationProperties.Name="Runs to keep" />
-                        <TextBlock x:Name="HistoryRunsError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                                   Foreground="{DynamicResource Lean.ErrorBrush}" />
-                    </StackPanel>
-                    <Button x:Name="ClearHistoryButton" Content="Clear history…" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
-                            Margin="28,12,0,0" Click="ClearHistory_Click" />
+                            <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                                    Background="{DynamicResource Lean.FooterBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="This is how many rows the grid shows and you can scroll through. Rows beyond it are still read, counted and saved to a temporary file, so Export CSV and copying a whole result always include every row. Takes effect on the next query run." />
+                            </Border>
 
-                    <TextBlock Text="EDITOR" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <CheckBox x:Name="SmartAssistBox" Content="SmartAssist: underline mistakes as you type" MinWidth="0" Click="SmartAssistBox_Click" />
-                    <StackPanel x:Name="SmartAssistOptions" Margin="28,6,0,0">
-                        <CheckBox x:Name="SmartAssistNamesBox" Content="Tables and columns that don't exist (red)" MinWidth="0" />
-                        <CheckBox x:Name="SmartAssistSyntaxBox" Content="Syntax errors (yellow)" MinWidth="0" Margin="0,4,0,0" />
-                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                                   Text="Checked half a second after you stop typing, against the tab's database. Hover an underline for the reason and a fix." />
-                    </StackPanel>
-                    <CheckBox x:Name="AutocompleteBox" Content="Autocomplete while typing" MinWidth="0" Margin="0,12,0,0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="When off, the list only opens with its shortcut (Ctrl+Space by default)." />
-                    <CheckBox x:Name="FunctionHelpBox" Content="Function help (parameter hints, hover help)" MinWidth="0" Margin="0,12,0,0" />
+                            <TextBlock Text="EDITOR" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="SmartAssistBox" Content="SmartAssist: underline mistakes as you type" MinWidth="0" Click="SmartAssistBox_Click" />
+                            <StackPanel x:Name="SmartAssistOptions" Margin="28,6,0,0">
+                                <CheckBox x:Name="SmartAssistNamesBox" Content="Tables and columns that don't exist (red)" MinWidth="0" />
+                                <CheckBox x:Name="SmartAssistSyntaxBox" Content="Syntax errors (yellow)" MinWidth="0" Margin="0,4,0,0" />
+                                <TextBlock Margin="0,4,0,0" Style="{StaticResource Hint}"
+                                           Text="Checked half a second after you stop typing, against the tab's database. Hover an underline for the reason and a fix." />
+                            </StackPanel>
+                            <CheckBox x:Name="AutocompleteBox" Content="Autocomplete while typing" MinWidth="0" Margin="0,12,0,0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="When off, the list only opens with its shortcut (Ctrl+Space by default)." />
+                            <CheckBox x:Name="FunctionHelpBox" Content="Function help (parameter hints, hover help)" MinWidth="0" Margin="0,12,0,0" />
 
-                    <TextBlock Text="VISUAL QUERY" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <TextBlock Text="Default TOP value" Style="{StaticResource SectionLabel}" />
-                    <TextBox x:Name="DefaultTopBox" Width="130" HorizontalAlignment="Left" TextChanged="DefaultTopBox_TextChanged"
-                             AutomationProperties.Name="Default TOP value" />
-                    <TextBlock x:Name="DefaultTopError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                               Foreground="{DynamicResource Lean.ErrorBrush}" />
-                    <TextBlock Margin="0,6,0,14" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="The number in the TOP box when you open a Visual Query. TOP itself stays off until you tick it, and a query opened from SQL keeps its own TOP." />
-                    <CheckBox x:Name="LayoutCommentBox" Content="Save the canvas layout in the SQL" MinWidth="0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="Adds a “-- LeanSQL layout:” comment line under /*Created with LeanSQL*/, so the tables come back where you left them when the query is opened in Visual Query again. SQL Server ignores it." />
+                            <TextBlock Text="VISUAL QUERY" Style="{StaticResource SectionHeading}" />
+                            <TextBlock Text="Default TOP value" Style="{StaticResource SectionLabel}" />
+                            <TextBox x:Name="DefaultTopBox" Width="130" HorizontalAlignment="Left" TextChanged="DefaultTopBox_TextChanged"
+                                     AutomationProperties.Name="Default TOP value" />
+                            <TextBlock x:Name="DefaultTopError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Lean.ErrorBrush}" />
+                            <TextBlock Margin="0,6,0,14" Style="{StaticResource Hint}"
+                                       Text="The number in the TOP box when you open a Visual Query. TOP itself stays off until you tick it, and a query opened from SQL keeps its own TOP." />
+                            <CheckBox x:Name="LayoutCommentBox" Content="Save the canvas layout in the SQL" MinWidth="0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="Adds a “-- LeanSQL layout:” comment line under /*Created with LeanSQL*/, so the tables come back where you left them when the query is opened in Visual Query again. SQL Server ignores it." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Analyzers">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,8,20">
+                            <TextBlock Text="DATABASE ANALYZER" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="GuessLinksBox" Content="Show guessed links in Schema map" MinWidth="0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="Dashed lines where column names suggest a link that has no foreign key (75% or more). They count as links: they bring tables in around a table and group the map. Same as the map's own switch." />
+                            <StackPanel Margin="28,10,0,0" IsEnabled="{Binding IsChecked, ElementName=GuessLinksBox}">
+                                <TextBlock Text="Show guessed links in" Style="{StaticResource SectionLabel}" />
+                                <ComboBox x:Name="GuessLinksInBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
+                                <CheckBox x:Name="GuessSamePrefixBox" Content="Only guess links between tables with the same app prefix" MinWidth="0" Margin="0,12,0,0" />
+                                <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                           Text="The app prefix is the text before the first “_” (SHOP_ORDERS → SHOP). A table name without “_” is its own prefix, so such tables get no guesses with this on." />
+                            </StackPanel>
 
-                    <TextBlock Text="TABLE ORGANIZER" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <CheckBox x:Name="OrganizerFilterBox" Content="Show the filter box in the Table Organizer" MinWidth="0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="Off: the filter box is hidden while the Table Organizer is showing. It stays in the Servers view." />
-
-                    <TextBlock Text="DATABASE ANALYZER" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <CheckBox x:Name="GuessLinksBox" Content="Show guessed links in Schema map" MinWidth="0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="Dashed lines where column names suggest a link that has no foreign key (75% or more). They count as links: they bring tables in around a table and group the map. Same as the map's own switch." />
-                    <StackPanel Margin="28,10,0,0" IsEnabled="{Binding IsChecked, ElementName=GuessLinksBox}">
-                        <TextBlock Text="Show guessed links in" Style="{StaticResource SectionLabel}" />
-                        <ComboBox x:Name="GuessLinksInBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
-                        <CheckBox x:Name="GuessSamePrefixBox" Content="Only guess links between tables with the same app prefix" MinWidth="0" Margin="0,12,0,0" />
-                        <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                                   Text="The app prefix is the text before the first “_” (SHOP_ORDERS → SHOP). A table name without “_” is its own prefix, so such tables get no guesses with this on." />
-                    </StackPanel>
-
-                    <TextBlock Text="PERFORMANCE ANALYZER" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <CheckBox x:Name="CompareAcrossBox" Content="Compare runs across SQL changes" MinWidth="0" />
-                    <TextBlock Margin="28,4,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="On the Client statistics board, a run is compared with its query's previous run even after you edited the SQL (marked “SQL changed”), which helps while optimizing. Off: no arrows across an edit, and averages only cover the runs since the last change." />
-
-                    <TextBlock Text="NOTIFICATIONS" FontSize="11" FontWeight="SemiBold" Margin="0,22,0,10"
-                               Foreground="{DynamicResource Lean.SubtleTextBrush}" />
-                    <TextBlock Text="Windows notification when a query finishes" Style="{StaticResource SectionLabel}" />
-                    <ComboBox x:Name="NotifyBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Mode" />
-                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
-                               Text="Click the notification to go back to the query. Cancelled queries don't notify." />
+                            <TextBlock Text="PERFORMANCE ANALYZER" Style="{StaticResource SectionHeading}" />
+                            <CheckBox x:Name="CompareAcrossBox" Content="Compare runs across SQL changes" MinWidth="0" />
+                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
+                                       Text="On the Client statistics board, a run is compared with its query's previous run even after you edited the SQL (marked “SQL changed”), which helps while optimizing. Off: no arrows across an edit, and averages only cover the runs since the last change." />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
                 <TabItem Header="Keyboard shortcuts">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Margin="0,10,0,6">
-                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Lean.SubtleTextBrush}"
+                            <TextBlock Style="{StaticResource Hint}"
                                        Text="Click a box and press the new shortcut; Backspace clears it. Each command can have two. Editing keys (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+A, Esc, Enter, Tab and the arrows) stay as they are." />
                             <TextBlock x:Name="ShortcutMessage" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Visibility="Collapsed"
                                        Foreground="{DynamicResource Lean.ErrorBrush}" />

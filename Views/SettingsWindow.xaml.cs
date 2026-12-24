@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using LeanSQL.Services;
 using LeanSQL.Services.History;
 
@@ -52,7 +53,6 @@ public partial class SettingsWindow : Window
         NotifyBox.SelectedValue = App.Settings.NotifyWhenDone;
         _shortcuts = KeyBindings.All.ToDictionary(c => c.Command, c => KeyBindings.For(c.Command).ToList());
         BuildShortcutRows();
-        Loaded += (_, _) => { RowLimitBox.Focus(); RowLimitBox.SelectAll(); };
     }
 
     /// <summary>Accepts "200000", "200 000", "200,000", "200.000" or "200k".</summary>
@@ -149,19 +149,19 @@ public partial class SettingsWindow : Window
     {
         if (ParseRows(RowLimitBox.Text) is not { } n || n < AppSettings.MinRowLimit || n > AppSettings.MaxRowLimit)
         {
-            RowLimitBox.Focus();
+            GoTo(RowLimitBox);
             return;
         }
 
         if (DefaultTop is not { } top)
         {
-            DefaultTopBox.Focus();
+            GoTo(DefaultTopBox);
             return;
         }
 
         if (HistoryBox.IsChecked == true && HistoryRuns == null)
         {
-            HistoryRunsBox.Focus();
+            GoTo(HistoryRunsBox);
             return;
         }
 
@@ -188,6 +188,19 @@ public partial class SettingsWindow : Window
         if (deleteRuns) ClearHistory(); // after the save: a run that ends now does not write the file again
         RunHistory.Current.ApplySettings();
         DialogResult = true;
+    }
+
+    /// <summary>Shows the box with a wrong value. It can be on a tab that is not open.</summary>
+    private void GoTo(TextBox box)
+    {
+        DependencyObject? parent = box;
+        while (parent is not (null or TabItem)) parent = LogicalTreeHelper.GetParent(parent);
+        if (parent is TabItem tab) tab.IsSelected = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => // a box can get the focus only after its tab is on the screen
+        {
+            box.Focus();
+            box.SelectAll();
+        });
     }
 
     // ───────────────────────────── keyboard shortcuts ─────────────────────────────

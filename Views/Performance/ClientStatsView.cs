@@ -250,7 +250,7 @@ public sealed class ClientStatsView : DockPanel, IDisposable
         }
         panel.ToolTip = (run.SqlChanged
             ? App.Settings.CompareAcrossSqlChanges
-                ? "SQL changed since the previous run; still compared with it (Settings › Compare runs across SQL changes).\n\n"
+                ? "SQL changed since the previous run; still compared with it (Settings › Analyzers › Compare runs across SQL changes).\n\n"
                 : "SQL changed since the previous run, so it isn't compared with it.\n\n"
             : "") + FirstLines(run.Sql);
 
