@@ -10,14 +10,15 @@ namespace LeanSQL.Services;
 /// </summary>
 public sealed class RunConnection : IDisposable
 {
-    private readonly ServerSession _session;
     private SqlConnection? _conn;
 
     public RunConnection(ServerSession session, string database)
     {
-        _session = session;
+        Session = session;
         Database = database;
     }
+
+    public ServerSession Session { get; }
 
     /// <summary>The database of the next run. It follows the USE statements of the scripts.</summary>
     public string Database { get; private set; }
@@ -38,7 +39,7 @@ public sealed class RunConnection : IDisposable
 
             if (conn.State == ConnectionState.Open) Database = conn.Database; // gets the changes of USE statements
             else Close();                                                     // connect again cleanly on the next run
-            SqlCatalog.ForgetIfChanged(_session, script);                     // new or dropped tables show in autocomplete
+            SqlCatalog.ForgetIfChanged(Session, script);                      // new or dropped tables show in autocomplete
             return result;
         }
         catch
@@ -73,7 +74,7 @@ public sealed class RunConnection : IDisposable
     {
         if (_conn is { State: ConnectionState.Open }) return _conn;
         Close();
-        var conn = _session.CreateTabConnection(Database);
+        var conn = Session.CreateTabConnection(Database);
         try
         {
             await conn.OpenAsync(ct);

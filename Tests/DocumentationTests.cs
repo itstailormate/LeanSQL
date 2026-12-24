@@ -42,6 +42,14 @@ public class DocumentationTests
         Assert.Empty(All(Html, @"href=""#([\w-]+)""").Except(targets));
     }
 
+    /// <summary>The history window opens the documentation at this section.</summary>
+    [Fact]
+    public void It_can_open_at_a_section()
+    {
+        Assert.Contains("data-theme=\"dark\" data-start=\"history-passwords\">", Documentation.Html(ThemeKind.Dark, "history-passwords"));
+        Assert.Contains("id=\"history-passwords\"", Html);
+    }
+
     /// <summary>A link that the user can click may go to the internet. All other items must be in the file.</summary>
     [Fact]
     public void It_needs_no_internet_connection() => Assert.DoesNotMatch(@"src=""https?:|<link\b|url\(https?:|@import", Html);

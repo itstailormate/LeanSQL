@@ -1,0 +1,60 @@
+<article id="history">
+<h1>History</h1>
+<p class="lead">The history shows the last 10 runs of all query tabs. Use it to find a query that you closed or changed.</p>
+<dl class="facts">
+<dt>Location</dt><dd><b>☰ › History</b>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></dd>
+<dt>File</dt><dd><code>%APPDATA%\LeanSQL\history.dat</code>, encrypted</dd>
+<dt>Contains</dt><dd>The SQL of the runs. It never contains results.</dd>
+</dl>
+<figure><div class="pic wide"><div class="ui win"><div class="tb"><b>History — LeanSQL</b></div><table><tr><th>Started</th><th>Tab</th><th>Query</th><th>Result</th><th>Rows</th></tr><tr class="on"><td>Today 14:32:08</td><td>Late orders</td><td>SELECT c.Name, COUNT(*) FROM …</td><td style="color:var(--good)">Completed</td><td>1,204</td></tr><tr><td>Today 14:30:51</td><td>Late orders</td><td>SELECT c.Name, COUNT(*) FORM …</td><td style="color:var(--error)">Error</td><td>–</td></tr><tr><td>Today 14:12:20</td><td>Query 3</td><td style="color:var(--warn)">SQL not kept: contains a password</td><td style="color:var(--good)">Completed</td><td>–</td></tr></table></div></div><figcaption>Each run has its own row, also if you run the same query again. The window also shows the server, the database and the duration.</figcaption></figure>
+
+<h2 id="history-open">Open a query again</h2>
+<ol>
+<li>Click <b>☰ › History</b>.</li>
+<li>Click a run to see its SQL below the table. Click it again to hide the SQL. For a run with an error, you also see the first error message.</li>
+<li>Double-click the run.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>The tab of the run</th><th>What a double-click does</th></tr></thead><tbody>
+<tr><td>It is open and still has this SQL</td><td>Goes to the tab. If the run was only a part of the text, this part is selected.</td></tr>
+<tr><td>It is open, but you changed this SQL</td><td>Opens the SQL in a new query tab. Your changes stay in the old tab.</td></tr>
+<tr><td>It is closed, or you started LeanSQL again</td><td>Opens the SQL in a new query tab. The next double-click goes to this new tab.</td></tr>
+</tbody></table></div>
+<p>A new query tab uses the database where the SQL ran. An open tab keeps the database that you selected in it. <b>Nothing runs by itself.</b> If the server is not connected, LeanSQL offers to connect.</p>
+<p>To always get a new query tab, click <b>Open in new query</b>. To use the SQL in a different place, click <b>Copy SQL</b>.</p>
+<p>To find a run, type words in the filter box. LeanSQL looks for them in the SQL, and in the names of the tab, the server and the database.</p>
+
+<h2 id="history-running">Queries that are running</h2>
+<p>Queries that are running are at the top of the list, with the result <b>Running</b> and the time since their start. Double-click one to go to its tab. There you can cancel it. The number of rows shows when the query ends.</p>
+<p>You see only the queries of this LeanSQL window, not those of other users or programs. LeanSQL saves a run when it ends. If LeanSQL or the computer stops before that, the run is not in the history.</p>
+
+<h2 id="history-contents">What the history contains</h2>
+<div class="scroll"><table><thead><tr><th>In the history</th><th>Not in the history</th></tr></thead><tbody>
+<tr><td>Runs of query tabs and Visual Queries, also with the Performance Analyzer</td><td>Previews, estimated plans, and the change scripts of the security pages</td></tr>
+<tr><td>The SQL that ran. If you ran a selection, only the selection.</td><td>SQL that contains a password, and SQL with more than 500,000 characters</td></tr>
+<tr><td>Failed and cancelled runs, and runs that stopped because you closed the tab</td><td>SQL that you typed but did not run</td></tr>
+<tr><td>The time, the tab, the server, your login, the database, the number of rows and the first error message</td><td>The rows of the results</td></tr>
+</tbody></table></div>
+<p>The history stays when you close LeanSQL. When there are more than 10 runs, LeanSQL removes the oldest run.</p>
+<div class="note caution"><b>The history does not replace a file</b><p>After 10 more runs, a query is not in the history. Save important queries with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p></div>
+
+<h2 id="history-passwords">Passwords</h2>
+<p>If the SQL contains a password, LeanSQL does not keep the SQL. The run stays in the list with the text <b>SQL not kept: contains a password</b>. You cannot open or copy this SQL again. LeanSQL also does not keep the text of its error message, because the message can repeat a part of the SQL.</p>
+<p>LeanSQL recognizes the usual places for a password:</p>
+<ul>
+<li><code>CREATE LOGIN</code>, <code>ALTER LOGIN</code> and <code>CREATE USER</code> with <code>PASSWORD</code></li>
+<li><code>ENCRYPTION BY PASSWORD</code>, and the <code>SECRET</code> of a credential</li>
+<li>Procedures such as <code>sp_addlogin</code> and <code>sp_addlinkedsrvlogin</code></li>
+<li>Connection strings, for example in <code>OPENROWSET</code></li>
+<li>A value for a column or a variable with a name such as <code>Password</code> or <code>@pwd</code></li>
+</ul>
+<p>If there is a doubt, LeanSQL does not keep the SQL. Thus, this can also occur for SQL without a real password, for example <code>WHERE Password = @p</code>.</p>
+<div class="note caution"><b>LeanSQL cannot recognize all passwords</b><p>A password without such a name beside it looks like all other text. For example, LeanSQL keeps <code>INSERT INTO AppUsers VALUES ('anna', 'secret')</code>. Do not write passwords in such SQL.</p></div>
+
+<h2 id="history-file">The file and its encryption</h2>
+<p>Windows encrypts the file for your Windows account. Other accounts on the computer cannot read it, and a copy of it is not readable on a different computer. Programs that you start can read it, because they run with your account.</p>
+<ul>
+<li>SQL and error messages can contain values, for example a name in a <code>WHERE</code>. Think of this before you give your Windows account to a different person.</li>
+<li>If Windows cannot decrypt the file, for example after you moved it to a new computer, the history starts empty.</li>
+<li>To delete the history, close LeanSQL and delete the file.</li>
+</ul>
+</article>

@@ -132,6 +132,11 @@ public static partial class CanvasLayout
         _ => "part:" + (q.Parts.IndexOf(block) + 1)
     };
 
+    /// <summary>The SQL without its layout line.</summary>
+    public static string Without(string sql) => LayoutLine().Match(sql) is { Success: true } line
+        ? sql.Remove(line.Index, Math.Min(line.Length + 1, sql.Length - line.Index)) // + 1: its line break
+        : sql;
+
     [GeneratedRegex(@"^[ \t]*--[ \t]*LeanSQL layout:[ \t]*(\{.*\})[ \t]*\r?$", RegexOptions.Multiline)]
     private static partial Regex LayoutLine();
 }

@@ -1,0 +1,220 @@
+using System.IO;
+using System.Text;
+using LeanSQL.Services;
+using LeanSQL.Services.History;
+using LeanSQL.Services.Plans;
+using LeanSQL.Views.History;
+using Xunit;
+
+namespace LeanSQL.Tests;
+
+/// <summary>The history of the runs: what it keeps of a run, and its file. No test uses the real file of the user.</summary>
+public class RunHistoryTests
+{
+    private static readonly Guid Tab = Guid.NewGuid();
+    private static readonly DateTime Noon = new(2026, 12, 24, 12, 0, 0);
+
+    private static RunRecord Start(string sql = "SELECT 1", string tab = "Query 1", int second = 0) =>
+        RunRecord.Start(Tab, Noon.AddSeconds(second), tab, "sqlserver01", "CORP\\anna", "SalesDb", sql);
+
+    private static QueryRunResult Failed(string message) => QueryRunResult.Failed(message);
+
+    // ───────────────────────────── one run ─────────────────────────────
+
+    [Fact]
+    public void A_run_ends_completed_failed_or_cancelled()
+    {
+        Assert.Equal(RunOutcome.Completed, Start().End(new QueryRunResult(), TimeSpan.Zero, 0).Outcome);
+        Assert.Equal(RunOutcome.Failed, Start().End(Failed("x"), TimeSpan.Zero, 0).Outcome);
+        Assert.Equal(RunOutcome.Cancelled, Start().End(QueryRunResult.CancelledBeforeStart(), TimeSpan.Zero, 0).Outcome);
+        Assert.Equal(RunOutcome.Running, Start().Outcome);
+        Assert.Equal(RunOutcome.Cancelled, Start().Stop(TimeSpan.Zero, 5).Outcome); // the tab closed before the end
+    }
+
+    [Fact]
+    public void Only_a_failed_run_has_an_error()
+    {
+        Assert.Equal("The server was not found.", Start().End(Failed("The server was not found."), TimeSpan.Zero, 0).Error);
+        Assert.Null(Start().End(QueryRunResult.CancelledBeforeStart(), TimeSpan.Zero, 0).Error);
+    }
+
+    [Fact]
+    public void The_error_of_a_selection_has_the_line_in_the_selection() =>
+        Assert.Equal("Msg 207, Level 16, State 1, Line 2\nInvalid column name 'x'.",
+            Start().End(Failed("Msg 207, Level 16, State 1, Line 12\nInvalid column name 'x'."), TimeSpan.Zero, lineOffset: 10).Error);
+
+    [Fact]
+    public void SQL_with_a_password_is_not_in_the_run_and_not_in_its_error()
+    {
+        var run = Start("CREATE LOGIN x WITH PASSWORD 'abc'")
+            .End(Failed("Msg 102, Level 15, State 1, Line 1\nIncorrect syntax near 'abc'."), TimeSpan.Zero, 0);
+        Assert.Null(run.Sql);
+        Assert.Equal("CREATE LOGIN … WITH PASSWORD", run.Secret);
+        Assert.Equal("Msg 102, Level 15, State 1, Line 1", run.Error);
+        Assert.DoesNotContain("abc", run.ToString());
+    }
+
+    [Fact]
+    public void Very_long_SQL_is_not_in_the_run()
+    {
+        Assert.NotNull(Start(new string('x', RunRecord.MaxSqlLength)).Sql);
+        var run = Start(new string('x', RunRecord.MaxSqlLength + 1));
+        Assert.Null(run.Sql);
+        Assert.Null(run.Secret);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("orders", true)]
+    [InlineData("SALESDB orders", true)]
+    [InlineData("orders master", false)]
+    public void The_filter_looks_for_each_word(string filter, bool matches) =>
+        Assert.Equal(matches, Start("SELECT * FROM dbo.Orders").Matches(filter));
+
+    [Theory]
+    [InlineData(RunMode.Normal, true)]
+    [InlineData(RunMode.Analyzer, true)]
+    [InlineData(RunMode.Detailed, true)]
+    [InlineData(RunMode.EstimatedPlan, false)]
+    [InlineData(RunMode.Preview, false)]
+    public void Previews_and_estimates_are_not_in_the_history(RunMode mode, bool kept) => Assert.Equal(kept, mode.GoesToHistory());
+
+    // ───────────────────────────── the file ─────────────────────────────
+
+    private byte[]? _file;
+    private RunHistory NewHistory() => new(() => _file, bytes => _file = bytes);
+
+    [Fact]
+    public void The_newest_run_is_first_and_the_oldest_goes_away()
+    {
+        var history = NewHistory();
+        for (var i = 1; i <= RunHistory.MaxRuns + 2; i++) history.End(Start($"SELECT {i}", second: i));
+
+        var runs = NewHistory().Read().Runs; // a new start of the app reads the same runs
+        Assert.Equal(RunHistory.MaxRuns, runs.Count);
+        Assert.Equal($"SELECT {RunHistory.MaxRuns + 2}", runs[0].Sql);
+        Assert.Equal("SELECT 3", runs[^1].Sql);
+    }
+
+    [Fact]
+    public void A_run_in_progress_is_first_and_not_in_the_file()
+    {
+        var history = NewHistory();
+        history.End(Start("SELECT 1", second: 1).End(new QueryRunResult(), TimeSpan.Zero, 0));
+        var slow = Start("SELECT 2", second: 2);
+        history.Start(slow);
+        Assert.Equal(new[] { "SELECT 2", "SELECT 1" }, history.Read().Runs.Select(r => r.Sql));
+        Assert.Equal("SELECT 1", Assert.Single(NewHistory().Read().Runs).Sql);
+
+        history.End(slow.End(new QueryRunResult(), TimeSpan.FromSeconds(5), 0));
+        Assert.Equal(2, history.Read().Runs.Count); // the run has one row, not two
+        Assert.DoesNotContain(history.Read().Runs, r => r.Outcome == RunOutcome.Running);
+        Assert.Equal(2, NewHistory().Read().Runs.Count);
+    }
+
+    [Fact]
+    public void Two_tabs_can_run_at_the_same_time()
+    {
+        var history = NewHistory();
+        var other = Start() with { TabId = Guid.NewGuid() };
+        history.Start(Start());
+        history.Start(other);
+        history.End(Start().Stop(TimeSpan.Zero, null));
+        Assert.Equal(other, Assert.Single(history.Read().Runs, r => r.Outcome == RunOutcome.Running));
+    }
+
+    [Fact]
+    public void The_same_run_comes_back_from_the_file()
+    {
+        var run = Start("SELECT N'ő'") with { Outcome = RunOutcome.Failed, Rows = 5, Elapsed = TimeSpan.FromSeconds(1.5), Error = "x" };
+        NewHistory().End(run);
+        Assert.Equal(run, Assert.Single(NewHistory().Read().Runs));
+    }
+
+    [Fact]
+    public void The_file_is_encrypted()
+    {
+        NewHistory().End(Start("SELECT * FROM dbo.Orders"));
+        Assert.DoesNotContain("Orders", Encoding.UTF8.GetString(_file!));
+        Assert.DoesNotContain("sqlserver01", Encoding.UTF8.GetString(_file!));
+    }
+
+    [Fact]
+    public void After_a_damaged_file_the_history_starts_empty()
+    {
+        _file = new byte[] { 1, 2, 3 };
+        var (runs, problem) = NewHistory().Read();
+        Assert.Empty(runs);
+        Assert.Null(problem);
+        NewHistory().End(Start());
+        Assert.Single(NewHistory().Read().Runs);
+    }
+
+    [Fact]
+    public void A_locked_file_does_not_disturb_a_run_and_keeps_its_runs()
+    {
+        var writes = 0;
+        var history = new RunHistory(() => throw new IOException("in use"), _ => writes++);
+        history.End(Start());
+        Assert.Equal(0, writes);
+        Assert.Contains("in use", history.Read().Problem);
+        history.Start(Start());
+        Assert.Single(history.Read().Runs); // the runs in progress still show
+    }
+
+    [Fact]
+    public void A_failed_save_shows_its_reason_until_the_next_save()
+    {
+        var full = true;
+        var history = new RunHistory(() => _file, bytes => _file = full ? throw new IOException("disk full") : bytes);
+        history.End(Start());
+        Assert.Contains("disk full", history.Read().Problem);
+        full = false;
+        history.End(Start());
+        Assert.Null(history.Read().Problem);
+    }
+
+    // ───────────────────────────── the way back to the tab ─────────────────────────────
+
+    [Theory]
+    [InlineData("SELECT 1", "SELECT 1", 0)]
+    [InlineData("SELECT 1;\nSELECT 2;", "SELECT 2;", 10)]
+    [InlineData("SELECT 10; SELECT 1;", "SELECT 1", 11)] // not in SELECT 10
+    [InlineData("SELECT 10", "SELECT 1", null)]
+    [InlineData("SELECT 2", "SELECT 1", null)]
+    [InlineData("", "SELECT 1", null)]
+    public void The_SQL_of_a_run_is_found_in_its_tab(string text, string sql, int? place) => Assert.Equal(place, SqlPlace.Find(text, sql));
+
+    // ───────────────────────────── the table ─────────────────────────────
+
+    [Fact]
+    public void A_run_in_progress_shows_the_time_since_its_start()
+    {
+        var row = new HistoryRow(Start(), Noon.AddSeconds(3));
+        Assert.Equal(("Running", "3.0 s"), (row.Result, row.Duration));
+        row.Tick(Noon.AddSeconds(4));
+        Assert.Equal("4.0 s", row.Duration);
+
+        var ended = new HistoryRow(Start().Stop(TimeSpan.FromSeconds(2), null), Noon.AddSeconds(3));
+        ended.Tick(Noon.AddSeconds(4));
+        Assert.Equal(("Cancelled", "2.0 s"), (ended.Result, ended.Duration));
+    }
+
+    [Fact]
+    public void The_table_shows_the_SQL_in_one_line() => Assert.Equal("SELECT 1 FROM x", HistoryRow.OneLine("SELECT 1\r\n\tFROM  x\n"));
+
+    [Theory]
+    [InlineData(0.84, "0.8 s")]
+    [InlineData(72, "1:12 min")]
+    [InlineData(3725, "1:02:05 h")]
+    public void The_table_shows_a_short_duration(double seconds, string text) =>
+        Assert.Equal(text, HistoryRow.DurationText(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public void The_table_shows_the_day_only_if_it_is_not_today()
+    {
+        Assert.Equal("Today 12:00:00", HistoryRow.StartText(Noon, Noon.AddHours(2)));
+        Assert.Equal("Dec 24 12:00:00", HistoryRow.StartText(Noon, Noon.AddDays(1)));
+        Assert.Equal("2026 Dec 24 12:00:00", HistoryRow.StartText(Noon, Noon.AddDays(30)));
+    }
+}

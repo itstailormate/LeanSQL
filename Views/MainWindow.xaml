@@ -36,6 +36,7 @@
                             Click="MenuButton_Click" ToolTip="Menu" AutomationProperties.Name="Menu">
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem x:Name="HistoryItem" Header="History" Click="History_Click" />
                                 <MenuItem Header="Settings…" Click="Settings_Click" />
                                 <MenuItem x:Name="DocumentationItem" Header="Documentation" Click="Documentation_Click" />
                                 <MenuItem Header="About LeanSQL" Click="About_Click" />

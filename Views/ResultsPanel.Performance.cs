@@ -22,8 +22,8 @@ public partial class ResultsPanel
     private readonly TabItem _readsTab = new() { Header = "Reads & time" };
     private readonly TabItem _statsTab = new() { Header = "Client statistics" };
 
-    /// <summary>The name of the runs of this panel on the board: the title of the tab (the main window sets it).</summary>
-    public Func<string>? BoardName { get; set; }
+    /// <summary>The title of the tab: the name of the runs of this panel on the board and in the history. The main window sets it.</summary>
+    public Func<string>? TabTitle { get; set; }
 
     /// <summary>The SQL to open in a new query tab (the CREATE INDEX of a missing index, from the plan).</summary>
     public event EventHandler<string>? QueryRequested;
@@ -58,7 +58,7 @@ public partial class ResultsPanel
         {
             // The numbers of a cancelled run can only give an incorrect comparison.
             if (analysis.Statistics is { } stats && !result.Cancelled)
-                RunBoard.Add(_queryId, BoardName?.Invoke() ?? "Query", script, stats, io);
+                RunBoard.Add(_queryId, TabTitle?.Invoke() ?? "Query", script, stats, io);
             ResultTabs.Items.Add(_statsTab);
         }
 

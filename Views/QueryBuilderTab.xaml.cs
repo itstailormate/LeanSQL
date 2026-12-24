@@ -723,6 +723,9 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>Runs the full query (F5 / ▶ Execute). The results show below the SQL.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal) => RunHereAsync(UserSql(), mode);
 
+    /// <summary>There is nothing to select: the canvas always shows the query.</summary>
+    public bool ShowSql(string sql) => Isolation.StillGives(_query, sql);
+
     /// <summary>The Database dropdown: the query moves to that database (and runs there).</summary>
     public Task ChangeDatabaseAsync(string database)
     {

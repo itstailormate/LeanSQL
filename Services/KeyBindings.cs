@@ -7,7 +7,7 @@ namespace LeanSQL.Services;
 public enum AppCommand
 {
     Execute, ExecuteBlock, ExecuteAnalyzer, ExecuteDetailed, EstimatedPlan, Cancel, ToggleResults, NewQuery, NewConnection, NewVisualQuery,
-    OpenInVisualQuery, OpenFile, Save, SaveAs, CloseTab,
+    OpenInVisualQuery, OpenFile, Save, SaveAs, CloseTab, History,
     CommentOut, RemoveComment, Beautify, Find, Replace, FindNext, FindPrevious, Autocomplete,
     CopyWithHeaders, OpenJson, Documentation
 }
@@ -126,6 +126,7 @@ public static class KeyBindings
         new(AppCommand.Save, "Tabs and files", "Save", new[] { S(Key.S, Ctrl) }),
         new(AppCommand.SaveAs, "Tabs and files", "Save as", new[] { S(Key.S, CtrlShift) }),
         new(AppCommand.CloseTab, "Tabs and files", "Close the tab", new[] { S(Key.W, Ctrl) }),
+        new(AppCommand.History, "Tabs and files", "Open the history", new[] { S(Key.H, CtrlShift) }),
         new(AppCommand.CommentOut, "Editor", "Comment out", new[] { S(Key.K, Ctrl) }),
         new(AppCommand.RemoveComment, "Editor", "Remove comment", new[] { S(Key.K, CtrlShift) }),
         new(AppCommand.Beautify, "Editor", "Beautify", new[] { S(Key.F, CtrlShift) }),

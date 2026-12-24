@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace LeanSQL.Services;
 
-/// <summary>JSON files in %APPDATA%\LeanSQL. Each write is atomic (temp file, then rename).</summary>
+/// <summary>The files in %APPDATA%\LeanSQL, most of them JSON. Each write is atomic (temp file, then rename).</summary>
 public static class AppData
 {
     public static readonly string Folder =
@@ -35,12 +35,21 @@ public static class AppData
         return new T();
     }
 
-    public static void Save<T>(string fileName, T value)
+    public static void Save<T>(string fileName, T value) => WriteBytes(fileName, JsonSerializer.SerializeToUtf8Bytes(value, Json));
+
+    /// <summary>The content of a file. Null if there is no file. If the app cannot read the file, the method throws an exception.</summary>
+    public static byte[]? ReadBytes(string fileName)
+    {
+        var path = Path.Combine(Folder, fileName);
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
+    }
+
+    public static void WriteBytes(string fileName, byte[] content)
     {
         Directory.CreateDirectory(Folder);
         var path = Path.Combine(Folder, fileName);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(value, Json));
+        File.WriteAllBytes(temp, content);
         File.Move(temp, path, overwrite: true);
     }
 }

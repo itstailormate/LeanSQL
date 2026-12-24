@@ -56,6 +56,9 @@ public static class RunModes
     /// <summary>False for an estimated plan: the script does not run. Thus, the results of the last run stay on the screen.</summary>
     public static bool ReplacesResults(this RunMode mode) => mode != RunMode.EstimatedPlan;
 
+    /// <summary>False for an estimated plan (the script does not run) and for the previews of Visual Query (their limit is not in the SQL).</summary>
+    public static bool GoesToHistory(this RunMode mode) => mode is not (RunMode.EstimatedPlan or RunMode.Preview);
+
     /// <summary>The SET statements that a mode switches on before the script and switches off after it.</summary>
     public static (string[] On, string[] Off) SetOptions(this RunMode mode) => mode switch
     {

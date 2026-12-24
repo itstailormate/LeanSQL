@@ -122,4 +122,22 @@ public class IsolationTests
         Assert.Equal("Open a CTE or a subselect first.", Isolation.WhyNot(q, q.Parts[0]));
         Assert.Equal("Add tables to it first.", Isolation.WhyNot(q, q.AddCte()));
     }
+
+    // ───────────────────────────── the way back from the history ─────────────────────────────
+
+    [Fact]
+    public async Task The_query_still_gives_the_SQL_of_its_runs_until_it_changes()
+    {
+        var q = await Open($"WITH a AS ({Orders}) SELECT a.Id FROM a");
+        var full = SqlGenerator.Generate(q, signed: true, layout: true);
+        var alone = Isolation.Sql(q, q.Ctes[0]);
+        q.Parts[0].Tables[0].X += 200; // the position of a box is not a change of the query
+        Assert.True(Isolation.StillGives(q, full));
+        Assert.True(Isolation.StillGives(q, SqlGenerator.Generate(q, signed: true)));
+        Assert.True(Isolation.StillGives(q, alone));
+
+        q.Ctes[0].Name = "b";
+        Assert.False(Isolation.StillGives(q, full));
+        Assert.False(Isolation.StillGives(q, alone));
+    }
 }

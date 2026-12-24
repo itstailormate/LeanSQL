@@ -2,8 +2,10 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using LeanSQL.Builder.Import;
 using LeanSQL.Services;
+using LeanSQL.Services.History;
 using LeanSQL.Services.Plans;
 using LeanSQL.Views.Editing;
 using Microsoft.Win32;
@@ -98,6 +100,17 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Editor.TextArea.Caret.Column = 1;
         Editor.ScrollToLine(line);
         Editor.Focus();
+    }
+
+    /// <summary>If the SQL is only a part of the text, the method selects it. Then F5 runs the same SQL again.</summary>
+    public bool ShowSql(string sql)
+    {
+        if (SqlPlace.Find(Editor.Text, sql) is not { } start) return false;
+        if (sql.Length == Editor.Text.Length) return true;
+        Editor.Select(start, sql.Length);
+        var line = Editor.Document.GetLineByOffset(start).LineNumber;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Editor.ScrollToLine(line)); // after the tab is in front
+        return true;
     }
 
     public void ToggleResults() => ResultsArea.Toggle();

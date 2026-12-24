@@ -4,7 +4,7 @@ A lightweight SQL Server query client for Windows, mostly focused around Microso
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.1**
+Current version: **1.19.2**
 
 ## Features
 
@@ -15,6 +15,7 @@ Current version: **1.19.1**
 | **[Table Organizer](https://itstailormate.github.io/LeanSQL/#organizer)** | Your own coloured folders for the tables you use most |
 | **[Editor](https://itstailormate.github.io/LeanSQL/#editor)** | Autocomplete, function help, Beautify, and SmartAssist, which underlines mistakes and suggests a fix |
 | **[Results](https://itstailormate.github.io/LeanSQL/#results)** | Rows show while the rest still arrives. Copy and Export CSV always include every row |
+| **[History](https://itstailormate.github.io/LeanSQL/#history)** | The queries that are running and the last 10 you ran, encrypted on your PC and one double-click away |
 | **[JSON](https://itstailormate.github.io/LeanSQL/#json)** | Read JSON values as a tree or a table, and turn them into columns with a generated query |
 | **[Visual Query](https://itstailormate.github.io/LeanSQL/#visual-query-basics)** | Build a SELECT with boxes and joins, open existing SQL, or [use a finished query in another one](https://itstailormate.github.io/LeanSQL/#visual-query-reuse) |
 | **[Performance Analyzer](https://itstailormate.github.io/LeanSQL/#performance)** | Execution plans, reads per table, and a board that compares your runs |
@@ -80,18 +81,20 @@ Services/
                            OverviewStats, Treemap, SchemaGraph, LinkGuesser, AnalysisExport, CheckLink
   Plans/                   Performance Analyzer: ShowPlan parser, PlanModel, PlanFindings,
                            IoStatistics, ClientStatistics, RunBoard
+  History/                 the last runs (tested): RunRecord, RunHistory (one encrypted file), SqlSecrets
   Security                 logins, roles, effective permissions, change scripts
   FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
 Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation, QueryCopy; Import/ (SQL → model with ScriptDom), Merge/ (a query in another one), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
-  MainWindow (+ .Organizer, .Analysis, .Selection)
+  MainWindow (+ .Organizer, .Analysis, .History, .Selection)
   Organizer/               OrganizerPanel (+ DragDrop), OrganizerItems, ColourPicker, FolderMenu
   Analysis/                AnalysisWindow, OverviewView, TreemapView, SchemaMapView, MapCanvas …
   Builder/                 Visual Query boxes, join lines, dialogs, side panel, strip, flow diagram
   Editing/                 SmartAssist, autocomplete, function help, Beautify, find bar
   Performance/             PlanView, ReadsTimeView, ClientStatsView
   Json/                    JSON viewer, JSON writer window
-  QueryTab, ResultsPanel (+ .Performance, .Alone), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
+  History/                 the history window
+  QueryTab, ResultsPanel (+ .Performance, .Alone, .History), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
 Resources/                 TSQL.xshd syntax rules, app icon, Documentation/ (the user documentation: Shell.html and one file for each page)
 Tests/                     xUnit tests (cd Tests; dotnet test)
 ```

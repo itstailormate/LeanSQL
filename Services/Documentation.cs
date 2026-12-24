@@ -20,11 +20,13 @@ public static class Documentation
     /// <summary>
     /// The full HTML in a theme of the app. The switch in the page changes the theme only for the open browser tab.
     /// </summary>
-    public static string Html(ThemeKind theme)
+    /// <param name="section">The id of the section where it opens. Null: the first page.</param>
+    public static string Html(ThemeKind theme, string? section = null)
     {
         var pages = typeof(Documentation).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(PageFolder, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal).Select(Read);
-        var root = RootTag.Replace(">", $" data-theme=\"{(theme == ThemeKind.Dark ? "dark" : "light")}\">");
+        var start = section == null ? "" : $" data-start=\"{section}\""; // Windows opens a file, thus the address cannot have a #section
+        var root = RootTag.Replace(">", $" data-theme=\"{(theme == ThemeKind.Dark ? "dark" : "light")}\"{start}>");
         return Read(Shell).Replace(PagesMark, string.Concat(pages)).Replace(RootTag, root);
     }
 
@@ -38,10 +40,10 @@ public static class Documentation
     /// <exception cref="IOException">The app cannot write the file.</exception>
     /// <exception cref="UnauthorizedAccessException">The app cannot write the file.</exception>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows cannot open an HTML file.</exception>
-    public static void Open()
+    public static void Open(string? section = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, Html(Theme.Current));
+        File.WriteAllText(FilePath, Html(Theme.Current, section));
         Process.Start(new ProcessStartInfo { FileName = FilePath, UseShellExecute = true });
     }
 }

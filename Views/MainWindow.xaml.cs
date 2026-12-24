@@ -259,7 +259,7 @@ public partial class MainWindow : Window
             runnable.Results.RunFinished += (_, _) => NotifyFinished(runnable, item);
             runnable.Results.QueryRequested += (_, sql) => OpenTab(runnable.Session, runnable.Database, sql); // for example, a missing index from the plan
             ListenForJsonQuery(runnable.Results, runnable.Session);
-            runnable.Results.BoardName = () => runnable.Title; // the name of its runs on the Client statistics board
+            runnable.Results.TabTitle = () => runnable.Title; // the name of its runs on the Client statistics board and in the history
             LetRename(header, runnable);
         }
 
@@ -308,10 +308,15 @@ public partial class MainWindow : Window
         var title = tab.Results.LastRunFailed ? $"{tab.Header} finished with errors" : $"{tab.Header} finished";
         Notifier.Show(title, $"{rows} · {time} · {tab.Session.Server} · {tab.Database}", tab.Results.LastRunFailed, () =>
         {
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Activate();
+            BringToFront();
             if (Tabs.Items.Contains(item)) Tabs.SelectedItem = item;
         });
+    }
+
+    private void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
     }
 
     /// <summary>Closes a tab, but not if the user cancels. Returns true if the tab closed.</summary>
@@ -476,11 +481,12 @@ public partial class MainWindow : Window
     private void Documentation_Click(object sender, RoutedEventArgs e) => OpenDocumentation();
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
-    private void OpenDocumentation()
+    /// <param name="section">The section where the documentation opens. Null: the first page.</param>
+    private void OpenDocumentation(string? section = null)
     {
         try
         {
-            Documentation.Open();
+            Documentation.Open(section);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
@@ -551,7 +557,8 @@ public partial class MainWindow : Window
         [AppCommand.Save] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: false),
         [AppCommand.SaveAs] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: true),
         [AppCommand.CloseTab] = () => { if (Tabs.SelectedItem is TabItem item) CloseTab(item); },
-        [AppCommand.Documentation] = OpenDocumentation
+        [AppCommand.History] = ShowHistory,
+        [AppCommand.Documentation] = () => OpenDocumentation()
     };
 
     private Dictionary<AppCommand, Action>? _windowCommands;
@@ -577,6 +584,7 @@ public partial class MainWindow : Window
         OpenButton.ToolTip = KeyBindings.Tip("Open a .sql file", AppCommand.OpenFile);
         SaveButton.ToolTip = KeyBindings.Tip("Save", AppCommand.Save) + " · " + KeyBindings.Tip("Save as", AppCommand.SaveAs);
         ConnectButton.ToolTip = KeyBindings.Tip("Connect to a server", AppCommand.NewConnection);
+        HistoryItem.InputGestureText = KeyBindings.Text(AppCommand.History);
         DocumentationItem.InputGestureText = KeyBindings.Text(AppCommand.Documentation);
         EmptyHintText.Text = KeyBindings.Text(AppCommand.NewQuery) is { Length: > 0 } key
             ? $"Connect to a server, or press {key} for a new query."
@@ -594,6 +602,7 @@ public partial class MainWindow : Window
         }
         CloseAnalysisWindows();
         CloseJsonWriters();
+        CloseHistory();
     }
 
     // ───────────────────────────── explorer ─────────────────────────────

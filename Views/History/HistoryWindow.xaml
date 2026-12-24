@@ -1,0 +1,188 @@
+<Window x:Class="LeanSQL.Views.History.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+        Title="History — LeanSQL"
+        Icon="/Resources/LeanSQL.ico"
+        Width="1180" Height="800" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Lean.AppBg}"
+        Foreground="{DynamicResource Lean.TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Quiet" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Lean.SubtleTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource ResultCellText}" />
+        <Style x:Key="QueryCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasSql}" Value="False">
+                    <Setter Property="FontFamily" Value="Segoe UI, Segoe UI Emoji" />
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.TextBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ResultCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="Foreground" Value="{DynamicResource Lean.WarningBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Result}" Value="Completed">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.GoodBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Result}" Value="Running">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.AccentBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Result}" Value="Error">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.ErrorBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Lean.TextBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Our own templates. The Fluent theme fills a selected cell with the light accent colour, and the text is then not readable.
+             The row draws the selection, and a selected row has plain text (the last trigger of the two styles above). -->
+        <Style x:Key="RunCell" TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{DynamicResource Lean.TextBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RunRow" TargetType="DataGridRow">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridRow">
+                        <Border x:Name="Back" Background="Transparent">
+                            <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Lean.RaisedBg}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Lean.SelectionBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Filter -->
+        <Border DockPanel.Dock="Top" Padding="14,10" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource Lean.LineBrush}">
+            <DockPanel LastChildFill="False">
+                <Grid Width="380">
+                    <TextBox x:Name="FilterBox" TextChanged="FilterBox_TextChanged" AutomationProperties.Name="Filter the history" />
+                    <TextBlock Text="Filter: SQL, tab, server or database" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource Lean.MutedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=FilterBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource Quiet}" />
+            </DockPanel>
+        </Border>
+
+        <!-- Footer -->
+        <Border DockPanel.Dock="Bottom" Padding="14,9" Background="{DynamicResource Lean.FooterBg}" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource Lean.LineBrush}">
+            <TextBlock Text="Double-click a run to go to its tab, or to open its SQL in a new one." Style="{StaticResource Quiet}" />
+        </Border>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="1.1*" MinHeight="120" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition x:Name="SqlRow" Height="*" MinHeight="160" />
+            </Grid.RowDefinitions>
+
+            <!-- The runs -->
+            <DataGrid x:Name="RunGrid" Style="{StaticResource ResultGrid}" HeadersVisibility="Column" RowHeaderWidth="0" FontFamily="Segoe UI"
+                      SelectionUnit="FullRow" SelectionMode="Single" RowHeight="30" MaxColumnWidth="4000" GridLinesVisibility="Horizontal"
+                      CellStyle="{StaticResource RunCell}" RowStyle="{StaticResource RunRow}"
+                      PreviewMouseLeftButtonDown="RunGrid_PreviewMouseLeftButtonDown"
+                      SelectionChanged="RunGrid_SelectionChanged" MouseDoubleClick="RunGrid_MouseDoubleClick"
+                      PreviewKeyDown="RunGrid_PreviewKeyDown" AutomationProperties.Name="Runs">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Started" Binding="{Binding Started}" Width="150" ElementStyle="{StaticResource Cell}" />
+                    <DataGridTextColumn Header="Tab" Binding="{Binding Tab}" Width="130" ElementStyle="{StaticResource Cell}" />
+                    <DataGridTextColumn Header="Query" Binding="{Binding Query}" Width="*" MinWidth="160" ElementStyle="{StaticResource QueryCell}" />
+                    <DataGridTextColumn Header="Server · database" Binding="{Binding Place}" Width="210" ElementStyle="{StaticResource Cell}" />
+                    <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="100" ElementStyle="{StaticResource ResultCell}" />
+                    <DataGridTextColumn Header="Rows" Binding="{Binding Rows}" Width="90" ElementStyle="{StaticResource Cell}" />
+                    <DataGridTextColumn Header="Duration" Binding="{Binding Duration}" Width="100" ElementStyle="{StaticResource Cell}" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                       Foreground="{DynamicResource Lean.SubtleTextBrush}" />
+
+            <GridSplitter x:Name="SqlSplitter" Grid.Row="1" Height="5" HorizontalAlignment="Stretch"
+                          ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                          Background="{DynamicResource Lean.PanelBg}" BorderBrush="{DynamicResource Lean.LineBrush}" BorderThickness="0,1" />
+
+            <!-- The SQL of the selected run. If no run is selected, the table has the full height. -->
+            <DockPanel x:Name="Details" Grid.Row="2">
+                <Border DockPanel.Dock="Top" Padding="14,8" MinHeight="48" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
+                        BorderBrush="{DynamicResource Lean.LineBrush}">
+                    <DockPanel>
+                        <StackPanel x:Name="SqlActions" DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Copy SQL" Style="{StaticResource ToolButton}" Click="Copy_Click" />
+                            <Button Content="Open in new query" Style="{StaticResource AccentToolButton}" Margin="0" Click="Open_Click" />
+                        </StackPanel>
+                        <TextBlock Text="SQL" Style="{StaticResource PanelHeading}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock x:Name="AboutText" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                    </DockPanel>
+                </Border>
+                <TextBlock x:Name="ErrorText" DockPanel.Dock="Top" Margin="14,10,14,2" MaxHeight="90" TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Lean.ErrorBrush}" />
+
+                <!-- The reason why there is no SQL -->
+                <Border x:Name="NotKeptCard" DockPanel.Dock="Top" Margin="14,16" Padding="16,14" MaxWidth="780" HorizontalAlignment="Left"
+                        CornerRadius="8" BorderThickness="1" Background="{DynamicResource Lean.PanelBg}"
+                        BorderBrush="{DynamicResource Lean.WarningBrush}">
+                    <StackPanel>
+                        <TextBlock x:Name="NotKeptTitle" FontWeight="SemiBold" FontSize="13.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Lean.WarningBrush}" />
+                        <TextBlock x:Name="NotKeptReason" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}">
+                            <Run Text="The rest of the run is kept, so you can still see when it ran and if it worked." />
+                            <Hyperlink Foreground="{DynamicResource Lean.AccentBrush}"
+                                       Click="Documentation_Click">More in the documentation</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <ae:TextEditor x:Name="SqlView" IsReadOnly="True" ShowLineNumbers="True"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13" Padding="8,8,0,0"
+                               Background="{DynamicResource Lean.AppBg}" Foreground="{DynamicResource Lean.TextBrush}"
+                               LineNumbersForeground="{DynamicResource Lean.LineNumberBrush}"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

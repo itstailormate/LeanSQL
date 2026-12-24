@@ -1,7 +1,7 @@
 namespace LeanSQL.Services;
 
 /// <summary>
-/// Handlers on the app-wide events of LeanSQL (theme, shortcuts, settings, catalog). <see cref="Dispose"/> removes
+/// Handlers on the app-wide events of LeanSQL (theme, shortcuts, settings, catalog, runs). <see cref="Dispose"/> removes
 /// all of them together. A static event keeps a reference to each listener. Thus, if a tab does not unsubscribe one handler,
 /// the tab stays in memory after it closes. This class collects the handlers, so that one call removes all of them.
 /// </summary>
@@ -23,6 +23,9 @@ public sealed class Subscriptions : IDisposable
 
     public Subscriptions OnRunBoardChanged(EventHandler handler) =>
         Add(handler, h => Plans.RunBoard.Changed += h, h => Plans.RunBoard.Changed -= h);
+
+    public Subscriptions OnHistoryChanged(EventHandler handler) =>
+        Add(handler, h => History.RunHistory.Current.Changed += h, h => History.RunHistory.Current.Changed -= h);
 
     private Subscriptions Add(EventHandler handler, Action<EventHandler> subscribe, Action<EventHandler> unsubscribe)
     {

@@ -116,6 +116,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         try
         {
             BeginRun(mode, alone);
+            BeginRecord(script, database);
             var onResultSet = new Progress<ResultSet>(AddResultTab); // created here, so that it reports on the UI thread
             result = await Connection.RunAsync(script, lineOffset, database, mode, App.Settings.MaxRowsPerResult, onResultSet, ct);
         }
@@ -132,6 +133,7 @@ public partial class ResultsPanel : UserControl, IDisposable
 
         try
         {
+            EndRecord(result, lineOffset);
             EndRun(result, script);
         }
         catch (Exception ex) when (!_disposed)
@@ -340,6 +342,7 @@ public partial class ResultsPanel : UserControl, IDisposable
 
     public void Dispose()
     {
+        StopRecord();
         _disposed = true;
         _events.Dispose();
         _runTimer.Stop();

@@ -21,6 +21,13 @@ public static class Isolation
         return $"{SqlGenerator.VariablesText(q)}{SqlGenerator.WithText(q, ctes)}{body};";
     }
 
+    /// <summary>
+    /// True if a run of the query, or of one of its blocks alone, still has this SQL. The positions of the boxes have no effect.
+    /// </summary>
+    public static bool StillGives(Query q, string sql) => !q.IsEmpty &&
+        (SqlGenerator.Generate(q, signed: true) == CanvasLayout.Without(sql) ||
+         q.AllBlocks().Any(b => WhyNot(q, b) == null && Sql(q, b) == sql));
+
     /// <summary>Why the block cannot run alone, in words for the user. Null if it can.</summary>
     public static string? WhyNot(Query q, QueryBlock block)
     {

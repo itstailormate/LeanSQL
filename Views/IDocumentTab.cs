@@ -53,6 +53,11 @@ public interface IRunnableTab : IDocumentTab
 
     string Database { get; }
 
+    /// <summary>
+    /// Shows the SQL of an earlier run, from the history. Returns false, and changes nothing, if the tab does not have this SQL now.
+    /// </summary>
+    bool ShowSql(string sql);
+
     /// <summary>Runs the SQL of the tab: plainly, or with the Performance Analyzer (the ▾ menu of Execute).</summary>
     Task ExecuteAsync(RunMode mode = RunMode.Normal);
 
