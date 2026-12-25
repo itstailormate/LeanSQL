@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 
 namespace LeanSQL.Services.Organizer;
 
@@ -16,7 +15,7 @@ public sealed class OrganizerStore
     private readonly Action<OrganizerFile> _save;
     private readonly Action _delete;
 
-    public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f), DeleteFiles) { }
+    public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f), () => AppData.Delete(FileName)) { }
 
     /// <summary>For tests: the location of the file for reads, writes and the delete.</summary>
     public OrganizerStore(Func<OrganizerFile> load, Action<OrganizerFile> save, Action? delete = null)
@@ -53,24 +52,12 @@ public sealed class OrganizerStore
     /// </summary>
     internal static OrganizerFile LoadFrom(string folder)
     {
-        var path = Path.Combine(folder, FileName);
-        if (!File.Exists(path)) return new OrganizerFile();
-        var text = File.ReadAllText(path);
-        try
-        {
-            return Normalize(JsonSerializer.Deserialize<OrganizerFile>(text));
-        }
-        catch (JsonException)
-        {
-            File.Copy(path, path + ".bad", overwrite: true);
-            return new OrganizerFile();
-        }
+        return Normalize(AppData.LoadStrict<OrganizerFile>(FileName, folder).Value);
     }
 
     /// <summary>A file that a person edited can contain null lists or null entries. The tree must never see them.</summary>
-    private static OrganizerFile Normalize(OrganizerFile? file)
+    private static OrganizerFile Normalize(OrganizerFile file)
     {
-        file ??= new OrganizerFile();
         file.Folders = Clean(file.Folders);
         return file;
 
@@ -99,12 +86,6 @@ public sealed class OrganizerStore
         _file.Folders.Clear();
         LoadFailed = false; // there is no file to keep safe now
         Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    private static void DeleteFiles()
-    {
-        AppData.Delete(FileName);
-        AppData.Delete(FileName + ".bad");
     }
 
     public OrganizerFolder AddFolder(OrganizerFolder? parent, string name)

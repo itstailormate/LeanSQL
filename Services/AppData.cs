@@ -10,6 +10,8 @@ public static class AppData
     public static readonly string Folder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeanSQL");
 
+    private const string DamagedCopy = ".bad";
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
@@ -17,25 +19,28 @@ public static class AppData
     };
 
     /// <summary>
-    /// Reads a file. If the file is missing or the app cannot read it, the method returns a new default value, not an
-    /// error.
+    /// Reads a file. If there is no file, the result is a new default value. If the file is not valid JSON, the method copies it to
+    /// "name.bad" first, and the result is a default value too. If the app cannot read or copy the file, the method throws an exception.
+    /// Thus, the caller knows that it must not save.
     /// </summary>
-    public static T Load<T>(string fileName) where T : new()
+    internal static (T Value, bool Damaged) LoadStrict<T>(string fileName, string? folder = null) where T : new()
     {
+        var path = Path.Combine(folder ?? Folder, fileName);
+        if (!File.Exists(path)) return (new T(), false);
+        var text = File.ReadAllText(path);
         try
         {
-            var path = Path.Combine(Folder, fileName);
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) ?? new T();
+            return (JsonSerializer.Deserialize<T>(text, Json) ?? new T(), false);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            // A damaged settings file must never stop the start of the app.
+            File.Copy(path, path + DamagedCopy, overwrite: true);
+            return (new T(), true);
         }
-        return new T();
     }
 
-    public static void Save<T>(string fileName, T value) => WriteBytes(fileName, JsonSerializer.SerializeToUtf8Bytes(value, Json));
+    public static void Save<T>(string fileName, T value, string? folder = null) =>
+        WriteBytes(fileName, JsonSerializer.SerializeToUtf8Bytes(value, Json), folder);
 
     /// <summary>The content of a file. Null if there is no file. If the app cannot read the file, the method throws an exception.</summary>
     public static byte[]? ReadBytes(string fileName)
@@ -44,18 +49,19 @@ public static class AppData
         return File.Exists(path) ? File.ReadAllBytes(path) : null;
     }
 
-    /// <summary>Deletes a file, if there is one. If the app cannot delete the file, the method throws an exception.</summary>
-    public static void Delete(string fileName)
+    /// <summary>Deletes a file and its damaged copy, if there is one. If the app cannot delete the file, the method throws an exception.</summary>
+    public static void Delete(string fileName, string? folder = null)
     {
-        var path = Path.Combine(Folder, fileName);
-        foreach (var file in new[] { path, path + ".tmp" }) // a write that stopped can leave its temp file
+        var path = Path.Combine(folder ?? Folder, fileName);
+        foreach (var file in new[] { path, path + ".tmp", path + DamagedCopy }) // a write that stopped can leave its temp file
             if (File.Exists(file)) File.Delete(file);
     }
 
-    public static void WriteBytes(string fileName, byte[] content)
+    public static void WriteBytes(string fileName, byte[] content, string? folder = null)
     {
-        Directory.CreateDirectory(Folder);
-        var path = Path.Combine(Folder, fileName);
+        folder ??= Folder;
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, fileName);
         var temp = path + ".tmp";
         File.WriteAllBytes(temp, content);
         File.Move(temp, path, overwrite: true);
@@ -161,12 +167,39 @@ public sealed class AppSettings
     /// <summary>Database Analyzer: guess links only between tables with the same app prefix (the text before the first _).</summary>
     public bool AnalysisGuessSamePrefix { get; set; }
 
-    public static AppSettings Load() => AppData.Load<AppSettings>(FileName);
+    /// <summary>What the app found at the start. If it is not <see cref="SettingsFile.Read"/>, these are the default settings.</summary>
+    internal SettingsFile File { get; private set; }
+
+    private string? _folder; // null: the folder of the app
+
+    /// <summary>
+    /// Reads the settings. If the app cannot read them, it uses the default settings with the history off: possibly the user switched the
+    /// history off.
+    /// </summary>
+    /// <param name="folder">For tests: the location of the file.</param>
+    public static AppSettings Load(string? folder = null)
+    {
+        AppSettings settings;
+        try
+        {
+            (settings, var damaged) = AppData.LoadStrict<AppSettings>(FileName, folder);
+            if (damaged) settings.File = SettingsFile.Damaged;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            settings = new AppSettings { File = SettingsFile.Locked };
+        }
+        if (settings.File != SettingsFile.Read) settings.KeepHistory = false;
+        settings._folder = folder;
+        return settings;
+    }
+
     public static void DeleteFile() => AppData.Delete(FileName);
 
+    /// <summary>Saves the settings. If the app could not read the file, it does not replace the file until the next start.</summary>
     public void Save()
     {
-        AppData.Save(FileName, this);
+        if (File != SettingsFile.Locked) AppData.Save(FileName, this, _folder);
         RaiseSaved();
     }
 
@@ -174,6 +207,19 @@ public sealed class AppSettings
 
     /// <summary>The settings were saved, or they are the default settings again. Features that read the settings while they operate (SmartAssist, …) read them again.</summary>
     public static event EventHandler? Saved;
+}
+
+/// <summary>The state of settings.json at the start.</summary>
+internal enum SettingsFile
+{
+    /// <summary>The app read the file, or there is no file yet.</summary>
+    Read,
+
+    /// <summary>The file is not valid JSON. There is a copy (settings.json.bad).</summary>
+    Damaged,
+
+    /// <summary>A different program uses the file, or there is no access.</summary>
+    Locked
 }
 
 /// <summary>When to show "query finished" notifications.</summary>

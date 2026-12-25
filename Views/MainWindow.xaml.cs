@@ -65,7 +65,18 @@ public partial class MainWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        TellSettingsProblem();
         if (_sessions.Count == 0) Connect();
+    }
+
+    /// <summary>The app could not read the settings. The user must know it, because the history is off now.</summary>
+    private void TellSettingsProblem()
+    {
+        if (App.Settings.File == SettingsFile.Read) return;
+        ThemedDialog.Notify(this, DialogKind.Warning, "Couldn't read your settings",
+            "LeanSQL uses the default settings, and the history is off. " + (App.Settings.File == SettingsFile.Damaged
+                ? "Your old settings are in settings.json.bad."
+                : "Changes to the settings aren't saved until you restart LeanSQL."));
     }
 
     private void Connect_Click(object sender, RoutedEventArgs e) => Connect();
@@ -83,7 +94,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true || dlg.Session is not { } session) return null;
         if (dlg.Reused)
         {
-            _ = RefreshConnectionAsync(session);
+            _ = RefreshConnectionAsync(session, dlg.RequestedDatabase, openTab: server == null); // the organizer opens its own tab
             return session;
         }
 
@@ -101,9 +112,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Checks that the open connection still operates, loads its databases and explorer tree again, and tells the
-    /// result.
+    /// result. A new query opens if the user asked for a database that is not the one of the active tab.
     /// </summary>
-    private async Task RefreshConnectionAsync(ServerSession session)
+    private async Task RefreshConnectionAsync(ServerSession session, string requested, bool openTab)
     {
         var root = _roots.FirstOrDefault(r => r.Session == session);
         if (root != null)
@@ -128,11 +139,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!AllTabs().Any(t => t.Doc.Session == session)) OpenTab(session, session.Profile.Database);
+        var active = ActiveRunnable is { } tab && tab.Session == session ? tab.Database : null;
+        var query = Reconnect.NewQuery(openTab, requested, session.Profile.Database, AllTabs().Any(t => t.Doc.Session == session), active);
+        if (query != null) OpenTab(session, query.Database);
         UpdateChrome();
         ThemedDialog.Notify(this, DialogKind.Info, $"Already connected to {session.Server}",
             $"You're already connected to {session.Server} as {session.UserLabel}, so LeanSQL refreshed that connection " +
-            "instead of opening a second one: the database list and the object explorer are up to date.");
+            "instead of opening a second one: the database list and the object explorer are up to date." +
+            (query is { Database.Length: > 0 } ? $" A new query is open in {query.Database}." : ""));
     }
 
     private void Disconnect(ServerSession session)

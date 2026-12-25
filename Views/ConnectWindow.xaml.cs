@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,6 +24,9 @@ public partial class ConnectWindow : Window
     /// a new one.
     /// </summary>
     public bool Reused { get; private set; }
+
+    /// <summary>The database of the favourite or the form. The open session of <see cref="Reused"/> can have a different one.</summary>
+    public string RequestedDatabase { get; private set; } = "";
 
     private readonly IReadOnlyCollection<ServerSession> _open;
 
@@ -85,7 +89,15 @@ public partial class ConnectWindow : Window
                 "Its saved password is deleted from Windows Credential Manager too.", "Remove"))
             return;
 
-        _store.Remove(p);
+        try
+        {
+            _store.Remove(p);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ThemedDialog.Notify(this, DialogKind.Warning, "The favourite wasn't removed", ex.Message);
+            return;
+        }
         if (_editingId == p.Id) ClearForm();
         RefreshFavourites();
     }
@@ -270,6 +282,7 @@ public partial class ConnectWindow : Window
             if (saveFavourite) SaveFavourite(p, password);
             Session = existing;
             Reused = true;
+            RequestedDatabase = p.Database;
             DialogResult = true;
             return true;
         }
