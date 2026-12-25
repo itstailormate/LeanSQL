@@ -23,6 +23,9 @@ public sealed record CheckOptions(bool Syntax, bool Names, IReadOnlySet<string> 
 /// </summary>
 public static class SmartAssistCheck
 {
+    /// <summary>A longer text gets no check. It would take too long after each change.</summary>
+    private const int MaxLength = 2_000_000;
+
     public static async Task<List<Issue>> CheckAsync(
         string sql,
         string database,
@@ -31,7 +34,8 @@ public static class SmartAssistCheck
         CheckOptions options)
     {
         var issues = new List<Issue>();
-        var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
+        if (sql.Length > MaxLength) return issues;
+        var (errors, walker) = LargeStack.Run(sql, () => Read(sql, options.Names));
 
         if (options.Syntax)
             foreach (var error in errors)
@@ -40,10 +44,7 @@ public static class SmartAssistCheck
                 issues.Add(new Issue(start, length, IssueKind.Syntax, error.Message, "", null));
             }
 
-        if (!options.Names || fragment == null) return issues;
-
-        var walker = new Walker();
-        fragment.Accept(walker);
+        if (walker == null) return issues;
 
         // Tables: each name one time for each database.
         var known = new Dictionary<NamedTableReference, (string Db, string Schema, string Name)>();
@@ -119,6 +120,16 @@ public static class SmartAssistCheck
         }
 
         return issues.OrderBy(i => i.Offset).ToList();
+    }
+
+    /// <summary>The syntax errors, and the tables and columns of the script. The walker is null if they are not necessary.</summary>
+    private static (IList<ParseError> Errors, Walker? Names) Read(string sql, bool names)
+    {
+        var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
+        if (!names || fragment == null) return (errors, null);
+        var walker = new Walker();
+        fragment.Accept(walker);
+        return (errors, walker);
     }
 
     private static string Qualified(SchemaObjectName o) =>

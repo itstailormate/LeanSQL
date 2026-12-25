@@ -23,6 +23,7 @@
 <tr><td>Not found in …</td><td>SmartAssist does not find the table or column.</td><td>Correct the name, or refresh the database.</td></tr>
 <tr><td>No execution plan: it needs the SHOWPLAN permission …</td><td>Your login cannot see plans. The query ran.</td><td>Ask your administrator.</td></tr>
 <tr><td>No preview: the row limit (SET ROWCOUNT) could not be set</td><td>The server did not accept the limit. The query did not run.</td><td>Use <b>Execute</b> with <b>TOP</b>.</td></tr>
+<tr><td>This query is too long for Visual Query</td><td>The query has more than 1,000 parts in one <code>UNION</code>, <code>OR</code>, <code>AND</code> or calculation.</td><td>Use a query tab, or open a smaller part of the query.</td></tr>
 <tr><td>Can't open this in Visual Query</td><td>LeanSQL cannot read the statement as a SELECT.</td><td>See <a href="#open-messages">Open existing SQL</a>.</td></tr>
 <tr><td>An APPLY has no ON</td><td>You dragged a column to a box with APPLY.</td><td>Use the filter that LeanSQL suggests.</td></tr>
 <tr><td>Every part must return as many columns as Part 1</td><td>The parts of a UNION have a different number of columns.</td><td>Add or remove columns.</td></tr>

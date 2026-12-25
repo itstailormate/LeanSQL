@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
@@ -35,7 +36,8 @@ public static partial class SqlImport
     /// layout line in these comments. The last USE before the query gives its database, also from an earlier batch.
     /// </summary>
     /// <exception cref="ImportException">The query cannot run without a different statement of the script.</exception>
-    public static ScriptQuery QueryAt(string script, int start, int length) => length > 0 ? Selected(script, start, length) : AtCursor(script, start);
+    public static ScriptQuery QueryAt(string script, int start, int length) =>
+        LargeStack.Run(script, () => length > 0 ? Selected(script, start, length) : AtCursor(script, start));
 
     private static ScriptQuery AtCursor(string script, int caret)
     {

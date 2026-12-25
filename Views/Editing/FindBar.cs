@@ -18,7 +18,8 @@ namespace LeanSQL.Views.Editing;
 /// Ctrl+F find and Ctrl+H replace for a SQL editor: a small bar in the top-right corner of the editor.
 /// Each match has an orange highlight. The current match has a stronger highlight. Enter / ↓ / F3 go to the next match.
 /// Shift+Enter / ↑ / Shift+F3 go to the previous match. Esc closes the bar. If replace is open, the search box
-/// shows "To replace", and a "Replace with" box, Replace and Replace all show.
+/// shows "To replace", and a "Replace with" box, Replace and Replace all show. If more than one line is selected when the bar
+/// opens, it searches only in the selection, until it closes.
 /// </summary>
 public sealed class FindBar : Adorner
 {
@@ -39,6 +40,7 @@ public sealed class FindBar : Adorner
     private readonly FrameworkElement _replaceRow;
     private readonly Renderer _renderer = new();
     private bool _open;
+    private (TextAnchor Start, TextAnchor End)? _range; // the selection to search in. Null: the full script
 
     private FindBar(TextEditor editor) : base(editor.TextArea)
     {
@@ -76,6 +78,12 @@ public sealed class FindBar : Adorner
         _replaceToggle.Click += (_, _) => ShowReplace(_replaceToggle.IsChecked == true);
         _find.PreviewKeyDown += BarKeyDown;
         _replace.PreviewKeyDown += BarKeyDown;
+        _panel.KeyDown += (_, e) => // after a click, a button of the bar has the focus
+        {
+            if (e.Key != Key.Escape) return;
+            Close();
+            e.Handled = true;
+        };
         editor.Document.TextChanged += (_, _) => { if (_open) Search(keepPosition: true); };
         editor.TextArea.TextView.BackgroundRenderers.Add(_renderer);
     }
@@ -105,7 +113,9 @@ public sealed class FindBar : Adorner
             layer.Add(bar);
             bar._open = true;
         }
-        if (editor.SelectionLength > 0 && !editor.SelectedText.Contains('\n')) bar._find.Text = editor.SelectedText;
+        // This never clears the range: "Find next" selects its match, and the limit must stay after that. Only Close clears it.
+        if (editor.SelectedText.Contains('\n')) bar._range = RangeOf(editor);
+        else if (editor.SelectionLength > 0) bar._find.Text = editor.SelectedText;
         bar.ShowReplace(replace && !editor.IsReadOnly);
         bar._replaceToggle.Visibility = editor.IsReadOnly ? Visibility.Collapsed : Visibility.Visible;
         bar.Search(keepPosition: true);
@@ -113,10 +123,25 @@ public sealed class FindBar : Adorner
         bar._find.SelectAll();
     }
 
+    /// <summary>The selection. It moves and grows with the text, and it stays valid if its text is replaced.</summary>
+    private static (TextAnchor Start, TextAnchor End) RangeOf(TextEditor editor)
+    {
+        TextAnchor At(int offset, AnchorMovementType movement)
+        {
+            var anchor = editor.Document.CreateAnchor(offset);
+            anchor.MovementType = movement;
+            anchor.SurviveDeletion = true;
+            return anchor;
+        }
+        return (At(editor.SelectionStart, AnchorMovementType.BeforeInsertion),
+            At(editor.SelectionStart + editor.SelectionLength, AnchorMovementType.AfterInsertion));
+    }
+
     private void Close()
     {
         if (!_open) return;
         _open = false;
+        _range = null;
         AdornerLayer.GetAdornerLayer(_editor.TextArea)?.Remove(this);
         _renderer.Matches.Clear();
         _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
@@ -141,6 +166,7 @@ public sealed class FindBar : Adorner
         else if (e.Key == Key.Enter) Move(shift ? -1 : +1);
         else if (KeyBindings.Matches(AppCommand.FindNext, e)) Move(+1);
         else if (KeyBindings.Matches(AppCommand.FindPrevious, e)) Move(-1);
+        else if (KeyBindings.Matches(AppCommand.Replace, e) && !_editor.IsReadOnly) ShowReplace(true);
         else if (e.Key == Key.Escape) Close();
         else return;
         e.Handled = true;
@@ -153,13 +179,10 @@ public sealed class FindBar : Adorner
         var term = _find.Text;
         var matches = _renderer.Matches;
         matches.Clear();
-        if (term.Length > 0)
-        {
-            var text = _editor.Document.Text;
-            var comparison = _matchCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            for (var at = text.IndexOf(term, comparison); at >= 0; at = text.IndexOf(term, at + term.Length, comparison))
-                matches.Add(new TextSegment { StartOffset = at, Length = term.Length });
-        }
+        if (_range is { } range && range.Start.Offset >= range.End.Offset) _range = null; // its text is deleted
+        var text = _editor.Document.Text;
+        var found = TextSearch.Find(text, term, _matchCase.IsChecked == true, _range?.Start.Offset ?? 0, _range?.End.Offset ?? text.Length);
+        matches.AddRange(found.Select(at => new TextSegment { StartOffset = at, Length = term.Length }));
 
         // Stay on the match at the caret (or move to the first match after the caret).
         var caret = keepPosition ? _editor.SelectionStart : _editor.CaretOffset;
@@ -178,7 +201,8 @@ public sealed class FindBar : Adorner
     private void ShowCurrent(bool select)
     {
         var matches = _renderer.Matches;
-        _count.Text = _find.Text.Length == 0 ? "" : matches.Count == 0 ? "No results" : $"{_renderer.Current + 1} of {matches.Count}";
+        var count = matches.Count == 0 ? "No results" : $"{_renderer.Current + 1} of {matches.Count}";
+        _count.Text = _find.Text.Length == 0 ? "" : _range == null ? count : count + " in the selection";
         _count.SetResourceReference(TextBlock.ForegroundProperty, matches.Count == 0 && _find.Text.Length > 0 ? "Lean.ErrorBrush" : "Lean.SubtleTextBrush");
         if (_renderer.Current >= 0)
         {

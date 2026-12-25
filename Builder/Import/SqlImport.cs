@@ -1,4 +1,5 @@
 using System.IO;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
@@ -113,7 +114,9 @@ public static partial class SqlImport
     }
 
     /// <summary>The column names that a SELECT returns. Returns null if the parse fails or if a column has no name.</summary>
-    public static IReadOnlyList<BuilderColumn>? ColumnNamesOf(string sql)
+    public static IReadOnlyList<BuilderColumn>? ColumnNamesOf(string sql) => LargeStack.Run(sql, () => ReadColumnNames(sql));
+
+    private static IReadOnlyList<BuilderColumn>? ReadColumnNames(string sql)
     {
         var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
         return errors.Count == 0 &&
@@ -154,7 +157,7 @@ public static partial class SqlImport
     /// <summary>One SELECT, and the statements before it that declare or set variables.</summary>
     private static (IReadOnlyList<TSqlStatement> Setters, SelectStatement Select) ParseScript(string sql)
     {
-        var statements = Parse(sql).Batches.SelectMany(b => b.Statements).ToList();
+        var statements = StatementsToOpen(sql);
         if (statements.Count > 1 && statements[^1] is SelectStatement select && !VariableStatements.SetsVariables(select))
         {
             var setters = statements.SkipLast(1).ToList();
@@ -165,8 +168,7 @@ public static partial class SqlImport
 
     private static SelectStatement ParseSelect(string sql)
     {
-        var statements = Parse(sql).Batches.SelectMany(b => b.Statements).ToList();
-        return statements switch
+        return StatementsToOpen(sql) switch
         {
             [] => throw new ImportException("There's no query here to open."),
             [SelectStatement select] => select,
@@ -175,6 +177,15 @@ public static partial class SqlImport
             _ => throw new ImportException(
                 "Select a single SELECT statement (with its DECLARE and SET statements) to open it in Visual Query.")
         };
+    }
+
+    /// <exception cref="ImportException">The SQL does not parse, or a statement is too long for the canvas.</exception>
+    private static List<TSqlStatement> StatementsToOpen(string sql)
+    {
+        var statements = Parse(sql).Batches.SelectMany(b => b.Statements).ToList();
+        var check = new LengthCheck();
+        foreach (var statement in statements) statement.Accept(check);
+        return statements;
     }
 
     /// <summary>The first statement of a SQL, if it is a SELECT.</summary>
@@ -204,8 +215,8 @@ public static partial class SqlImport
 
     internal static TSqlScript Parse(string sql)
     {
-        var parser = new TSql170Parser(initialQuotedIdentifiers: true);
-        var fragment = parser.Parse(new StringReader(sql), out var errors);
+        var (fragment, errors) = LargeStack.Run(sql, () =>
+            (new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var found), found));
         if (errors.Count > 0)
         {
             var e = errors[0];
@@ -219,6 +230,41 @@ public static partial class SqlImport
     {
         var words = System.Text.RegularExpressions.Regex.Replace(statement.GetType().Name.Replace("Statement", ""), "(?<!^)([A-Z])", " $1").ToUpperInvariant();
         return ("AEIOU".Contains(words[0]) ? "an " : "a ") + words + " statement";
+    }
+
+    /// <summary>
+    /// Stops at a chain of more than 1,000 parts: a UNION b UNION c, a OR b OR c, a + b + c, or brackets in brackets. The parser puts
+    /// each part one level deeper. Thus, the code that reads the tree would fill the stack, and nobody can work with it on a canvas.
+    /// </summary>
+    private sealed class LengthCheck : TSqlFragmentVisitor
+    {
+        private const int MaxParts = 1_000;
+
+        // The visitor comes to the outer level of a chain first. Thus, it stops before it goes down.
+        public override void Visit(BinaryQueryExpression node) => Check(node);
+        public override void Visit(QueryParenthesisExpression node) => Check(node);
+        public override void Visit(BooleanBinaryExpression node) => Check(node);
+        public override void Visit(BooleanParenthesisExpression node) => Check(node);
+        public override void Visit(BinaryExpression node) => Check(node);
+        public override void Visit(ParenthesisExpression node) => Check(node);
+
+        private static void Check(TSqlFragment node)
+        {
+            var parts = 1;
+            for (var inner = Inner(node); inner != null; inner = Inner(inner))
+                if (++parts > MaxParts) throw new ImportException("This query is too long for Visual Query.");
+        }
+
+        private static TSqlFragment? Inner(TSqlFragment node) => node switch
+        {
+            BinaryQueryExpression union => union.FirstQueryExpression,
+            QueryParenthesisExpression brackets => brackets.QueryExpression,
+            BooleanBinaryExpression condition => condition.FirstExpression,
+            BooleanParenthesisExpression brackets => brackets.Expression,
+            BinaryExpression sum => sum.FirstExpression,
+            ParenthesisExpression brackets => brackets.Expression,
+            _ => null
+        };
     }
 
     private sealed class TableCollector : TSqlFragmentVisitor

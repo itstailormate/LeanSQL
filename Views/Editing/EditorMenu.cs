@@ -151,7 +151,8 @@ public static class EditorMenu
     {
         var start = editor.SelectionStart;
         var text = editor.SelectedText;
-        var line = editor.Document.GetLineByOffset(start);
+        var firstWord = start + text.Length - text.TrimStart().Length; // the selection can start with empty lines
+        var line = editor.Document.GetLineByOffset(firstWord);
         var lineText = editor.Document.GetText(line);
         var indent = lineText[..(lineText.Length - lineText.TrimStart().Length)];
 

@@ -54,10 +54,13 @@ public sealed class CompletionPopup
     public bool IsOpen => _popup.IsOpen;
     public CompletionEntry? Selected => _list.SelectedItem as CompletionEntry;
 
-    /// <summary>Shows the entries at a point of the target (the bottom-left corner of the word), with the first entry selected.</summary>
-    public void Show(IReadOnlyList<CompletionEntry> entries, Point at)
+    /// <summary>
+    /// Shows the entries at a point of the target (the bottom-left corner of the word). The selection stays if its entry is still in
+    /// the list. If not, the first entry gets it. <paramref name="select"/> gets it in all cases.
+    /// </summary>
+    public void Show(IReadOnlyList<CompletionEntry> entries, Point at, CompletionEntry? select = null)
     {
-        var keep = Selected;
+        var keep = select ?? Selected;
         _list.ItemsSource = entries;
         _list.SelectedItem = keep != null && entries.Contains(keep) ? keep : entries.FirstOrDefault();
         _list.ScrollIntoView(_list.SelectedItem);

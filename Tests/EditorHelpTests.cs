@@ -37,6 +37,33 @@ public class EditorHelpTests
     }
 
     [Theory]
+    [InlineData("end", "END")]
+    [InlineData("orders", "dbo.Orders")]
+    [InlineData("en", "EndDate")]
+    public void A_complete_word_comes_first(string typed, string first)
+    {
+        var entries = new[]
+        {
+            new CompletionEntry("EndDate", EntryKind.Column, ""),
+            new CompletionEntry("OrdersTotal", EntryKind.Column, ""),
+            new CompletionEntry("dbo.Orders", EntryKind.Table, ""),
+            new CompletionEntry("END", EntryKind.Keyword, "")
+        };
+        Assert.Equal(first, CompletionSource.Filter(entries, typed)[0].Text);
+    }
+
+    [Theory]
+    [InlineData("END", EntryKind.Keyword, "end", false, true)]
+    [InlineData("EndDate", EntryKind.Column, "end", false, false)] // the user selected a different entry
+    [InlineData("COUNT", EntryKind.Function, "COUNT", false, false)] // a function gets its brackets
+    [InlineData("END", EntryKind.Keyword, "END", true, false)] // the cursor is in EndDate: do not split the word
+    [InlineData("dbo.Orders", EntryKind.Table, "Orders", false, false)] // the entry adds the schema
+    public void Enter_after_a_complete_word_makes_a_new_line(string text, EntryKind kind, string word, bool letterFollows, bool newLine)
+    {
+        Assert.Equal(newLine, CompletionSource.EnterMakesNewLine(new CompletionEntry(text, kind, ""), word, letterFollows));
+    }
+
+    [Theory]
     [InlineData("SELECT DATEADD(DAY, |", "DATEADD", 1)]
     [InlineData("SELECT DATEADD(DAY, LEN(x|", "LEN", 0)]
     [InlineData("SELECT DATEADD(DAY, LEN(x), |", "DATEADD", 2)]

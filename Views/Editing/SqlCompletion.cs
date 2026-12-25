@@ -11,7 +11,8 @@ namespace LeanSQL.Views.Editing;
 /// Autocomplete in the editor of a query tab. The list opens one time for each word: after the second letter of the word, immediately
 /// after "alias." (the columns of that table) or "schema." (the tables of that schema), or with its shortcut (Ctrl+Space). Then it
 /// filters while you type, and it closes at a space or a punctuation mark. Esc closes it for the remaining part of the word.
-/// ↑ ↓ PgUp PgDn move the selection. Tab or Enter inserts the entry. A function gets its brackets, with the caret between them.
+/// ↑ ↓ PgUp PgDn move the selection. Tab or Enter inserts the entry, but Enter after a complete word makes a new line.
+/// A function gets its brackets, with the caret between them.
 /// </summary>
 public sealed class SqlCompletion
 {
@@ -21,6 +22,7 @@ public sealed class SqlCompletion
     private readonly CompletionPopup _popup;
 
     private List<CompletionEntry>? _entries; // the entries of the open list, before the filter
+    private string? _typed;                 // the typed part at the latest filter
     private int _start = -1;                // the start position of the word that the list completes. -1 if the list is closed.
     private int _dismissedStart = -1;       // the word whose list the user closed with Esc
     private int _request;                   // the latest open: the app discards an older, slower catalog load
@@ -100,18 +102,23 @@ public sealed class SqlCompletion
         }
         if (_entries == null) return; // the load continues
 
-        var matches = CompletionSource.Filter(_entries, doc.GetText(_start, caret - _start).TrimStart('['));
+        var typed = doc.GetText(_start, caret - _start).TrimStart('[');
+        var matches = CompletionSource.Filter(_entries, typed);
+        // A complete word gets the selection, but only after a change of the text: a scroll keeps the choice of the arrow keys.
+        var complete = typed == _typed ? null : matches.FirstOrDefault(m => m.Text.Equals(typed, StringComparison.OrdinalIgnoreCase));
+        _typed = typed;
         var view = _editor.TextArea.TextView;
         view.EnsureVisualLines();
         var corner = view.GetVisualPosition(new TextViewPosition(doc.GetLocation(_start)), VisualYPosition.LineBottom) - view.ScrollOffset;
         if (matches.Count == 0 || corner.Y < 0 || corner.Y > view.ActualHeight) _popup.Hide();
-        else _popup.Show(matches, corner);
+        else _popup.Show(matches, corner, complete);
     }
 
     private void Close()
     {
         _start = -1;
         _entries = null;
+        _typed = null;
         _request++;
         _popup.Hide();
     }
@@ -132,6 +139,9 @@ public sealed class SqlCompletion
             case Key.Up: _popup.Move(-1); break;
             case Key.PageDown: _popup.Move(+12); break;
             case Key.PageUp: _popup.Move(-12); break;
+            case Key.Enter when Keyboard.Modifiers == ModifierKeys.None && _popup.Selected is { } same && WordIsComplete(same):
+                Close();
+                return; // the editor makes the new line
             case Key.Tab or Key.Enter when Keyboard.Modifiers == ModifierKeys.None && _popup.Selected is { } entry:
                 Insert(entry);
                 break;
@@ -143,6 +153,14 @@ public sealed class SqlCompletion
                 return;
         }
         e.Handled = true;
+    }
+
+    private bool WordIsComplete(CompletionEntry selected)
+    {
+        var doc = _editor.Document;
+        var caret = _editor.CaretOffset;
+        return CompletionSource.EnterMakesNewLine(selected, doc.GetText(_start, caret - _start),
+            letterFollows: caret < doc.TextLength && IsWordChar(doc.GetCharAt(caret)));
     }
 
     /// <summary>

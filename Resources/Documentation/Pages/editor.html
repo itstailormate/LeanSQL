@@ -12,6 +12,7 @@
 <div class="pop" style="width:230px;margin-left:120px"><div class="on">CustomerId<span>int</span></div><div>CustomerNote<span>nvarchar</span></div></div><span class="k">FROM</span> dbo.Orders <span class="k">AS</span> o</div></div></div><figcaption>After “o.” the list shows the columns of dbo.Orders.</figcaption></figure>
 <ul>
 <li><kbd>↑</kbd> and <kbd>↓</kbd> select a name. <kbd>Tab</kbd> or <kbd>Enter</kbd> inserts it. <kbd>Esc</kbd> closes the list.</li>
+<li>If you typed the full word, <kbd>Enter</kbd> makes a new line.</li>
 <li>The list contains aliases, columns, tables, views, CTEs, functions, types and keywords.</li>
 <li>The columns of CTEs and of subselects in <code>FROM</code> are also in the list.</li>
 </ul>
@@ -39,6 +40,7 @@
 <tr><td>Next match, previous match</td><td><kbd>F3</kbd>, <kbd>Shift</kbd>+<kbd>F3</kbd></td></tr>
 </tbody></table></div>
 <p>The commands are also in the right-click menu. Beautify does not change comments and names.</p>
+<p>To find or replace in one part of the script only, select more than one line first. Then the number of matches shows <b>in the selection</b>. Close the find bar to search in the full script again.</p>
 
 <h2 id="editor-files">Save and open files</h2>
 <ul>
@@ -62,6 +64,7 @@
 <h2 id="editor-limits">Limitations</h2>
 <ul>
 <li>If your login cannot read the list of objects, SmartAssist shows no red underlines.</li>
+<li>SmartAssist does not examine a script of more than 2 million characters.</li>
 <li>After you create or change a table in a different program, right-click the database and click <b>Refresh</b>. Then autocomplete knows the new names.</li>
 </ul>
 </article>

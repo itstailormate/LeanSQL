@@ -72,4 +72,32 @@ public class SqlBeautifierTests
     [Fact]
     public void Unreadable_sql_is_reported() =>
         Assert.Throws<FormatException>(() => SqlBeautifier.Format("select 'unterminated"));
+
+    [Fact]
+    public void The_text_after_a_selection_does_not_move_into_a_comment()
+    {
+        const string selected = "    DELETE FROM dbo.Samples -- old ones\r\n    ";
+        Assert.EndsWith("FROM dbo.Samples -- old ones\r\n    WHERE Id = 5", SqlBeautifier.Format(selected, "    ") + "WHERE Id = 5");
+    }
+
+    [Theory]
+    [InlineData("\r\n  ", "")]
+    [InlineData("", "\r\n\r\n")]
+    [InlineData(" ", " ")]
+    public void The_white_space_at_the_ends_of_a_selection_stays(string start, string end)
+    {
+        Assert.Equal($"{start}SELECT 1{end}", SqlBeautifier.Format($"{start}select 1{end}"));
+    }
+
+    [Theory]
+    [InlineData("  \r\n\t")]
+    [InlineData("")]
+    public void Only_white_space_does_not_change(string text) => Assert.Equal(text, SqlBeautifier.Format(text));
+
+    [Fact]
+    public void The_number_of_a_GO_stays_on_its_line()
+    {
+        Assert.Equal(Lines("SELECT 1", "GO 5", "SELECT 2", "GO", "SELECT 3"),
+            SqlBeautifier.Format("select 1\nGO 5\nselect 2\ngo\nselect 3"));
+    }
 }

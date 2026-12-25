@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Views.Editing;
@@ -71,7 +72,9 @@ public static partial class DerivedTables
     /// The SELECT list of a body (the first part of a UNION): the names as they come out. The method keeps * items, and
     /// the caller expands them. It skips columns without a name. Returns null if the body does not parse.
     /// </summary>
-    public static IReadOnlyList<SelectItem>? SelectItems(string body)
+    public static IReadOnlyList<SelectItem>? SelectItems(string body) => LargeStack.Run(body, () => ReadItems(body));
+
+    private static IReadOnlyList<SelectItem>? ReadItems(string body)
     {
         var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(body), out var errors);
         if (errors.Count > 0 || fragment is not TSqlScript script ||

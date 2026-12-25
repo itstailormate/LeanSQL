@@ -27,7 +27,10 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
     /// with the reason if it is not sure which query that is, or if the query cannot be in a CTE.
     /// <paramref name="total"/> is the number of results of the full batch (0: not known).
     /// </summary>
-    public static SourceQuery For(string batch, int index, IReadOnlyList<string> resultColumns, int total = 0)
+    public static SourceQuery For(string batch, int index, IReadOnlyList<string> resultColumns, int total = 0) =>
+        LargeStack.Run(batch, () => Read(batch, index, resultColumns, total));
+
+    private static SourceQuery Read(string batch, int index, IReadOnlyList<string> resultColumns, int total)
     {
         var statements = SqlImport.Parse(batch).Batches.SelectMany(b => b.Statements).ToList();
         var at = Find(statements, index, total);

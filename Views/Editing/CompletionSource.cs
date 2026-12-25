@@ -142,8 +142,9 @@ public static partial class CompletionSource
         {
             var name = e.Text.Trim('[', ']');
             var last = e.LastPart.Trim('[', ']');
-            if (name.StartsWith(typed, StringComparison.OrdinalIgnoreCase) || last.StartsWith(typed, StringComparison.OrdinalIgnoreCase)) return 0;
-            return name.Contains(typed, StringComparison.OrdinalIgnoreCase) ? 1 : -1;
+            if (name.Equals(typed, StringComparison.OrdinalIgnoreCase) || last.Equals(typed, StringComparison.OrdinalIgnoreCase)) return 0;
+            if (name.StartsWith(typed, StringComparison.OrdinalIgnoreCase) || last.StartsWith(typed, StringComparison.OrdinalIgnoreCase)) return 1;
+            return name.Contains(typed, StringComparison.OrdinalIgnoreCase) ? 2 : -1;
         }
 
         return entries.Select(e => (Entry: e, Score: Score(e, typed)))
@@ -151,6 +152,13 @@ public static partial class CompletionSource
             .OrderBy(x => x.Score).ThenBy(x => x.Entry.Kind).ThenBy(x => x.Entry.Text.Length).ThenBy(x => x.Entry.Text, StringComparer.OrdinalIgnoreCase)
             .Take(limit).Select(x => x.Entry).ToList();
     }
+
+    /// <summary>
+    /// True if Enter closes the list and makes a new line, because the word is complete: END stays END. A function gets its brackets.
+    /// If a letter follows the cursor, a new line would split the word.
+    /// </summary>
+    public static bool EnterMakesNewLine(CompletionEntry selected, string word, bool letterFollows) =>
+        !letterFollows && selected.Kind != EntryKind.Function && selected.Text.Equals(word, StringComparison.OrdinalIgnoreCase);
 
     // ───────────────────────────── the query's sources ─────────────────────────────
 

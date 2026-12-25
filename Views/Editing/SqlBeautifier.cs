@@ -43,14 +43,17 @@ public static partial class SqlBeautifier
 
     /// <summary>
     /// The formatted SQL. The lines after the first line start with <paramref name="baseIndent"/> (the indentation
-    /// of the line where the selection starts). Throws <see cref="FormatException"/> if the method cannot read the text.
+    /// of the line where the selection starts). The white space at the two ends stays. If it does not, the text after a selection
+    /// can move into a -- comment. Throws <see cref="FormatException"/> if the method cannot read the text.
     /// </summary>
     public static string Format(string sql, string baseIndent = "")
     {
+        if (string.IsNullOrWhiteSpace(sql)) return sql;
         var items = Tokenize(sql);
         Capitalize(items);
-        var output = Layout(items, baseIndent);
-        return sql.EndsWith('\n') ? output + "\n" : output;
+        var start = sql[..^sql.TrimStart().Length];
+        var end = sql[sql.TrimEnd().Length..];
+        return start + Layout(items, baseIndent) + end;
     }
 
     private static List<Item> Tokenize(string sql)
@@ -205,13 +208,14 @@ public static partial class SqlBeautifier
                 case Kind.Word:
                     BeforeWord(item, prev, next, frame, cases, ref between, w);
                     w.Emit(item.Text, Space(prev, item));
-                    if (up == "GO") w.NewLine(0);
+                    if (up == "GO" && (i + 1 == items.Count || !IsCount(items[i + 1]))) w.NewLine(0);
                     break;
 
                 default:
                     if (item.Kind == Kind.Ident && up == "OFFSET" && frame.Block && frame.Clause == Clause.OrderBy)
                         w.NewLine(frame.Indent); // OFFSET … FETCH starts its own line after ORDER BY
                     w.Emit(item.Text, Space(prev, item, beforePrev));
+                    if (prev?.Upper == "GO" && IsCount(item)) w.NewLine(0);
                     break;
             }
             beforePrev = prev;
@@ -323,6 +327,9 @@ public static partial class SqlBeautifier
         if (cur.Adjacent && IsOperator(prev) && IsOperator(cur)) return false; // <=, <>, != stay together
         return true;
     }
+
+    /// <summary>The 5 of GO 5. It must stay on the line of the GO.</summary>
+    private static bool IsCount(Item item) => !item.NewlineBefore && item.Text.All(char.IsAsciiDigit);
 
     private static bool IsOperator(Item item) => item.Kind == Kind.Other && OperatorPattern().IsMatch(item.Text);
 
