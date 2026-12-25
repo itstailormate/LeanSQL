@@ -32,7 +32,7 @@ public sealed record SourceQuery(string Prologue, string Ctes, string Body, stri
 
     private static SourceQuery Read(string batch, int index, IReadOnlyList<string> resultColumns, int total)
     {
-        var statements = SqlImport.Parse(batch).Batches.SelectMany(b => b.Statements).ToList();
+        var statements = SqlImport.ParseAnyLength(batch).Batches.SelectMany(b => b.Statements).ToList();
         var at = Find(statements, index, total);
         if (statements[at] is not SelectStatement select)
             throw new ImportException("These rows come from the OUTPUT of a statement that changes data, not from a SELECT.");

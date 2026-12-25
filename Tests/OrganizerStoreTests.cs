@@ -1,15 +1,23 @@
 using System.IO;
 using System.Text.Json;
+using LeanSQL.Services;
 using LeanSQL.Services.Organizer;
 using Xunit;
 
 namespace LeanSQL.Tests;
 
+/// <summary>Counts the saves, and writes nothing.</summary>
+internal sealed class CountedOrganizerFile(OrganizerFile content, Action saved) : JsonFile<OrganizerFile>("not used")
+{
+    public override (OrganizerFile Value, bool Damaged) Load() => (content, false);
+    public override void Save(OrganizerFile value) => saved();
+}
+
 /// <summary>Table Organizer storage: edits save immediately, a folder move cannot lose a subtree, and damaged files are kept.</summary>
 public class OrganizerStoreTests
 {
     private int _saves;
-    private OrganizerStore NewStore(OrganizerFile? file = null) => new(() => file ?? new OrganizerFile(), _ => _saves++);
+    private OrganizerStore NewStore(OrganizerFile? content = null) => new(new CountedOrganizerFile(content ?? new OrganizerFile(), () => _saves++));
 
     private static OrganizerTable T(string table, params string[] columns) =>
         new() { Server = "sqlserver01", Database = "SalesDb", Schema = "dbo", Table = table, Columns = columns.ToList() };
@@ -119,8 +127,7 @@ public class OrganizerStoreTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "organizer.json"), "{ not json");
-            var file = OrganizerStore.LoadFrom(folder);
-            Assert.Empty(file.Folders);
+            Assert.Empty(new OrganizerStore(folder).Folders);
             Assert.Equal("{ not json", File.ReadAllText(Path.Combine(folder, "organizer.json.bad")));
         }
         finally { Directory.Delete(folder, true); }
@@ -130,7 +137,7 @@ public class OrganizerStoreTests
     public void MissingFile_StartsEmpty_NoBadFile()
     {
         var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
-        Assert.Empty(OrganizerStore.LoadFrom(folder).Folders);
+        Assert.Empty(new OrganizerStore(folder).Folders);
         Assert.False(File.Exists(Path.Combine(folder, "organizer.json.bad")));
     }
 
@@ -138,11 +145,21 @@ public class OrganizerStoreTests
     public void UnreadableFile_NothingIsSavedOverIt()
     {
         // The app must never replace a locked organizer.json, or one that it cannot read, with the empty organizer that it shows.
-        var store = new OrganizerStore(() => throw new IOException("locked"), _ => _saves++);
-        Assert.True(store.LoadFailed);
-        store.AddFolder(null, "Lab results");
-        Assert.Single(store.Folders);
-        Assert.Equal(0, _saves);
+        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, "organizer.json");
+            new OrganizerStore(folder).AddFolder(null, "Mine");
+            var before = File.ReadAllText(path);
+            OrganizerStore store;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) store = new OrganizerStore(folder);
+            Assert.True(store.LoadFailed);
+            store.AddFolder(null, "Lab results");
+            Assert.Single(store.Folders);
+            Assert.Equal(before, File.ReadAllText(path));
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]
@@ -154,13 +171,12 @@ public class OrganizerStoreTests
         {
             File.WriteAllText(Path.Combine(folder, "organizer.json"),
                 "{\"Folders\":[{\"Name\":\"A\",\"Folders\":null,\"Tables\":[{\"Table\":\"T\",\"Columns\":null}]},null]}");
-            var file = OrganizerStore.LoadFrom(folder);
-            var a = Assert.Single(file.Folders);
+            var a = Assert.Single(new OrganizerStore(folder).Folders);
             Assert.Empty(a.Folders);
             Assert.Empty(Assert.Single(a.Tables).Columns);
 
             File.WriteAllText(Path.Combine(folder, "organizer.json"), "{\"Folders\":null}");
-            Assert.Empty(OrganizerStore.LoadFrom(folder).Folders);
+            Assert.Empty(new OrganizerStore(folder).Folders);
         }
         finally { Directory.Delete(folder, true); }
     }

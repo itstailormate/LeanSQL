@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace LeanSQL.Services.Organizer;
 
 /// <summary>
@@ -11,28 +9,26 @@ public sealed class OrganizerStore
 {
     private const string FileName = "organizer.json";
 
-    private readonly OrganizerFile _file;
-    private readonly Action<OrganizerFile> _save;
-    private readonly Action _delete;
+    private readonly JsonFile<OrganizerFile> _file;
+    private readonly OrganizerFile _content;
 
-    public OrganizerStore() : this(() => LoadFrom(AppData.Folder), f => AppData.Save(FileName, f), () => AppData.Delete(FileName)) { }
+    /// <param name="folder">For tests: the location of the file.</param>
+    public OrganizerStore(string? folder = null) : this(new JsonFile<OrganizerFile>(FileName, folder)) { }
 
-    /// <summary>For tests: the location of the file for reads, writes and the delete.</summary>
-    public OrganizerStore(Func<OrganizerFile> load, Action<OrganizerFile> save, Action? delete = null)
+    internal OrganizerStore(JsonFile<OrganizerFile> file)
     {
-        _delete = delete ?? (() => { });
+        _file = file;
         try
         {
-            _file = load();
+            _content = Normalize(file.Load().Value);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             // The file is locked (antivirus, OneDrive) or there is no access. Start empty, and never save this empty
             // state over the real file.
-            _file = new OrganizerFile();
+            _content = new OrganizerFile();
             LoadFailed = true;
         }
-        _save = save;
     }
 
     /// <summary>
@@ -41,19 +37,10 @@ public sealed class OrganizerStore
     /// </summary>
     public bool LoadFailed { get; private set; }
 
-    public IReadOnlyList<OrganizerFolder> Folders => _file.Folders;
+    public IReadOnlyList<OrganizerFolder> Folders => _content.Folders;
 
     /// <summary>Occurs after each edit, when the edit is saved.</summary>
     public event EventHandler? Changed;
-
-    /// <summary>
-    /// Reads organizer.json from <paramref name="folder"/>. If the file is not valid JSON, the method copies it to organizer.json.bad
-    /// and returns an empty organizer. IO errors (and a failed .bad copy) throw exceptions. Thus, the store knows that it must not save.
-    /// </summary>
-    internal static OrganizerFile LoadFrom(string folder)
-    {
-        return Normalize(AppData.LoadStrict<OrganizerFile>(FileName, folder).Value);
-    }
 
     /// <summary>A file that a person edited can contain null lists or null entries. The tree must never see them.</summary>
     private static OrganizerFile Normalize(OrganizerFile file)
@@ -82,8 +69,8 @@ public sealed class OrganizerStore
     /// <summary>Deletes all folders and the file. If the app cannot delete the file, the method throws an exception and changes nothing.</summary>
     public void Clear()
     {
-        _delete();
-        _file.Folders.Clear();
+        _file.Delete();
+        _content.Folders.Clear();
         LoadFailed = false; // there is no file to keep safe now
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -204,7 +191,7 @@ public sealed class OrganizerStore
     }
 
     /// <summary>The parent folder of a folder. Null at the top level.</summary>
-    public OrganizerFolder? ParentOf(OrganizerFolder folder) => FindParent(_file.Folders, null, folder);
+    public OrganizerFolder? ParentOf(OrganizerFolder folder) => FindParent(_content.Folders, null, folder);
 
     private static OrganizerFolder? FindParent(List<OrganizerFolder> list, OrganizerFolder? owner, OrganizerFolder target)
     {
@@ -216,11 +203,11 @@ public sealed class OrganizerStore
         return null;
     }
 
-    private List<OrganizerFolder> ListFor(OrganizerFolder? parent) => parent?.Folders ?? _file.Folders;
+    private List<OrganizerFolder> ListFor(OrganizerFolder? parent) => parent?.Folders ?? _content.Folders;
 
     private void Commit()
     {
-        if (!LoadFailed) _save(_file);
+        if (!LoadFailed) _file.Save(_content);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

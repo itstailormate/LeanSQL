@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -38,7 +37,7 @@ internal sealed partial class OpenTransactions
     {
         if (!script.Contains("TRAN", StringComparison.OrdinalIgnoreCase) &&
             !script.Contains("ANSI_DEFAULTS", StringComparison.OrdinalIgnoreCase)) return ""; // most scripts, also very long ones
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(script), out _);
+        var tokens = ScriptParser.Tokens(script, out _);
         return string.Join(' ', tokens.Where(t => t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
             or TSqlTokenType.MultilineComment or TSqlTokenType.QuotedIdentifier or TSqlTokenType.AsciiStringLiteral
             or TSqlTokenType.UnicodeStringLiteral or TSqlTokenType.AsciiStringOrQuotedIdentifier)).Select(t => t.Text));

@@ -110,8 +110,8 @@ public partial class SettingsWindow : Window
 
     private void ClearHistory()
     {
-        if (RunHistory.Current.Clear() is { } problem)
-            ThemedDialog.Notify(this, DialogKind.Warning, "Couldn't delete the history", problem);
+        try { RunHistory.Current.Clear(); }
+        catch (Exception ex) when (AppFile.IsProblem(ex)) { ThemedDialog.Notify(this, DialogKind.Warning, "Couldn't delete the history", ex.Message); }
     }
 
     /// <summary>
@@ -174,7 +174,6 @@ public partial class SettingsWindow : Window
         KeyBindings.Apply(_shortcuts.ToDictionary(p => p.Key, p => (IReadOnlyList<Shortcut>)p.Value)); // also saves the settings
         App.Settings.Save();
         if (deleteRuns) ClearHistory(); // after the save: a run that ends now does not write the file again
-        RunHistory.Current.ApplySettings();
         DialogResult = true;
     }
 

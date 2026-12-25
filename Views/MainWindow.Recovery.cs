@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using ICSharpCode.AvalonEdit.Document;
 using LeanSQL.Services;
 
 namespace LeanSQL.Views;
@@ -9,28 +10,45 @@ namespace LeanSQL.Views;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>It starts at the first change after a write, and a later change does not start it again. Thus, it also ends while the user types.</summary>
+    /// <summary>An unsaved tab. The editor makes a new version for each change of the text, thus a compare does not read the text.</summary>
+    private sealed record UnsavedTab(QueryTab Tab, UnsavedQuery Details, ITextSourceVersion Version);
+
     private readonly DispatcherTimer _recoveryTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private IReadOnlyList<UnsavedTab> _copied = Array.Empty<UnsavedTab>(); // the state of the last copy
 
-    private void InitRecovery() => _recoveryTimer.Tick += (_, _) => SaveRecoveryCopy();
-
-    private void WatchForRecovery(QueryTab tab)
+    /// <summary>Looks for changes all the time. Thus, the copy is never older than some seconds, also if the user types without a stop.</summary>
+    private void InitRecovery()
     {
-        var wasDirty = tab.IsDirty;
-        tab.TextEdited += (_, _) => _recoveryTimer.Start();
-        tab.StateChanged += (_, _) =>
+        _recoveryTimer.Tick += (_, _) =>
         {
-            if (wasDirty && !tab.IsDirty) SaveRecoveryCopy(); // saved: the copy goes immediately
-            else if (tab.IsDirty) _recoveryTimer.Start();     // possibly a new name or database
-            wasDirty = tab.IsDirty;
+            if (!ReadUnsaved().Tabs.SequenceEqual(_copied)) SaveRecoveryCopy();
         };
+        _recoveryTimer.Start();
+    }
+
+    /// <summary>After a save, the copy goes immediately.</summary>
+    private void WatchForRecovery(QueryTab tab) => tab.StateChanged += (_, _) =>
+    {
+        if (!tab.IsDirty && _copied.Any(c => c.Tab == tab)) SaveRecoveryCopy();
+    };
+
+    private (IReadOnlyList<UnsavedTab> Tabs, IReadOnlyList<ITextSource> Texts) ReadUnsaved()
+    {
+        var (tabs, texts) = (new List<UnsavedTab>(), new List<ITextSource>());
+        foreach (var tab in AllTabs().Select(t => t.Doc).OfType<QueryTab>())
+        {
+            if (tab.Unsaved is not var (details, text)) continue;
+            tabs.Add(new UnsavedTab(tab, details, text.Version));
+            texts.Add(text);
+        }
+        return (tabs, texts);
     }
 
     private void SaveRecoveryCopy()
     {
-        _recoveryTimer.Stop();
-        var queries = AllTabs().Select(t => t.Doc).OfType<QueryTab>().Select(t => t.UnsavedCopy()).OfType<Func<UnsavedQuery>>().ToList();
-        RecoveryStore.Current.Save(() => queries.Select(read => read()).ToList());
+        var (tabs, texts) = ReadUnsaved();
+        _copied = tabs;
+        RecoveryStore.Current.Save(() => tabs.Zip(texts, (tab, text) => tab.Details with { Sql = text.Text }).ToList());
     }
 
     /// <summary>After a normal close, there is nothing to recover.</summary>

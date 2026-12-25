@@ -1,5 +1,5 @@
-using System.IO;
 using System.Text;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder;
@@ -44,7 +44,6 @@ internal static class VariableText
     private static IEnumerable<TSqlParserToken> Tokens(string sql)
     {
         if (!sql.Contains('@')) return Array.Empty<TSqlParserToken>();
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(sql), out _);
-        return tokens?.Where(t => t.Text is ['@', not '@', ..]) ?? Array.Empty<TSqlParserToken>();
+        return ScriptParser.Tokens(sql, out _).Where(t => t.Text is ['@', not '@', ..]);
     }
 }

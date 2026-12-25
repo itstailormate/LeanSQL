@@ -6,27 +6,27 @@ namespace LeanSQL.Tests;
 /// <summary>The texts of a run in Messages, and the line that a double-click on an error opens.</summary>
 public class RunMessagesTests
 {
-    private static string Error(string sql, string? procedure, int line, int startLine = 0, int lineOffset = 0) =>
-        RunMessages.Error(8134, 16, 1, procedure, line, "Divide by zero.", new SqlBatch(sql, startLine, 1), lineOffset).Text;
+    private static MessageLine Error(string sql, string? procedure, int line, int startLine = 0, int lineOffset = 0) =>
+        RunMessages.Error(8134, 16, 1, procedure, line, "Divide by zero.", new SqlBatch(sql, startLine, 1), lineOffset);
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     public void An_error_of_the_script_has_the_line_in_the_editor(string? procedure)
     {
-        var text = Error("SELECT 1/0", procedure, line: 2, startLine: 10, lineOffset: 100);
-        Assert.Equal("Msg 8134, Level 16, State 1, Line 112\nDivide by zero.", text);
-        Assert.Equal(112, RunMessages.LineOf(text));
+        var error = Error("SELECT 1/0", procedure, line: 2, startLine: 10, lineOffset: 100);
+        Assert.Equal(("Msg 8134, Level 16, State 1, Line 112\nDivide by zero.", true), (error.Text, error.IsError));
+        Assert.Equal(112, error.Error?.ScriptLine);
     }
 
     /// <summary>The line counts from the start of the procedure, thus it is not a line of the script.</summary>
     [Fact]
     public void An_error_in_a_procedure_names_it_and_has_no_line_in_the_editor()
     {
-        var text = Error("EXEC dbo.Totals", "dbo.Totals", line: 12, startLine: 199);
-        Assert.Equal("Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12\nDivide by zero.", text);
-        Assert.Null(RunMessages.LineOf(text));
-        Assert.True(RunMessages.IsInProcedure(text));
+        var error = Error("EXEC dbo.Totals", "dbo.Totals", line: 12, startLine: 199);
+        Assert.Equal("Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12\nDivide by zero.", error.Text);
+        Assert.Equal("dbo.Totals", error.Error?.Procedure);
+        Assert.Null(error.Error?.ScriptLine);
     }
 
     [Theory]
@@ -35,14 +35,14 @@ public class RunMessagesTests
     [InlineData("-- totals\nALTER  FUNCTION dbo.F() RETURNS int AS BEGIN RETURN 1/0 END")]
     [InlineData("CREATE TRIGGER t ON dbo.Orders AFTER INSERT AS SELEC 1")]
     public void A_mistake_in_the_procedure_that_the_script_creates_keeps_its_line(string sql) =>
-        Assert.Equal(23, RunMessages.LineOf(Error(sql, "P", line: 3, startLine: 20)));
+        Assert.Equal(23, Error(sql, "P", line: 3, startLine: 20).Error?.ScriptLine);
 
     [Fact]
     public void An_error_without_a_line_or_a_number_opens_nothing()
     {
-        Assert.Null(RunMessages.LineOf(Error("SELECT 1", null, line: 0, startLine: 20)));
-        Assert.Null(RunMessages.LineOf("The server was not found. Line 4"));
-        Assert.False(RunMessages.IsInProcedure("Could not find stored procedure 'P'."));
+        var error = Error("SELECT 1", null, line: 0, startLine: 20).Error;
+        Assert.Equal((0, null), (error!.Line, error.ScriptLine));
+        Assert.Null(QueryRunResult.Failed("The server was not found. Line 4").Messages[0].Error);
     }
 
     [Fact]
@@ -67,6 +67,6 @@ public class RunMessagesTests
     {
         Assert.Contains("hadn't started", RunMessages.ConnectionClosed(notAllRan: true).Text);
         Assert.DoesNotContain("hadn't started", RunMessages.ConnectionClosed(notAllRan: false).Text);
-        Assert.Null(RunMessages.LineOf(RunMessages.ConnectionClosed(notAllRan: true).Text));
+        Assert.Null(RunMessages.ConnectionClosed(notAllRan: true).Error);
     }
 }

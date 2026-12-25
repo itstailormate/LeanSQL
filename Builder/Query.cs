@@ -43,9 +43,6 @@ public sealed class Query
 
     public List<SortItem> OrderBy { get; } = new();
 
-    /// <summary>The sorts that had to go. The canvas tells the user, and then it clears the list.</summary>
-    public List<LostSort> LostSorts { get; } = new();
-
     /// <summary>The variables, declared before the query.</summary>
     public VariableList Variables { get; } = new();
 
@@ -58,9 +55,12 @@ public sealed class Query
     /// <summary>Something changed in a block.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>A change removed sorts. It occurs before <see cref="Changed"/>.</summary>
+    public event Action<IReadOnlyList<LostSort>>? SortsLost;
+
     public void NotifyChanged()
     {
-        PruneSorts();
+        if (PruneSorts() is { Count: > 0 } lost) SortsLost?.Invoke(lost);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -135,9 +135,7 @@ public sealed class Query
         table.SetCall(call, columns);
         bool IsGone(ColumnRef c) => c.Table == table && table.Lacks(c.Column);
 
-        var told = LostSorts.Count;
-        var removed = block.RemoveUses(IsGone) + PruneSorts();
-        LostSorts.RemoveRange(told, LostSorts.Count - told); // the message of the edit counts them
+        var removed = block.RemoveUses(IsGone) + PruneSorts().Count; // the message of the edit counts the sorts, thus there is no event
         block.NotifyChanged();
         return new CallChange(removed, block.Tables.Where(t => t.Call?.Parts.Any(p => p.Column is { } c && IsGone(c)) == true).ToList());
     }
@@ -238,36 +236,37 @@ public sealed class Query
     /// </summary>
     public bool AllowsColumnSort => Parts.Count == 1 && !Parts[0].IsGrouped && !Parts[0].Distinct;
 
-    /// <summary>
-    /// Removes the sort items whose column is not there or is not permitted, and adds them to <see cref="LostSorts"/>. Returns their
-    /// number.
-    /// </summary>
-    private int PruneSorts() => OrderBy.RemoveAll(sort =>
+    /// <summary>Removes the sort items whose column is not there or is not permitted. Returns them.</summary>
+    private IReadOnlyList<LostSort> PruneSorts()
     {
-        if (sort.Raw != null || CanStay(sort)) return false;
-        LostSorts.Add(new LostSort(NameOf(sort), ReasonFor(sort)));
-        return true;
-    });
+        var lost = new List<LostSort>();
+        foreach (var sort in OrderBy.Where(s => s.Raw == null).ToList())
+        {
+            if (PlaceOf(sort) is { } place)
+            {
+                (sort.Output, sort.Column) = place;
+                continue;
+            }
+            lost.Add(new LostSort(NameOf(sort), ReasonFor(sort)));
+            OrderBy.Remove(sort);
+        }
+        return lost;
+    }
 
     /// <summary>
-    /// True if the query can have the sort. An output and its source column give the same sequence. Thus, if only one of the two is
-    /// permitted, the sort changes to that one.
+    /// What the query can sort by: an output, or a source column. The two give the same sequence. Thus, if only one of them is permitted, it
+    /// is that one. Null if the query cannot have the sort.
     /// </summary>
-    private bool CanStay(SortItem sort)
+    private (OutputColumn? Output, ColumnRef? Column)? PlaceOf(SortItem sort)
     {
         var outputs = Parts[0].Outputs;
         if (sort.Output is { } output)
-        {
-            if (outputs.Contains(output)) return true;
-            if (!AllowsColumnSort || !output.IsPlainColumn || !HasSource(output.Ref)) return false;
-            (sort.Output, sort.Column) = (null, output.Ref);
-            return true;
-        }
-        if (!HasSource(sort.Column)) return false;
-        if (AllowsColumnSort) return true;
-        if (outputs.FirstOrDefault(o => o.IsPlainColumn && o.Ref == sort.Column) is not { } same) return false;
-        (sort.Output, sort.Column) = (same, null);
-        return true;
+            return outputs.Contains(output) ? (output, null)
+                : AllowsColumnSort && output.IsPlainColumn && HasSource(output.Ref) ? (null, output.Ref)
+                : null;
+        if (!HasSource(sort.Column)) return null;
+        if (AllowsColumnSort) return (null, sort.Column);
+        return outputs.FirstOrDefault(o => o.IsPlainColumn && o.Ref == sort.Column) is { } same ? (same, null) : null;
     }
 
     private bool HasSource(ColumnRef? column) => column != null && Parts[0].Tables.Contains(column.Table) && !column.Table.Lacks(column.Column);

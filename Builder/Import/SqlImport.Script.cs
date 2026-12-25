@@ -127,7 +127,7 @@ public static partial class SqlImport
     {
         var pieces = new List<Piece>();
         var end = 0;
-        var batches = Parse(script).Batches;
+        var batches = ParseAnyLength(script).Batches;
         for (var i = 0; i < batches.Count; i++)
             foreach (var statement in batches[i].Statements)
             {

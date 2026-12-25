@@ -17,7 +17,7 @@ public partial class AboutWindow : Window
         Theme.Attach(this);
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText.Text = version is null ? "" : $"Version {version.Major}.{version.Minor}.{version.Build}";
-        DataText.Text = AppData.Folder;
+        DataText.Text = DataLocation.Current.Folder;
 
         SourceLink.NavigateUri = new Uri(SourceUrl);
         SourceLink.ToolTip = SourceUrl;
@@ -31,7 +31,7 @@ public partial class AboutWindow : Window
 
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
     {
-        Directory.CreateDirectory(AppData.Folder);
-        Process.Start(new ProcessStartInfo { FileName = AppData.Folder, UseShellExecute = true });
+        Directory.CreateDirectory(DataLocation.Current.Folder);
+        Process.Start(new ProcessStartInfo { FileName = DataLocation.Current.Folder, UseShellExecute = true });
     }
 }

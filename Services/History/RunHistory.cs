@@ -1,7 +1,3 @@
-using System.IO;
-using System.Security.Cryptography;
-using System.Text.Json;
-
 namespace LeanSQL.Services.History;
 
 /// <summary>
@@ -9,20 +5,25 @@ namespace LeanSQL.Services.History;
 /// the same as it encrypts saved passwords. There is no copy in memory: each action reads the file. Thus, two windows of LeanSQL
 /// use the same history. Only the runs that did not end are in memory. A failure never disturbs a run.
 /// </summary>
-/// <param name="read">The content of the file. Null if there is no file.</param>
 /// <param name="limit">The number of runs to keep, from the settings. 0: the history is off.</param>
-public sealed class RunHistory(Func<byte[]?> read, Action<byte[]> write, Action delete, Func<int> limit)
+public sealed class RunHistory(EncryptedFile<RunRecord> file, Func<int> limit)
 {
-    private const string FileName = "history.dat";
+    internal const string FileName = "history.dat";
 
-    public static RunHistory Current { get; } = new(
-        () => AppData.ReadBytes(FileName), bytes => AppData.WriteBytes(FileName, bytes), () => AppData.Delete(FileName),
-        () => App.Settings.KeepHistory ? App.Settings.HistoryRuns : 0);
+    public static RunHistory Current { get; } = ForTheApp();
+
+    private static RunHistory ForTheApp()
+    {
+        var history = new RunHistory(new(FileName), () => App.Settings.KeepHistory ? App.Settings.HistoryRuns : 0);
+        AppSettings.Saved += (_, _) => history.ApplySettings();
+        return history;
+    }
 
     /// <summary>If the history is off, it gets no new runs. The saved runs still show.</summary>
     public bool IsOn => limit() > 0;
 
     private readonly List<RunRecord> _running = new(); // newest first
+    private int _applied = limit();
     private string? _saveProblem;
 
     /// <summary>The runs, the settings of the history or a problem with the file changed.</summary>
@@ -33,9 +34,9 @@ public sealed class RunHistory(Func<byte[]?> read, Action<byte[]> write, Action 
     {
         try
         {
-            return (InProgress.Concat(Load()).ToList(), _saveProblem);
+            return (InProgress.Concat(file.Load()).ToList(), _saveProblem);
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             return (InProgress.ToList(), $"Couldn't read the history: {ex.Message}");
         }
@@ -59,24 +60,26 @@ public sealed class RunHistory(Func<byte[]?> read, Action<byte[]> write, Action 
         _running.RemoveAll(run.IsSameRun);
         try
         {
-            if (IsOn) Save(Load().Prepend(run)); // if the read fails, do not write: the old runs stay safe
+            if (IsOn) Save(file.Load().Prepend(run)); // if the read fails, do not write: the old runs stay safe
             _saveProblem = null;
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             _saveProblem = $"The last run wasn't saved: {ex.Message}";
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The settings changed. A lower number removes the oldest runs immediately.</summary>
-    public void ApplySettings()
+    /// <summary>The settings were saved. A lower number removes the oldest runs immediately.</summary>
+    internal void ApplySettings()
     {
+        if (limit() == _applied) return; // the app also saves the settings for a different theme, for example
+        _applied = limit();
         try
         {
-            if (IsOn && Load() is var runs && runs.Count > limit()) Save(runs);
+            if (IsOn && file.Load() is var runs && runs.Count > limit()) Save(runs);
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             // The end of the next run removes them.
         }
@@ -84,44 +87,15 @@ public sealed class RunHistory(Func<byte[]?> read, Action<byte[]> write, Action 
     }
 
     /// <summary>
-    /// Deletes all saved runs. Returns the reason if this fails, or null. The runs in progress stay: the file gets them when they end.
+    /// Deletes all saved runs. The runs in progress stay: the file gets them when they end.
     /// </summary>
-    public string? Clear()
+    /// <exception cref="System.IO.IOException">The app cannot delete the file. Then nothing changes.</exception>
+    public void Clear()
     {
-        try
-        {
-            delete();
-            _saveProblem = null;
-        }
-        catch (Exception ex) when (IsFileProblem(ex))
-        {
-            return ex.Message;
-        }
+        file.Delete();
+        _saveProblem = null;
         Changed?.Invoke(this, EventArgs.Empty);
-        return null;
     }
 
-    private void Save(IEnumerable<RunRecord> runs) => write(Encrypt(runs.Take(limit()).ToList()));
-
-    private static bool IsFileProblem(Exception ex) => ex is IOException or UnauthorizedAccessException or CryptographicException;
-
-    /// <summary>A file that is damaged, or from a different Windows account, is not readable again. Then the history starts empty.</summary>
-    private IReadOnlyList<RunRecord> Load()
-    {
-        if (read() is not { } bytes) return Array.Empty<RunRecord>();
-        try
-        {
-            return Decrypt(bytes);
-        }
-        catch (Exception ex) when (ex is CryptographicException or JsonException)
-        {
-            return Array.Empty<RunRecord>();
-        }
-    }
-
-    internal static byte[] Encrypt(IReadOnlyList<RunRecord> runs) =>
-        ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(runs), null, DataProtectionScope.CurrentUser);
-
-    internal static IReadOnlyList<RunRecord> Decrypt(byte[] bytes) =>
-        JsonSerializer.Deserialize<List<RunRecord>>(ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser)) ?? new();
+    private void Save(IEnumerable<RunRecord> runs) => file.Save(runs.Take(limit()).ToList());
 }

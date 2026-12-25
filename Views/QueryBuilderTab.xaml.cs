@@ -39,6 +39,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     private readonly TabName _name;
     private QueryBlock _block;
     private Refresh _pending;
+    private readonly List<LostSort> _lostSorts = new(); // the next redraw shows them one time too
     private string? _notice; // the next redraw shows it one time (for example "2 joins added from foreign keys")
     private bool _redrawQueued;
     private readonly DispatcherTimer _rawColumnsTimer;
@@ -89,9 +90,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         var title = $"Visual Query {++_counter}";
         _name = new TabName(() => title);
         _query = query ?? new Query();
-        _query.LostSorts.Clear(); // only the changes in this tab are news
         _query.DefaultTop = App.Settings.DefaultTop.ToString(CultureInfo.InvariantCulture);
-        _query.Changed += OnQueryChanged;
+        Listen(_query);
         _block = _query.Parts[0];
         VariableSuggest.SetQuery(this, _query);
         SqlEditor.Configure(SqlView);
@@ -296,6 +296,19 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── model → screen ─────────────────────────────
 
+    private void Listen(Query query)
+    {
+        query.Changed += OnQueryChanged;
+        query.SortsLost += _lostSorts.AddRange;
+    }
+
+    private void StopListening(Query query)
+    {
+        query.Changed -= OnQueryChanged;
+        query.SortsLost -= _lostSorts.AddRange;
+        _lostSorts.Clear();
+    }
+
     /// <summary>The user changed the shape of the query.</summary>
     private void OnQueryChanged(object? sender, EventArgs e)
     {
@@ -385,11 +398,11 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (_block.IsRaw)
             Hint.Visibility = Visibility.Collapsed;
-        else if (BuilderNotes.Join(_notice, BuilderNotes.LostSorts(_query), BuilderNotes.NotWritten(_block)) is { } note)
+        else if (BuilderNotes.Join(_notice, BuilderNotes.LostSorts(_query, _lostSorts), BuilderNotes.NotWritten(_block)) is { } note)
         {
             ShowHint(note);
             _notice = null;
-            _query.LostSorts.Clear();
+            _lostSorts.Clear();
         }
         else if (_block.Tables.Count == 0)
             ShowHint(_block.Role switch

@@ -1,6 +1,6 @@
-using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Views.Editing;
@@ -58,7 +58,7 @@ public static partial class SqlBeautifier
 
     private static List<Item> Tokenize(string sql)
     {
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(sql), out var errors);
+        var tokens = ScriptParser.Tokens(sql, out var errors);
         if (errors.Count > 0)
             throw new FormatException($"Line {errors[0].Line}: {errors[0].Message}");
 

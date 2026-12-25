@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace LeanSQL.Services.History;
 
@@ -13,7 +12,7 @@ public enum RunOutcome
 }
 
 /// <summary>One run in the history: what ran, where, and how it ended. It never contains results. Pure.</summary>
-public sealed partial record RunRecord
+public sealed record RunRecord
 {
     /// <summary>The history does not keep longer SQL. Ten long scripts would make each save slow.</summary>
     public const int MaxSqlLength = 500_000;
@@ -95,16 +94,10 @@ public sealed partial record RunRecord
     /// </summary>
     private string? ErrorText(QueryRunResult result, int lineOffset)
     {
-        if (result.Messages.FirstOrDefault(m => m.IsError)?.Text is not { } text) return null;
-        if (RunMessages.IsInProcedure(text)) return Sql == null ? text.Split('\n')[0] : text; // its line is not a line of the selection
-        if (MessageNumbers().Match(text) is not { Success: true } numbers) return Sql == null ? null : text;
-        var line = int.Parse(numbers.Groups["line"].Value) - lineOffset;
-        var heading = numbers.Groups["start"].Value + Math.Max(line, 0);
-        return Sql == null ? heading : heading + text[numbers.Length..];
+        var first = result.Messages.FirstOrDefault(m => m.IsError);
+        var error = first?.Error?.InSelection(lineOffset);
+        return Sql == null ? error?.Heading : error?.Text ?? first?.Text;
     }
-
-    [GeneratedRegex(@"^(?<start>Msg \d+, Level \d+, State \d+, Line )(?<line>\d{1,9})")]
-    private static partial Regex MessageNumbers();
 
     /// <summary>True if each word of the filter is in the SQL, the tab, the server or the database.</summary>
     public bool Matches(string filter) =>

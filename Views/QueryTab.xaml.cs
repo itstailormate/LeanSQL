@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using ICSharpCode.AvalonEdit.Document;
 using LeanSQL.Builder.Import;
 using LeanSQL.Services;
 using LeanSQL.Services.History;
@@ -43,9 +44,6 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public event EventHandler? StateChanged;
     public event EventHandler? CaretMoved;
 
-    /// <summary>Each change of the text.</summary>
-    public event EventHandler? TextEdited;
-
     /// <param name="text">The initial text of the editor. It does not mark the tab as changed.</param>
     /// <param name="number">For a tab that comes back after a crash: the number of its automatic name.</param>
     public QueryTab(ServerSession session, string? database, string? text = null, SavedFile? file = null, int? number = null)
@@ -69,12 +67,9 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         if (text != null) Editor.Text = text; // before the handler below, so that it does not count as an edit
         Editor.TextChanged += (_, _) =>
         {
-            if (!IsDirty)
-            {
-                IsDirty = true;
-                Raise();
-            }
-            TextEdited?.Invoke(this, EventArgs.Empty);
+            if (IsDirty) return;
+            IsDirty = true;
+            Raise();
         };
         Editor.TextArea.Caret.PositionChanged += (_, _) => CaretMoved?.Invoke(this, EventArgs.Empty);
         Loaded += (_, _) => Editor.Focus();
@@ -161,16 +156,12 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     }
 
     /// <summary>
-    /// The unsaved query for the recovery copy. Null if there are no changes, or if the SQL is too long for it. The result reads the text from
-    /// a snapshot, thus it can run on a different thread.
+    /// The unsaved query for the recovery copy: its details without the SQL, and a snapshot of the text, which a different thread can read. Null
+    /// if there are no changes, or if the SQL is too long for the copy.
     /// </summary>
-    public Func<UnsavedQuery>? UnsavedCopy()
-    {
-        if (!IsDirty || Editor.Document.TextLength > RunRecord.MaxSqlLength) return null;
-        var text = Editor.Document.CreateSnapshot();
-        var (database, name, file) = (Database, _name.Given, _file);
-        return () => new UnsavedQuery(Session.Server, Session.UserLabel, database, _number, name, file?.Path, file?.Written, text.Text);
-    }
+    public (UnsavedQuery Details, ITextSource Text)? Unsaved => !IsDirty || Editor.Document.TextLength > RunRecord.MaxSqlLength ? null
+        : (new UnsavedQuery(Session.Server, Session.UserLabel, Database, _number, _name.Given, _file?.Path, _file?.Written, Sql: ""),
+            Editor.Document.CreateSnapshot());
 
     /// <summary>The text came from the recovery copy. It is not saved, thus a close must ask.</summary>
     public void MarkRecovered(string? name)

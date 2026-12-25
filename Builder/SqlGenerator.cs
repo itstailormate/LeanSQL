@@ -1,6 +1,6 @@
 using System.Text;
-using LeanSQL.Builder.Import;
 using System.Text.RegularExpressions;
+using LeanSQL.Services;
 
 namespace LeanSQL.Builder;
 
@@ -322,7 +322,7 @@ public static partial class SqlGenerator
     private static string ConditionList(Query q, IReadOnlyList<Condition> conditions, string indent)
     {
         string Text(Condition c) =>
-            conditions.Count > 1 && c is SqlCondition s && SqlImport.IsOr(s.Sql) ? InBrackets(q, new[] { c }) : ConditionText(q, c);
+            conditions.Count > 1 && c is SqlCondition s && ScriptParser.IsOr(s.Sql) ? InBrackets(q, new[] { c }) : ConditionText(q, c);
         return string.Join("", conditions.Select((c, i) => i == 0 ? Text(c) : $"\n{indent}{c.Connector.PadLeft(3)} {Text(c)}"));
     }
 

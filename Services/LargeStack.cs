@@ -5,6 +5,7 @@ namespace LeanSQL.Services;
 /// <summary>
 /// Runs work on a thread with a large stack. The SQL parser goes one level deeper for each UNION, OR, + or bracket of a query, and a
 /// query from Excel can have thousands of them. .NET cannot catch a stack that is full: it ends the app, and all unsaved tabs are lost.
+/// Use <see cref="ScriptParser.Read"/> to read one script. This class is for work that needs more than one tree.
 /// </summary>
 public static class LargeStack
 {

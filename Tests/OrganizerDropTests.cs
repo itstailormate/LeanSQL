@@ -8,7 +8,7 @@ namespace LeanSQL.Tests;
 public class OrganizerDropTests
 {
     private int _saves;
-    private OrganizerStore NewStore() => new(() => new OrganizerFile(), _ => _saves++);
+    private OrganizerStore NewStore() => new(new CountedOrganizerFile(new OrganizerFile(), () => _saves++));
 
     private static OrganizerTable T(string table) => new() { Server = "sqlserver01", Database = "SalesDb", Schema = "dbo", Table = table };
 

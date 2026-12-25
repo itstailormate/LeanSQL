@@ -44,10 +44,10 @@ internal static class BuilderNotes
     }
 
     /// <summary>The sorts that had to go, with the reason. Without a sort, TOP does not select specific rows.</summary>
-    public static string? LostSorts(Query query)
+    public static string? LostSorts(Query query, IReadOnlyList<LostSort> lost)
     {
-        if (query.LostSorts.Count == 0) return null;
-        var texts = query.LostSorts.GroupBy(s => s.Reason).Select(g => $"The sort by {List(g.Select(s => s.Name))} is removed, because " + g.Key switch
+        if (lost.Count == 0) return null;
+        var texts = lost.GroupBy(s => s.Reason).Select(g => $"The sort by {List(g.Select(s => s.Name))} is removed, because " + g.Key switch
         {
             SortLoss.MoreParts => "a query with more than one part can only sort by what it returns.",
             SortLoss.Grouped => "a grouped query can't sort by a column that it doesn't group by.",

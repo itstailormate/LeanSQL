@@ -1,76 +1,4 @@
-using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace LeanSQL.Services;
-
-/// <summary>The files in %APPDATA%\LeanSQL, most of them JSON. Each write is atomic (temp file, then rename).</summary>
-public static class AppData
-{
-    public static readonly string Folder = DataLocation.Current.Folder;
-
-    private const string DamagedCopy = ".bad";
-
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    /// <summary>
-    /// Reads a file. If there is no file, the result is a new default value. If the file is not valid JSON, the method copies it to
-    /// "name.bad" first, and the result is a default value too. If the app cannot read or copy the file, the method throws an exception.
-    /// Thus, the caller knows that it must not save.
-    /// </summary>
-    internal static (T Value, bool Damaged) LoadStrict<T>(string fileName, string? folder = null) where T : new()
-    {
-        var path = Path.Combine(folder ?? Folder, fileName);
-        if (!File.Exists(path)) return (new T(), false);
-        var text = File.ReadAllText(path);
-        try
-        {
-            return (JsonSerializer.Deserialize<T>(text, Json) ?? new T(), false);
-        }
-        catch (JsonException)
-        {
-            File.Copy(path, path + DamagedCopy, overwrite: true);
-            return (new T(), true);
-        }
-    }
-
-    public static void Save<T>(string fileName, T value, string? folder = null) =>
-        WriteBytes(fileName, JsonSerializer.SerializeToUtf8Bytes(value, Json), folder);
-
-    /// <summary>The content of a file. Null if there is no file. If the app cannot read the file, the method throws an exception.</summary>
-    public static byte[]? ReadBytes(string fileName)
-    {
-        var path = Path.Combine(Folder, fileName);
-        return File.Exists(path) ? File.ReadAllBytes(path) : null;
-    }
-
-    /// <summary>Deletes a file and its damaged copy, if there is one. If the app cannot delete the file, the method throws an exception.</summary>
-    public static void Delete(string fileName, string? folder = null)
-    {
-        var path = Path.Combine(folder ?? Folder, fileName);
-        foreach (var file in new[] { path, path + ".tmp", path + DamagedCopy }) // a write that stopped can leave its temp file
-            if (File.Exists(file)) File.Delete(file);
-    }
-
-    /// <param name="toDisk">Waits until the disk has the content. Without this, a power cut can leave an empty file.</param>
-    public static void WriteBytes(string fileName, byte[] content, string? folder = null, bool toDisk = false)
-    {
-        folder ??= Folder;
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, fileName);
-        var temp = path + ".tmp";
-        using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            file.Write(content);
-            file.Flush(flushToDisk: toDisk);
-        }
-        File.Move(temp, path, overwrite: true);
-    }
-}
 
 /// <summary>User preferences (settings.json).</summary>
 public sealed class AppSettings
@@ -174,7 +102,7 @@ public sealed class AppSettings
     /// <summary>What the app found at the start. If it is not <see cref="SettingsFile.Read"/>, these are the default settings.</summary>
     internal SettingsFile File { get; private set; }
 
-    private string? _folder; // null: the folder of the app
+    private JsonFile<AppSettings> _file = new(FileName);
 
     /// <summary>
     /// Reads the settings. If the app cannot read them, it uses the default settings with the history off: possibly the user switched the
@@ -183,27 +111,28 @@ public sealed class AppSettings
     /// <param name="folder">For tests: the location of the file.</param>
     public static AppSettings Load(string? folder = null)
     {
+        var file = new JsonFile<AppSettings>(FileName, folder);
         AppSettings settings;
         try
         {
-            (settings, var damaged) = AppData.LoadStrict<AppSettings>(FileName, folder);
+            (settings, var damaged) = file.Load();
             if (damaged) settings.File = SettingsFile.Damaged;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             settings = new AppSettings { File = SettingsFile.Locked };
         }
         if (settings.File != SettingsFile.Read) settings.KeepHistory = false;
-        settings._folder = folder;
+        settings._file = file;
         return settings;
     }
 
-    public static void DeleteFile() => AppData.Delete(FileName);
+    public static void DeleteFile() => new AppFile(FileName).Delete();
 
     /// <summary>Saves the settings. If the app could not read the file, it does not replace the file until the next start.</summary>
     public void Save()
     {
-        if (File != SettingsFile.Locked) AppData.Save(FileName, this, _folder);
+        if (File != SettingsFile.Locked) _file.Save(this);
         RaiseSaved();
     }
 
@@ -226,10 +155,10 @@ internal enum SettingsFile
     Locked
 }
 
-/// <summary>When to show "query finished" notifications.</summary>
 /// <summary>The schema map modes that show guessed links.</summary>
 public enum GuessLinksIn { AroundATable, WholeDatabase, Both }
 
+/// <summary>When to show "query finished" notifications.</summary>
 public enum NotifyMode
 {
     /// <summary>Only if LeanSQL is not in front, or if the tab of the query is not the visible tab.</summary>

@@ -19,6 +19,7 @@ public sealed class AnalyzerSession : IDisposable
     private readonly QueryRunResult _result; // of this run: its Messages, and at the end its Analysis
     private readonly DateTime _started = DateTime.Now;
     private const int MaxPlans = 100;
+    private const int InvalidObjectName = 208; // the number of the error
     private readonly List<string> _plans = new();
     private bool _plansCapped;
     private bool _planRowDue; // the next row count can be the row of a plan
@@ -124,11 +125,11 @@ public sealed class AnalyzerSession : IDisposable
     /// <summary>
     /// An estimated plan runs nothing. Thus, a #temp table that the script creates does not exist when SQL Server
     /// compiles a later statement.
-    /// SQL Server gives "Invalid object name '#…'". Tell the reason one time.
+    /// SQL Server gives "Invalid object name '#…'", in its own language. Tell the reason one time.
     /// </summary>
     private void ExplainTempTables()
     {
-        if (!_result.Messages.Any(m => m.IsError && m.Text.Contains("Invalid object name '#", StringComparison.OrdinalIgnoreCase))) return;
+        if (!_result.Messages.Any(m => m.Error is { Number: InvalidObjectName } e && e.Message.Contains("'#"))) return;
         _result.Messages.Add(new MessageLine(
             "An estimated plan doesn't run the script, so #temp tables it creates don't exist yet when later statements are planned. " +
             "Use Execute with Performance Analyzer to see their plans.", false));

@@ -1,4 +1,4 @@
-using System.IO;
+using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Merge;
@@ -11,7 +11,7 @@ internal sealed record QueryEnd(string Offset, string For, string Option)
 {
     public static QueryEnd Of(string suffix)
     {
-        var tokens = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(suffix), out _);
+        var tokens = ScriptParser.Tokens(suffix, out _);
         int Start(TSqlTokenType type, int otherwise) => tokens.FirstOrDefault(t => t.TokenType == type)?.Offset ?? otherwise;
         var option = Start(TSqlTokenType.Option, suffix.Length);
         var output = Math.Min(Start(TSqlTokenType.For, option), option);

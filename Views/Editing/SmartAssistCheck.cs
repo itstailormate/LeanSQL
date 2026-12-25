@@ -1,4 +1,3 @@
-using System.IO;
 using LeanSQL.Builder;
 using LeanSQL.Services;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -35,7 +34,7 @@ public static class SmartAssistCheck
     {
         var issues = new List<Issue>();
         if (sql.Length > MaxLength) return issues;
-        var (errors, walker) = LargeStack.Run(sql, () => Read(sql, options.Names));
+        var (errors, walker) = ScriptParser.Read(sql, (script, found) => (found, options.Names ? NamesOf(script) : null));
 
         if (options.Syntax)
             foreach (var error in errors)
@@ -122,14 +121,13 @@ public static class SmartAssistCheck
         return issues.OrderBy(i => i.Offset).ToList();
     }
 
-    /// <summary>The syntax errors, and the tables and columns of the script. The walker is null if they are not necessary.</summary>
-    private static (IList<ParseError> Errors, Walker? Names) Read(string sql, bool names)
+    /// <summary>The tables and columns of the script.</summary>
+    private static Walker? NamesOf(TSqlScript? script)
     {
-        var fragment = new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
-        if (!names || fragment == null) return (errors, null);
+        if (script == null) return null;
         var walker = new Walker();
-        fragment.Accept(walker);
-        return (errors, walker);
+        script.Accept(walker);
+        return walker;
     }
 
     private static string Qualified(SchemaObjectName o) =>

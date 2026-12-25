@@ -32,7 +32,8 @@ public partial class YourDataPanel : UserControl, IDisposable
     /// <summary>The history is off if it has no saved runs. A file that the app cannot read now can contain runs.</summary>
     private void ShowHistory()
     {
-        var hasRuns = RunHistory.Current.SavedRuns > 0 || RunHistory.Current.Read().Problem != null;
+        var (runs, problem) = RunHistory.Current.Read();
+        var hasRuns = problem != null || runs.Any(r => r.Outcome != RunOutcome.Running);
         if (!hasRuns) HistoryChoice.IsChecked = false;
         HistoryChoice.IsEnabled = hasRuns;
         HistoryHint.Text = hasRuns ? _historyHint : "There are no saved runs.";

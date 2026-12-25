@@ -4,7 +4,7 @@ A lightweight SQL Server query client for Windows, mostly focused around Microso
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.18**
+Current version: **1.19.19**
 
 ## Features
 
@@ -85,7 +85,9 @@ Services/
   History/                 the last runs (tested): RunRecord, RunHistory (one encrypted file), SqlSecrets
   Security                 logins, roles, effective permissions, change scripts
   SavedData                Settings › Your Data: what goes, and the delete itself
-  FavouritesStore, CredentialStore, AppData, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
+  AppFile                  the files of the user: read, atomic write, encryption (AppSettings, FavouritesStore …)
+  ScriptParser             the only user of the T-SQL parser, on a large stack (LargeStack)
+  AppSettings, FavouritesStore, CredentialStore, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
 Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation, QueryCopy; Import/ (SQL → model with ScriptDom), Merge/ (a query in another one), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
 Views/
   MainWindow (+ .Organizer, .Analysis, .History, .Selection)

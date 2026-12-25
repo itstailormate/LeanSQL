@@ -2,7 +2,29 @@ using System.Text.RegularExpressions;
 
 namespace LeanSQL.Services;
 
-/// <summary>The texts that a run adds to Messages, and the line in the script that an error belongs to. Pure.</summary>
+/// <summary>One text in Messages.</summary>
+/// <param name="Error">The data of the text, if it is an error of SQL Server.</param>
+public sealed record MessageLine(string Text, bool IsError, RunError? Error = null);
+
+/// <summary>An error that SQL Server gave during a run.</summary>
+/// <param name="Procedure">The procedure or trigger with the error. Null if the error is in the script itself.</param>
+/// <param name="Line">The line in the script (from 1), or in the procedure. 0 if SQL Server gave no line.</param>
+public sealed record RunError(int Number, int Level, int State, string? Procedure, int Line, string Message)
+{
+    /// <summary>The line in the script, for a double-click. Null if the error is not in the script itself.</summary>
+    public int? ScriptLine => Procedure == null && Line > 0 ? Line : null;
+
+    /// <summary>The line without the message. The message can repeat a part of the SQL.</summary>
+    public string Heading => $"Msg {Number}, Level {Level}, State {State}, {(Procedure == null ? "" : $"Procedure {Procedure}, ")}Line {Line}";
+
+    public string Text => $"{Heading}\n{Message}";
+
+    /// <summary>The same error, with the line in the selection that ran.</summary>
+    /// <param name="lineOffset">The number of lines above the selection.</param>
+    public RunError InSelection(int lineOffset) => ScriptLine is { } line ? this with { Line = Math.Max(line - lineOffset, 0) } : this;
+}
+
+/// <summary>The texts that a run adds to Messages. Pure.</summary>
 public static partial class RunMessages
 {
     /// <summary>A run shows this number of results. A grid for each of hundreds of results stops the window.</summary>
@@ -22,11 +44,12 @@ public static partial class RunMessages
     /// <param name="lineOffset">The number of lines above the script, if it is a selection.</param>
     public static MessageLine Error(int number, int level, int state, string? procedure, int line, string text, SqlBatch? batch, int lineOffset)
     {
-        var start = $"Msg {number}, Level {level}, State {state}, ";
         // SQL Server also gives a procedure for a mistake in CREATE PROCEDURE itself. There the line counts from the start of the batch.
-        if (!string.IsNullOrEmpty(procedure) && !(batch != null && DefinesModule().IsMatch(batch.Text)))
-            return new($"{start}Procedure {procedure}, Line {line}\n{text}", true);
-        return new($"{start}Line {(line > 0 ? line + (batch?.StartLine ?? 0) + lineOffset : 0)}\n{text}", true);
+        var inProcedure = !string.IsNullOrEmpty(procedure) && !(batch != null && DefinesModule().IsMatch(batch.Text));
+        var error = inProcedure
+            ? new RunError(number, level, state, procedure, line, text)
+            : new RunError(number, level, state, null, line > 0 ? line + (batch?.StartLine ?? 0) + lineOffset : 0, text);
+        return new MessageLine(error.Text, true, error);
     }
 
     /// <summary>GO 0, or a number after GO that is too large.</summary>
@@ -45,19 +68,6 @@ public static partial class RunMessages
         "The connection of this tab is closed." + (notAllRan ? " The batches that hadn't started were not run." : "") +
         "\nIf a transaction was open, SQL Server rolled it back. #temp tables and SET options are gone." +
         "\nThe next run opens a new connection. Look at the Database box first: a USE in this script doesn't count for it.", true);
-
-    /// <summary>The line in the script (from 1) of an error, for a double-click. Null if the error is not in the script itself.</summary>
-    public static int? LineOf(string error) =>
-        ScriptLine().Match(error) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var line) && line >= 1 ? line : null;
-
-    /// <summary>True for an error in a procedure or a trigger: its line is not a line of the script.</summary>
-    public static bool IsInProcedure(string error) => ProcedureLine().IsMatch(error);
-
-    [GeneratedRegex(@"^Msg \d+, Level \d+, State \d+, Line (\d+)")]
-    private static partial Regex ScriptLine();
-
-    [GeneratedRegex(@"^Msg \d+, Level \d+, State \d+, Procedure ")]
-    private static partial Regex ProcedureLine();
 
     /// <summary>In doubt (for example, the words are in a comment), the error keeps the line of the script.</summary>
     [GeneratedRegex(@"\b(?:CREATE(?:\s+OR\s+ALTER)?|ALTER)\s+(?:PROC(?:EDURE)?|FUNCTION|TRIGGER|VIEW)\b",

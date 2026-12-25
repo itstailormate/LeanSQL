@@ -9,8 +9,13 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>The history of the runs: what it keeps of a run, and its file. No test uses the real file of the user.</summary>
-public class RunHistoryTests
+public sealed class RunHistoryTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
+
+    public RunHistoryTests() => Directory.CreateDirectory(_folder);
+    public void Dispose() => Directory.Delete(_folder, true);
+
     private static readonly Guid Tab = Guid.NewGuid();
     private static readonly DateTime Noon = new(2026, 12, 24, 12, 0, 0);
 
@@ -18,6 +23,13 @@ public class RunHistoryTests
         RunRecord.Start(Tab, Noon.AddSeconds(second), tab, "sqlserver01", "CORP\\anna", "SalesDb", sql);
 
     private static QueryRunResult Failed(string message) => QueryRunResult.Failed(message);
+
+    private static QueryRunResult Failed(int number, int level, string text, int line, string? procedure = null)
+    {
+        var result = new QueryRunResult { HadErrors = true };
+        result.Messages.Add(RunMessages.Error(number, level, 1, procedure, line, text, batch: null, lineOffset: 0));
+        return result;
+    }
 
     // ───────────────────────────── one run ─────────────────────────────
 
@@ -41,27 +53,37 @@ public class RunHistoryTests
     [Fact]
     public void The_error_of_a_selection_has_the_line_in_the_selection() =>
         Assert.Equal("Msg 207, Level 16, State 1, Line 2\nInvalid column name 'x'.",
-            Start().End(Failed("Msg 207, Level 16, State 1, Line 12\nInvalid column name 'x'."), TimeSpan.Zero, lineOffset: 10).Error);
+            Start().End(Failed(207, 16, "Invalid column name 'x'.", line: 12), TimeSpan.Zero, lineOffset: 10).Error);
 
     /// <summary>The line is a line of the procedure, thus the selection does not change it.</summary>
     [Fact]
     public void An_error_in_a_procedure_keeps_its_line()
     {
-        const string error = "Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12\nDivide by zero.";
-        Assert.Equal(error, Start().End(Failed(error), TimeSpan.Zero, lineOffset: 10).Error);
+        var failed = Failed(8134, 16, "Divide by zero.", line: 12, procedure: "dbo.Totals");
+        Assert.Equal("Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12\nDivide by zero.",
+            Start().End(failed, TimeSpan.Zero, lineOffset: 10).Error);
         Assert.Equal("Msg 8134, Level 16, State 1, Procedure dbo.Totals, Line 12",
-            Start("EXEC dbo.Totals; CREATE LOGIN x WITH PASSWORD = 'abc'").End(Failed(error), TimeSpan.Zero, 10).Error);
+            Start("EXEC dbo.Totals; CREATE LOGIN x WITH PASSWORD = 'abc'").End(failed, TimeSpan.Zero, 10).Error);
     }
 
     [Fact]
     public void SQL_with_a_password_is_not_in_the_run_and_not_in_its_error()
     {
         var run = Start("CREATE LOGIN x WITH PASSWORD 'abc'")
-            .End(Failed("Msg 102, Level 15, State 1, Line 1\nIncorrect syntax near 'abc'."), TimeSpan.Zero, 0);
+            .End(Failed(102, 15, "Incorrect syntax near 'abc'.", line: 1), TimeSpan.Zero, 0);
         Assert.Null(run.Sql);
         Assert.Equal("CREATE LOGIN … WITH PASSWORD", run.Secret);
         Assert.Equal("Msg 102, Level 15, State 1, Line 1", run.Error);
         Assert.DoesNotContain("abc", run.ToString());
+    }
+
+    /// <summary>The text can come from Windows or the network, and it has no numbers. The history cannot know what is in it.</summary>
+    [Fact]
+    public void An_error_without_numbers_is_not_kept_for_SQL_with_a_password()
+    {
+        const string secret = "CREATE LOGIN x WITH PASSWORD 'abc'";
+        Assert.Null(Start(secret).End(Failed("near 'abc'"), TimeSpan.Zero, 0).Error);
+        Assert.Null(Start(secret).End(Failed("Msg 102, Level 15, State 1, Line 1\nnear 'abc'"), TimeSpan.Zero, 0).Error);
     }
 
     [Fact]
@@ -91,9 +113,9 @@ public class RunHistoryTests
 
     // ───────────────────────────── the file ─────────────────────────────
 
-    private byte[]? _file;
     private int _limit = 10;
-    private RunHistory NewHistory() => new(() => _file, bytes => _file = bytes, () => _file = null, () => _limit);
+    private string FilePath => Path.Combine(_folder, RunHistory.FileName);
+    private RunHistory NewHistory() => new(new(RunHistory.FileName, _folder), () => _limit);
 
     [Fact]
     public void The_newest_run_is_first_and_the_oldest_goes_away()
@@ -146,14 +168,15 @@ public class RunHistoryTests
     public void The_file_is_encrypted()
     {
         NewHistory().End(Start("SELECT * FROM dbo.Orders"));
-        Assert.DoesNotContain("Orders", Encoding.UTF8.GetString(_file!));
-        Assert.DoesNotContain("sqlserver01", Encoding.UTF8.GetString(_file!));
+        var text = Encoding.UTF8.GetString(File.ReadAllBytes(FilePath));
+        Assert.DoesNotContain("Orders", text);
+        Assert.DoesNotContain("sqlserver01", text);
     }
 
     [Fact]
     public void After_a_damaged_file_the_history_starts_empty()
     {
-        _file = new byte[] { 1, 2, 3 };
+        File.WriteAllBytes(FilePath, new byte[] { 1, 2, 3 });
         var (runs, problem) = NewHistory().Read();
         Assert.Empty(runs);
         Assert.Null(problem);
@@ -164,25 +187,27 @@ public class RunHistoryTests
     [Fact]
     public void A_locked_file_does_not_disturb_a_run_and_keeps_its_runs()
     {
-        var writes = 0;
-        var history = new RunHistory(() => throw new IOException("in use"), _ => writes++, () => throw new IOException("in use"), () => _limit);
-        history.End(Start());
-        Assert.Equal(0, writes);
-        Assert.Contains("in use", history.Read().Problem);
-        history.Start(Start());
-        Assert.Single(history.Read().Runs); // the runs in progress still show
-        Assert.Equal("in use", history.Clear());
+        var history = NewHistory();
+        history.End(Start("SELECT 1"));
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            history.End(Start("SELECT 2"));
+            Assert.StartsWith("Couldn't read the history: ", history.Read().Problem);
+            history.Start(Start("SELECT 3"));
+            Assert.Equal("SELECT 3", Assert.Single(history.Read().Runs).Sql); // the runs in progress still show
+            Assert.Throws<IOException>(history.Clear);
+        }
+        Assert.Equal("SELECT 1", Assert.Single(NewHistory().Read().Runs).Sql);
     }
 
     [Fact]
     public void A_failed_save_shows_its_reason_until_the_next_save()
     {
-        var full = true;
-        var history = new RunHistory(() => _file, bytes => _file = full ? throw new IOException("disk full") : bytes,
-            () => _file = null, () => _limit);
+        var inTheWay = Directory.CreateDirectory(FilePath + ".tmp"); // the app can read the file, but the write fails
+        var history = NewHistory();
         history.End(Start());
-        Assert.Contains("disk full", history.Read().Problem);
-        full = false;
+        Assert.StartsWith("The last run wasn't saved: ", history.Read().Problem);
+        inTheWay.Delete();
         history.End(Start());
         Assert.Null(history.Read().Problem);
     }
@@ -228,8 +253,8 @@ public class RunHistoryTests
         var history = NewHistory();
         history.End(Start("SELECT 1", second: 1));
         history.Start(Start("SELECT 2", second: 2));
-        Assert.Null(history.Clear());
-        Assert.Null(_file);
+        history.Clear();
+        Assert.Empty(Directory.GetFiles(_folder));
         Assert.Equal("SELECT 2", Assert.Single(history.Read().Runs).Sql);
     }
 

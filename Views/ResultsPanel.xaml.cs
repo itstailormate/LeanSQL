@@ -342,7 +342,7 @@ public partial class ResultsPanel : UserControl, IDisposable
 
     private void Messages_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (MessagesList.SelectedItem is MessageLine { IsError: true } msg && RunMessages.LineOf(msg.Text) is { } line)
+        if (MessagesList.SelectedItem is MessageLine { Error.ScriptLine: { } line })
             ErrorLineActivated?.Invoke(this, line);
     }
 

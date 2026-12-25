@@ -1,8 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using LeanSQL.Services.History;
 using LeanSQL.Services.Organizer;
@@ -34,7 +32,7 @@ public sealed partial class RecoveryStore(string folder, int process, long start
     private static RecoveryStore ForThisProcess()
     {
         using var me = Process.GetCurrentProcess();
-        return new RecoveryStore(AppData.Folder, me.Id, StartOf(me), IsRunning, () => App.Settings.KeepHistory);
+        return new RecoveryStore(DataLocation.Current.Folder, me.Id, StartOf(me), IsRunning, () => App.Settings.KeepHistory);
     }
 
     // ───────────────────────────── the queries of this process ─────────────────────────────
@@ -69,7 +67,7 @@ public sealed partial class RecoveryStore(string folder, int process, long start
             Replace(_ownFile, wanted.Where(MayKeep).ToList());
             _saved = wanted;
         }
-        catch (Exception ex) when (IsFileProblem(ex))
+        catch (Exception ex) when (AppFile.IsProblem(ex))
         {
             // _saved is null: the next change writes again.
         }
@@ -101,7 +99,7 @@ public sealed partial class RecoveryStore(string folder, int process, long start
             var others = queries.Where(q => !IsFrom(q, server, user)).ToList();
             if (others.Count == queries.Count) continue;
             try { Replace(file, others); }
-            catch (Exception ex) when (IsFileProblem(ex)) { /* asks again */ }
+            catch (Exception ex) when (AppFile.IsProblem(ex)) { /* asks again */ }
         }
     }
 
@@ -127,14 +125,8 @@ public sealed partial class RecoveryStore(string folder, int process, long start
             var name = Path.GetFileName(path);
             if (FileName().Match(name) is not { Success: true } match || !int.TryParse(match.Groups[1].Value, out var id)
                 || !long.TryParse(match.Groups[2].Value, out var start) || name == _ownFile || isRunning(id, start)) continue;
-            try
-            {
-                found.Add((name, Decrypt(File.ReadAllBytes(path))));
-            }
-            catch (Exception ex) when (IsFileProblem(ex) || ex is JsonException)
-            {
-                // damaged, in use, or from a different Windows account
-            }
+            try { found.Add((name, new EncryptedFile<UnsavedQuery>(name, folder).Load())); }
+            catch (Exception ex) when (AppFile.IsProblem(ex)) { /* in use */ }
         }
         return found;
     }
@@ -143,17 +135,9 @@ public sealed partial class RecoveryStore(string folder, int process, long start
 
     private void Replace(string file, IReadOnlyList<UnsavedQuery> queries)
     {
-        if (queries.Count == 0) AppData.Delete(file, folder);
-        else AppData.WriteBytes(file, Encrypt(queries), folder, toDisk: true);
+        var copy = new EncryptedFile<UnsavedQuery>(file, folder);
+        if (queries.Count == 0) copy.Delete(); else copy.Save(queries, toDisk: true);
     }
-
-    private static byte[] Encrypt(IReadOnlyList<UnsavedQuery> queries) =>
-        ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(queries), null, DataProtectionScope.CurrentUser);
-
-    private static IReadOnlyList<UnsavedQuery> Decrypt(byte[] bytes) =>
-        JsonSerializer.Deserialize<List<UnsavedQuery>>(ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser)) ?? new();
-
-    private static bool IsFileProblem(Exception ex) => ex is IOException or UnauthorizedAccessException or CryptographicException;
 
     internal static long StartOf(Process process) => process.StartTime.ToFileTimeUtc();
 

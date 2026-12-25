@@ -145,13 +145,13 @@ public partial class MainWindow : Window
         }
 
         var active = ActiveRunnable is { } tab && tab.Session == session ? tab.Database : null;
-        var query = Reconnect.NewQuery(openTab, requested, session.Profile.Database, AllTabs().Any(t => t.Doc.Session == session), active);
-        if (query != null) OpenTab(session, query.Database);
+        var newQuery = StartDatabase.AfterReconnect(openTab, requested, session.Profile.Database, AllTabs().Any(t => t.Doc.Session == session), active);
+        if (newQuery != null) OpenTab(session, newQuery);
         UpdateChrome();
         ThemedDialog.Notify(this, DialogKind.Info, $"Already connected to {session.Server}",
             $"You're already connected to {session.Server} as {session.UserLabel}, so LeanSQL refreshed that connection " +
             "instead of opening a second one: the database list and the object explorer are up to date." +
-            (query is { Database.Length: > 0 } ? $" A new query is open in {query.Database}." : ""));
+            (newQuery is { Length: > 0 } ? $" A new query is open in {newQuery}." : ""));
         OpenRecovered(session); // the user can have clicked Later before
     }
 

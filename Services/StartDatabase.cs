@@ -1,3 +1,5 @@
+using LeanSQL.Builder;
+
 namespace LeanSQL.Services;
 
 /// <summary>The database where a new query or an opened file starts.</summary>
@@ -14,4 +16,18 @@ internal static class StartDatabase
 
     private static string? Of(ServerSession session, (ServerSession Session, string? Database)? place) =>
         place is { } p && p.Session == session ? p.Database : null;
+
+    /// <summary>The user connected again to a server that is already connected. Null: no new query opens. Pure.</summary>
+    /// <param name="openTab">False if the caller opens its own tab (Table Organizer, history).</param>
+    /// <param name="requested">The database that the user asked for. Empty if there is none.</param>
+    /// <param name="connected">The database of the open connection.</param>
+    /// <param name="hasTab">The server has a tab.</param>
+    /// <param name="active">The database of the active tab. Null if that tab is of a different connection.</param>
+    public static string? AfterReconnect(bool openTab, string requested, string connected, bool hasTab, string? active)
+    {
+        if (!openTab) return null;
+        var database = string.IsNullOrWhiteSpace(requested) ? null : requested;
+        if (!hasTab) return database ?? connected;
+        return database.IsSameName(active) ? null : database;
+    }
 }

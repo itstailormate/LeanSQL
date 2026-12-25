@@ -19,7 +19,7 @@
 <tr><td>JSON</td><td>The table below the tree shows the first 1,000 items and 100 columns of a list.</td><td>Use <b>Write OPENJSON query</b> to read all items.</td></tr>
 <tr><td>JSON</td><td>OPENJSON needs compatibility level 130.</td><td>Use <b>Extract field</b>.</td></tr>
 <tr><td>Visual Query</td><td>Only SELECT statements.</td><td>Use a query tab.</td></tr>
-<tr><td>Visual Query</td><td>A query can have a maximum of 1,000 parts in one <code>UNION</code>, or 1,000 conditions in one <code>OR</code> or <code>AND</code>.</td><td>Use a query tab. For many values, use <code>IN (…)</code> or a table.</td></tr>
+<tr><td>Visual Query</td><td>A query can have a maximum of 1,000 parts in one <code>UNION</code>, or 1,000 conditions in one <code>OR</code> or <code>AND</code>. The same limit applies to functions, <code>CASE</code> expressions and brackets that are in each other. For tables, and for subselects in each other, the limit is 256.</td><td>Use a query tab. For many values, use <code>IN (…)</code> or a table.</td></tr>
 <tr><td>Visual Query</td><td>No Undo on the canvas.</td><td>Save the SQL before a large change. For an added query, use <a href="#reuse-undo">Take it out</a>.</td></tr>
 <tr><td>Visual Query</td><td>One Visual Query uses one server.</td><td>–</td></tr>
 <tr><td>Visual Query</td><td>Some SQL is kept as written.</td><td>See <a href="#open-kept">Open existing SQL</a>.</td></tr>

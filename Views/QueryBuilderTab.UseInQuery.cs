@@ -51,11 +51,10 @@ public partial class QueryBuilderTab
     /// <summary>The tab shows a different query from now on.</summary>
     private void ShowQuery(Query query, QueryBlock block)
     {
-        _query.Changed -= OnQueryChanged;
+        StopListening(_query); // the window of the merge told the user what is different
         query.DefaultTop = _query.DefaultTop;
-        query.LostSorts.Clear(); // the window of the merge told the user
         _query = query;
-        _query.Changed += OnQueryChanged;
+        Listen(_query);
         VariableSuggest.SetQuery(this, _query);
         SwitchTo(block);
         StateChanged?.Invoke(this, EventArgs.Empty); // the database can be different

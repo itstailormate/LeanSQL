@@ -6,8 +6,6 @@ using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
 
-public sealed record MessageLine(string Text, bool IsError);
-
 public sealed class QueryRunResult
 {
     public List<ResultSet> ResultSets { get; } = new();

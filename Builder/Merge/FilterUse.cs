@@ -1,4 +1,4 @@
-using LeanSQL.Builder.Import;
+using LeanSQL.Services;
 
 namespace LeanSQL.Builder.Merge;
 
@@ -61,7 +61,7 @@ public sealed class FilterUse : MergeUse
 
     /// <summary>True if WHERE is "a OR b" at its top level. One more AND would then belong to b only.</summary>
     private static bool IsOr(Query q, QueryBlock block) =>
-        block.Filters.Count > 0 && SqlImport.IsOr(SqlGenerator.WhereText(q, block)["WHERE ".Length..]);
+        block.Filters.Count > 0 && ScriptParser.IsOr(SqlGenerator.WhereText(q, block)["WHERE ".Length..]);
 
     /// <summary>The list of filters has no groups. Thus, "(a OR b)" is one condition as SQL, the same as after an import.</summary>
     private static void PutInBrackets(MergeDraft draft)

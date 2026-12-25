@@ -13,20 +13,17 @@ public sealed class FavouritesStoreTests : IDisposable
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
     private readonly Dictionary<Guid, string> _passwords = new();
-    private bool _locked;
 
     public FavouritesStoreTests() => Directory.CreateDirectory(_folder);
     public void Dispose() => Directory.Delete(_folder, true);
 
     private string FilePath => Path.Combine(_folder, FileName);
 
+    /// <summary>A different program uses the file.</summary>
+    private FileStream LockFile() => new(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
     /// <summary>One window of LeanSQL.</summary>
-    private FavouritesStore Window() => new(
-        () => _locked ? throw new IOException("in use") : AppData.LoadStrict<List<ConnectionProfile>>(FileName, _folder).Value,
-        items => AppData.Save(FileName, items, _folder),
-        () => AppData.Delete(FileName, _folder),
-        (id, _, password) => _passwords[id] = password,
-        id => _passwords.Remove(id));
+    private FavouritesStore Window() => new(_folder, (id, _, password) => _passwords[id] = password, id => _passwords.Remove(id));
 
     private static ConnectionProfile Favourite(string name) =>
         new() { Name = name, Server = "sqlserver01", Auth = AuthKind.SqlLogin, UserName = "reader", RememberPassword = true };
@@ -75,15 +72,14 @@ public sealed class FavouritesStoreTests : IDisposable
         var one = Favourite("one");
         var store = Window();
         store.Upsert(one, "a");
-        _locked = true;
-
-        Assert.Throws<IOException>(() => store.Upsert(Favourite("two"), "b"));
-        var changed = one.Clone();
-        changed.RememberPassword = false;
-        Assert.Throws<IOException>(() => store.Upsert(changed, null));
-        Assert.Throws<IOException>(() => store.Remove(one));
-
-        _locked = false;
+        using (LockFile())
+        {
+            Assert.Throws<IOException>(() => store.Upsert(Favourite("two"), "b"));
+            var changed = one.Clone();
+            changed.RememberPassword = false;
+            Assert.Throws<IOException>(() => store.Upsert(changed, null));
+            Assert.Throws<IOException>(() => store.Remove(one));
+        }
         Assert.Equal("one", Names(store));
         Assert.Equal("one", Names(Window()));
         Assert.Equal("a", Assert.Single(_passwords).Value);
@@ -93,10 +89,9 @@ public sealed class FavouritesStoreTests : IDisposable
     public void A_file_that_is_locked_at_the_start_keeps_its_favourites()
     {
         Window().Upsert(Favourite("one"), "a");
-        _locked = true;
-        var store = Window(); // the main window must open
+        FavouritesStore store;
+        using (LockFile()) store = Window(); // the main window must open
         Assert.Empty(store.Items);
-        _locked = false;
         store.Upsert(Favourite("two"), "b");
         Assert.Equal("one,two", Names(Window()));
     }
@@ -106,10 +101,10 @@ public sealed class FavouritesStoreTests : IDisposable
     {
         var one = Favourite("one");
         Window().Upsert(one, "a");
-        var store = new FavouritesStore(() => new List<ConnectionProfile> { one }, _ => throw new IOException("disk full"), () => { },
-            (id, _, password) => _passwords[id] = password, id => _passwords.Remove(id));
-        Assert.Throws<IOException>(() => store.Upsert(one, "b"));
-        Assert.Throws<IOException>(() => store.Remove(one));
+        var store = Window();
+        Directory.CreateDirectory(FilePath + ".tmp"); // the app can read the file, but the write fails
+        Assert.Throws<UnauthorizedAccessException>(() => store.Upsert(one, "b"));
+        Assert.Throws<UnauthorizedAccessException>(() => store.Remove(one));
         Assert.Equal("one", Names(store));
         Assert.Equal("a", _passwords[one.Id]);
     }
@@ -119,8 +114,7 @@ public sealed class FavouritesStoreTests : IDisposable
     {
         var one = Favourite("one");
         Window().Upsert(one, "a");
-        var store = new FavouritesStore(() => AppData.LoadStrict<List<ConnectionProfile>>(FileName, _folder).Value,
-            items => AppData.Save(FileName, items, _folder), () => { }, (_, _, _) => throw new Win32Exception(5), _ => { });
+        var store = new FavouritesStore(_folder, (_, _, _) => throw new Win32Exception(5), _ => { });
         var changed = one.Clone();
         changed.Name = "new name";
         Assert.Throws<Win32Exception>(() => store.Upsert(changed, "b"));

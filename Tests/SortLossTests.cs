@@ -9,9 +9,11 @@ public class SortLossTests
 {
     private readonly Query _query = new();
     private readonly BuilderTable _orders;
+    private readonly List<LostSort> _lost = new(); // the canvas collects them until the next redraw
 
     public SortLossTests()
     {
+        _query.SortsLost += _lost.AddRange;
         _orders = Block.Table("Orders", "o", "Id", "Created", "Total");
         Tick("Id");
         Tick("Created");
@@ -21,7 +23,7 @@ public class SortLossTests
 
     private QueryBlock Block => _query.Parts[0];
     private string Sql => ImportCheck.Flat(SqlGenerator.Generate(_query));
-    private string? Note => BuilderNotes.LostSorts(_query);
+    private string? Note => BuilderNotes.LostSorts(_query, _lost);
 
     private void Tick(string column, bool selected = true) => Block.SetSelected(_orders, column, selected);
 
@@ -140,7 +142,7 @@ public class SortLossTests
         Tick("Created", false); // the order of the text is not the order of the column
         Assert.StartsWith("The sort by Created is removed, because that column is gone.", Note);
 
-        _query.LostSorts.Clear();
+        _lost.Clear();
         SortBy("Total");
         Block.RemoveTable(_orders);
         Assert.StartsWith("The sort by o.Total is removed, because that column is gone.", Note);

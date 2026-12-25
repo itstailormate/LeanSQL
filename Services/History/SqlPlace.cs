@@ -1,4 +1,3 @@
-using System.IO;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Services.History;
@@ -45,7 +44,7 @@ public static class SqlPlace
     /// <summary>All parts of the text, also the spaces and comments. Empty if the text has an open quote or comment: then nothing is found.</summary>
     private static IList<TSqlParserToken> Words(string text)
     {
-        var words = new TSql170Parser(initialQuotedIdentifiers: true).GetTokenStream(new StringReader(text), out var errors);
-        return words == null || errors.Count > 0 ? Array.Empty<TSqlParserToken>() : words;
+        var words = ScriptParser.Tokens(text, out var errors);
+        return errors.Count > 0 ? Array.Empty<TSqlParserToken>() : words;
     }
 }
