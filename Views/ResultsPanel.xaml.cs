@@ -63,6 +63,11 @@ public partial class ResultsPanel : UserControl, IDisposable
     private RunConnection Connection => _connection ?? throw new InvalidOperationException("ResultsPanel.Attach wasn't called.");
 
     public string Database => _connection?.Database ?? "";
+
+    /// <summary>The new database while the open connection changes to it. If not, null.</summary>
+    public string? ChangingTo { get; private set; }
+
+    public bool HasOpenTransaction => _connection?.HasOpenTransaction == true;
     public bool IsRunning => RunState == RunState.Running;
     public bool LastRunFailed { get; private set; }
     public string StatusText { get; private set; } = "Ready";
@@ -107,7 +112,8 @@ public partial class ResultsPanel : UserControl, IDisposable
     /// <param name="alone">Set if the script is only one block of the query. Then its rows go beside the last results.</param>
     public async Task RunAsync(string script, int lineOffset = 0, string? database = null, RunMode mode = RunMode.Normal, RunAlone? alone = null)
     {
-        if (IsRunning || string.IsNullOrWhiteSpace(script)) return;
+        if (_change is { } change && !await change) return; // the user already saw the reason. The script must not run in the old database
+        if (_disposed || IsRunning || string.IsNullOrWhiteSpace(script)) return;
         var ct = _run.Begin();
         QueryRunResult result;
         try
@@ -244,19 +250,44 @@ public partial class ResultsPanel : UserControl, IDisposable
         LastRowCount = result.ResultSets.Sum(r => r.TotalRows);
     }
 
-    /// <summary>Changes the database for the next run (and for the open connection, if there is one).</summary>
+    /// <summary>The database change in progress. Its result is false if the change failed.</summary>
+    private Task<bool>? _change;
+
+    /// <summary>
+    /// Changes the database for the next run (and for the open connection, if there is one). A run that starts during the change waits
+    /// for it, because the connection cannot do two things at the same time.
+    /// </summary>
     public async Task ChangeDatabaseAsync(string database)
     {
-        if (IsRunning || database == Database) return;
+        if (IsRunning || _change != null || database == Database) return;
+        ChangingTo = database;
+        var change = SwitchAsync(database);
+        if (!change.IsCompleted) // without an open connection, the change is immediate
+        {
+            _change = change;
+            Raise();
+        }
+        await change;
+        Raise();
+    }
+
+    private async Task<bool> SwitchAsync(string database)
+    {
         try
         {
             await Connection.UseDatabaseAsync(database, CancellationToken.None);
+            return true;
         }
-        catch (SqlException ex)
+        catch (Exception ex)
         {
-            ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Warning, $"Couldn't switch to {database}", ex.Message);
+            if (!_disposed) ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Warning, $"Couldn't switch to {database}", Describe(ex));
+            return false;
         }
-        Raise();
+        finally
+        {
+            ChangingTo = null;
+            _change = null;
+        }
     }
 
     // ───────────────────────────── results ─────────────────────────────

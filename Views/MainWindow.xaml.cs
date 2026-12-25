@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using LeanSQL.Explorer;
@@ -58,8 +59,9 @@ public partial class MainWindow : Window
     private ServerSession? PreferredSession => ActiveDocument?.Session ?? SelectedNode?.Session ?? _sessions.FirstOrDefault();
 
     /// <summary>The database where a new query for <paramref name="session"/> starts.</summary>
-    private string? PreferredDatabase(ServerSession session) =>
-        ActiveTab is { } tab && tab.Session == session ? tab.Database : SelectedNode?.Database;
+    private string? PreferredDatabase(ServerSession session) => StartDatabase.For(session,
+        ActiveRunnable is { } tab ? (tab.Session, tab is QueryBuilderTab { IsEmpty: true } ? null : tab.Database) : null,
+        SelectedNode is { Session: { } server } node ? (server, node.Database) : null);
 
     // ───────────────────────────── connecting ─────────────────────────────
 
@@ -321,7 +323,7 @@ public partial class MainWindow : Window
         var inFront = IsActive && ReferenceEquals(Tabs.SelectedItem, item);
         if (App.Settings.NotifyWhenDone == NotifyMode.Never || (App.Settings.NotifyWhenDone == NotifyMode.InBackground && inFront)) return;
 
-        var rows = tab.Results.LastRowCount is long n ? $"{n:N0} rows" : "no rows";
+        var rows = tab.Results.LastRowCount is long n ? ResultText.RowCount(n) : "no rows";
         var time = tab.Results.LastElapsed is TimeSpan t ? t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss\.f") : "";
         var title = tab.Results.LastRunFailed ? $"{tab.Header} finished with errors" : $"{tab.Header} finished";
         Notifier.Show(title, $"{rows} · {time} · {tab.Session.Server} · {tab.Database}", tab.Results.LastRunFailed, () =>
@@ -371,18 +373,20 @@ public partial class MainWindow : Window
         var tab = ActiveTab;
         var runnable = ActiveRunnable;
         EmptyHint.Visibility = Tabs.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ExecuteButton.IsEnabled = runnable is { Results.IsRunning: false };
+        var idle = runnable is { Results: { IsRunning: false, ChangingTo: null } };
+        ExecuteButton.IsEnabled = idle;
         ExecuteFrame.State = runnable?.Results.RunState ?? RunState.Idle;
         CancelButton.IsEnabled = runnable is { Results.IsRunning: true };
         SaveButton.IsEnabled = ActiveDocument is ISavableTab;
-        DatabaseCombo.IsEnabled = runnable is { Results.IsRunning: false };
+        DatabaseCombo.IsEnabled = idle;
 
         _syncingDatabaseCombo = true;
         if (!ReferenceEquals(DatabaseCombo.ItemsSource, runnable?.Session.DatabaseNames))
             DatabaseCombo.ItemsSource = runnable?.Session.DatabaseNames;
         // USE salesdb is correct for SalesDb, but the box finds only the exact name.
         var names = runnable?.Session.DatabaseNames;
-        DatabaseCombo.SelectedItem = names?.FirstOrDefault(n => n == runnable!.Database) ?? names?.FirstOrDefault(n => n.IsSameName(runnable!.Database));
+        var database = runnable?.Results.ChangingTo ?? runnable?.Database;
+        DatabaseCombo.SelectedItem = names?.FirstOrDefault(n => n == database) ?? names?.FirstOrDefault(n => n.IsSameName(database));
         _syncingDatabaseCombo = false;
 
         if (runnable == null)
@@ -398,11 +402,12 @@ public partial class MainWindow : Window
         }
 
         Title = $"{(tab?.Title ?? runnable.Header)} — {runnable.Session.Server} — LeanSQL";
-        StatusText.Text = runnable.Results.StatusText;
+        StatusText.Text = runnable.Results.ChangingTo != null ? "Changing the database…"
+            : runnable.Results.StatusText + (runnable.Results.HasOpenTransaction ? " · open transaction" : "");
         StatusDot.SetResourceReference(Shape.FillProperty,
             runnable.Results.IsRunning ? "Lean.BusyBrush" : runnable.Results.LastRunFailed ? "Lean.ErrorBrush" : "Lean.GoodBrush");
         ConnectionText.Text = $"{runnable.Session.Server} · {runnable.Database} · {runnable.Session.UserLabel}";
-        RowsText.Text = runnable.Results.LastRowCount is long rows ? $"{rows:N0} rows" : "";
+        RowsText.Text = runnable.Results.LastRowCount is long rows ? ResultText.RowCount(rows) : "";
         ElapsedText.Text = runnable.Results.LastElapsed is TimeSpan t ? t.ToString(@"hh\:mm\:ss\.fff") : "";
         CaretText.Text = tab != null ? $"Ln {tab.CaretLine}, Col {tab.CaretColumn}" : "";
     }
@@ -412,6 +417,13 @@ public partial class MainWindow : Window
         if (_syncingDatabaseCombo || ActiveRunnable is not { } tab || DatabaseCombo.SelectedItem is not string db) return;
         await tab.ChangeDatabaseAsync(db);
     }
+
+    /// <summary>If the focus stays in the box, the next letter that the user types selects a different database.</summary>
+    private void DatabaseCombo_DropDownClosed(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ActiveRunnable?.FocusContent());
+
+    /// <summary>The wheel changes a closed box too. Nobody expects that here.</summary>
+    private void DatabaseCombo_PreviewMouseWheel(object sender, MouseWheelEventArgs e) => e.Handled = !DatabaseCombo.IsDropDownOpen;
 
     // ───────────────────────────── toolbar ─────────────────────────────
 

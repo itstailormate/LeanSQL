@@ -65,7 +65,7 @@ public partial class ResultsArea : UserControl
     private void UpdateSummary()
     {
         var parts = new List<string> { Results.StatusText };
-        if (Results.LastRowCount is long rows) parts.Add($"{rows:N0} rows");
+        if (Results.LastRowCount is long rows) parts.Add(ResultText.RowCount(rows));
         if (Results.LastElapsed is TimeSpan t) parts.Add(t.ToString(@"m\:ss\.f"));
         Summary.Text = "   " + string.Join(" · ", parts);
     }

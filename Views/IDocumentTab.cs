@@ -67,6 +67,9 @@ public interface IRunnableTab : IDocumentTab
     /// <summary>The Database dropdown on the toolbar: the database where the SQL of the tab runs.</summary>
     Task ChangeDatabaseAsync(string database);
 
+    /// <summary>Moves the keyboard focus from the toolbar into the tab: to the editor, if it has one.</summary>
+    void FocusContent();
+
     /// <summary>Hides or shows the results (Ctrl+R).</summary>
     void ToggleResults();
 }

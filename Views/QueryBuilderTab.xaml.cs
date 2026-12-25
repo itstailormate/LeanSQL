@@ -735,6 +735,16 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>Runs the full query (F5 / ▶ Execute). The results show below the SQL.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal) => RunHereAsync(UserSql(), mode);
 
+    /// <summary>The query has no tables yet.</summary>
+    public bool IsEmpty => _query.IsEmpty;
+
+    /// <summary>The generated SQL is read-only, so a key changes nothing there. If its pane is folded, the first control gets the focus.</summary>
+    public void FocusContent()
+    {
+        if (SqlView.IsVisible) SqlView.Focus();
+        else MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
     /// <summary>There is nothing to select: the canvas always shows the query.</summary>
     public bool ShowSql(string sql) => Isolation.StillGives(_query, sql);
 

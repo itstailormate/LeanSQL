@@ -14,8 +14,7 @@ public static class Documentation
     private const string PagesMark = "<!--PAGES-->";
     private const string RootTag = "<html lang=\"en\">";
 
-    private static readonly string FilePath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LeanSQL", "Documentation.html");
+    private static readonly string FilePath = Path.Combine(DataLocation.Current.DocumentationFolder, "Documentation.html");
 
     /// <summary>
     /// The full HTML in a theme of the app. The switch in the page changes the theme only for the open browser tab.

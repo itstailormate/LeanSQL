@@ -10,6 +10,7 @@ namespace LeanSQL.Services;
 /// </summary>
 public sealed class RunConnection : IDisposable
 {
+    private readonly OpenTransactions _transactions = new();
     private SqlConnection? _conn;
 
     public RunConnection(ServerSession session, string database)
@@ -22,6 +23,9 @@ public sealed class RunConnection : IDisposable
 
     /// <summary>The database of the next run. It follows the USE statements of the scripts.</summary>
     public string Database { get; private set; }
+
+    /// <summary>A transaction was open after the last run. If the connection closes, the server rolls it back.</summary>
+    public bool HasOpenTransaction => _transactions.Count > 0;
 
     /// <summary>
     /// Runs a script on a background thread, in <paramref name="database"/> if given. SQL errors of the script are in the
@@ -37,6 +41,7 @@ public sealed class RunConnection : IDisposable
             var conn = await OpenAsync(ct);
             var result = await Task.Run(() => QueryRunner.Run(conn, script, lineOffset, maxRows, onResultSet, ct, mode));
 
+            await Task.Run(() => CountTransactions(conn, script));
             if (conn.State == ConnectionState.Open) Database = conn.Database; // gets the changes of USE statements
             else Close();                                                     // connect again cleanly on the next run
             SqlCatalog.ForgetIfChanged(Session, script);                      // new or dropped tables show in autocomplete
@@ -46,6 +51,20 @@ public sealed class RunConnection : IDisposable
         {
             Close();
             throw;
+        }
+    }
+
+    private void CountTransactions(SqlConnection conn, string script)
+    {
+        if (conn.State != ConnectionState.Open || !_transactions.MustCheck(script)) return;
+        try
+        {
+            using var command = new SqlCommand("SELECT @@TRANCOUNT", conn) { CommandTimeout = 2 };
+            _transactions.Count = (int)command.ExecuteScalar();
+        }
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
+        {
+            _transactions.Count = 0; // a problem here must not change the result of the run
         }
     }
 
@@ -94,6 +113,7 @@ public sealed class RunConnection : IDisposable
     {
         _conn?.Dispose();
         _conn = null;
+        _transactions.Reset();
     }
 
     public void Dispose() => Close();

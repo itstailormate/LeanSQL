@@ -7,8 +7,7 @@ namespace LeanSQL.Services;
 /// <summary>The files in %APPDATA%\LeanSQL, most of them JSON. Each write is atomic (temp file, then rename).</summary>
 public static class AppData
 {
-    public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LeanSQL");
+    public static readonly string Folder = DataLocation.Current.Folder;
 
     private const string DamagedCopy = ".bad";
 

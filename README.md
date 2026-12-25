@@ -4,7 +4,7 @@ A lightweight SQL Server query client for Windows, mostly focused around Microso
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.12**
+Current version: **1.19.13**
 
 ## Features
 
@@ -44,6 +44,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 dotnet run                     # debug run
+dotnet run -- --test-data C:\Temp\LeanSQL    # the same, but it does not use your own favourites, settings, history and passwords
 
 cd Tests                       # tests
 dotnet test

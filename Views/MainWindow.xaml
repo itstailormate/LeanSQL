@@ -59,7 +59,8 @@
                             </views:RunFrame>
                             <Button x:Name="CancelButton" Content="■ Cancel" Style="{StaticResource ToolButton}" Click="Cancel_Click" IsEnabled="False" />
                             <TextBlock Text="Database" VerticalAlignment="Center" Foreground="{DynamicResource Lean.MutedBrush}" Margin="6,0,8,0" />
-                            <ComboBox x:Name="DatabaseCombo" Width="220" VerticalAlignment="Center" SelectionChanged="DatabaseCombo_SelectionChanged" />
+                            <ComboBox x:Name="DatabaseCombo" Width="220" VerticalAlignment="Center" SelectionChanged="DatabaseCombo_SelectionChanged"
+                                      DropDownClosed="DatabaseCombo_DropDownClosed" PreviewMouseWheel="DatabaseCombo_PreviewMouseWheel" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

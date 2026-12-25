@@ -13,6 +13,7 @@
 </tbody></table></div>
 <p><code>GO</code> divides a script into batches. <code>GO 5</code> runs the batch five times. <code>GO 0</code> does not run it.</p>
 <p>While a query runs, the <b>Execute</b> button has a yellow frame. The frame becomes green when the query ends, or red if there are errors.</p>
+<p>If a script starts a transaction and does not end it, the status bar shows “open transaction”. Its locks can stop other users. Run <code>COMMIT</code> to keep the changes, or <code>ROLLBACK</code> to undo them. If you close the tab, LeanSQL asks first, and SQL Server then rolls the transaction back.</p>
 <figure><div class="pic wide"><div class="ui win"><div class="tb"><span class="hd">⌄ RESULTS</span><span class="mu">Query completed · 1,284 rows</span></div><div class="tabs rel"><span class="on">Results 1 (1,284)</span><span>Results 2 (12)</span><span>Messages</span><span class="sp"></span><span style="padding:3px 6px"><i class="b" style="font-style:normal">Copy with headers</i> <i class="b" style="font-style:normal">Export CSV</i></span></div><table><tr><th></th><th>OrderId</th><th>OrderDate</th><th>Note</th><th><span class="ac">{ }</span> Payload</th></tr><tr><td>1</td><td>50214</td><td>2026-12-21</td><td class="mu"><i>NULL</i></td><td>{"price": 3500, "met…</td></tr><tr><td>2</td><td>50213</td><td>2026-12-21</td><td>Express</td><td>{"price": 1200, "met…</td></tr></table></div></div><figcaption>One tab for each result. NULL is grey. The mark { } shows a column that contains JSON.</figcaption></figure>
 
 <h2 id="results-copy">Copy</h2>

@@ -121,6 +121,8 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 
     public void ToggleResults() => ResultsArea.Toggle();
 
+    public void FocusContent() => Editor.Focus();
+
     // ───────────────────────────── files ─────────────────────────────
 
     /// <summary>The SQL to open in the query builder: the selection, or the statement at the cursor, with its variables.</summary>
@@ -150,15 +152,21 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Raise();
     }
 
-    public bool HasUnsavedWork => IsDirty || Results.IsRunning;
+    public bool HasUnsavedWork => IsDirty || Results.IsRunning || Results.HasOpenTransaction;
 
-    /// <summary>Asks to stop a query that runs, and to save changes. Returns false if the user cancelled.</summary>
+    /// <summary>Asks to stop a query that runs, to roll back an open transaction, and to save changes. Returns false if the user cancelled.</summary>
     public bool ConfirmClose()
     {
         var owner = Window.GetWindow(this);
-        if (Results.IsRunning &&
-            !ThemedDialog.Confirm(owner, DialogKind.Warning, $"{Title} is still running",
-                "Closing it cancels the query.", "Cancel query and close", "Keep running"))
+        if (Results.IsRunning)
+        {
+            if (!ThemedDialog.Confirm(owner, DialogKind.Warning, $"{Title} is still running",
+                    "Closing it cancels the query. An open transaction is rolled back.", "Cancel query and close", "Keep running"))
+                return false;
+        }
+        else if (Results.HasOpenTransaction &&
+                 !ThemedDialog.ConfirmKeeping(owner, DialogKind.Warning, $"Close {Title}?",
+                     "This tab has an open transaction. Closing it rolls it back.", "Close", "Keep open"))
             return false;
 
         if (!IsDirty) return true;

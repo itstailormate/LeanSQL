@@ -6,6 +6,9 @@ namespace LeanSQL.Services;
 /// <summary>Changes result rows into text for the clipboard (tab-separated) and for CSV files. These are pure functions.</summary>
 public static class ResultText
 {
+    /// <summary>"1 row", "2 rows".</summary>
+    public static string RowCount(long count) => count == 1 ? "1 row" : $"{count:N0} rows";
+
     public const string NullText = "NULL";
 
     /// <param name="columns">The column indexes to include, in the output sequence.</param>

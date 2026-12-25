@@ -45,7 +45,7 @@ public static class CredentialStore
     [DllImport("advapi32.dll", EntryPoint = "CredEnumerateW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CredEnumerate(string filter, int flags, out int count, out IntPtr credentials);
 
-    private const string Prefix = "LeanSQL:";
+    private static readonly string Prefix = DataLocation.Current.PasswordPrefix;
     private const int NotFound = 1168; // ERROR_NOT_FOUND: no entry agrees with the filter
 
     private static string Target(Guid id) => $"{Prefix}{id:D}";
