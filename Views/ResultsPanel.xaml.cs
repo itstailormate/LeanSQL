@@ -329,13 +329,14 @@ public partial class ResultsPanel : UserControl, IDisposable
 
     private void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
-        if (CurrentGrid is not { Result: var rs }) return;
+        if (CurrentGrid is not { Result: var rs } grid) return;
         if (!rs.IsComplete)
         {
             ThemedDialog.Notify(Window.GetWindow(this), DialogKind.Info, "Still loading",
                 "Export CSV becomes available once all rows have arrived, so the file is always complete.");
             return;
         }
+        if (!grid.PrepareAllRows("Export")) return;
         FileExport.SaveCsv(this, "results.csv", writer => ResultText.WriteCsv(writer, rs));
     }
 

@@ -25,9 +25,11 @@
 <tr><td>Right-click › <b>Copy column name</b></td><td>The name of the column</td></tr>
 </tbody></table></div>
 <p>If nothing is selected, LeanSQL copies the full result. You can paste the text into Excel.</p>
+<p>If you copy more than one cell, a value with a tab or a line break goes in quotes. Excel then shows it in one cell. If you copy only one cell, LeanSQL copies it without quotes.</p>
 
 <h2 id="results-export">Export</h2>
 <p>Click <b>Export CSV</b>. The file contains <b>all rows</b> of the result, also the rows that the grid does not show. The button is available when all rows have arrived.</p>
+<p>If a result is not complete, for example after <b>Cancel</b>, LeanSQL asks before it exports or copies the full result.</p>
 
 <h2 id="results-limit">The row limit of the grid</h2>
 <p>The grid shows the first 100,000 rows of each result. The title of the tab then shows, for example, “100,000 of 1,284,113”. LeanSQL keeps the other rows in a temporary file for the export. You can change the limit in <a href="#settings">Settings</a>.</p>

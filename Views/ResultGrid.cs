@@ -246,7 +246,23 @@ public sealed class ResultGrid : DataGrid
     /// <summary>The sheet limit of Excel (1,048,576 rows) minus a header row.</summary>
     private const long ClipboardRowLimit = 1_048_575;
 
-    /// <summary>Copies the selected cells, or all rows of the result if there is no selection.</summary>
+    /// <summary>
+    /// Call this before a copy or an export of the full result, when the result is complete. It moves the rows that still wait into the
+    /// grid. If rows are missing, it asks the user.
+    /// </summary>
+    /// <param name="action">"Export" or "Copy", for the question and its button.</param>
+    /// <returns>False if the user does not want the incomplete result.</returns>
+    public bool PrepareAllRows(string action)
+    {
+        if (Result.Publish(int.MaxValue) > 0) RowsAdded();
+        return ResultText.IncompleteQuestion(Result.Partial, Result.OverflowFailed, action) is not { } question
+               || ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Warning, "This result isn't complete", question, action);
+    }
+
+    /// <summary>
+    /// Copies the selected cells, or all rows of the result if there is no selection. One cell without its header is copied as it is:
+    /// without quotes and without a line end, because the user often pastes it into the editor.
+    /// </summary>
     public void Copy(bool includeHeaders)
     {
         string text;
@@ -265,9 +281,15 @@ public sealed class ResultGrid : DataGrid
                     $"This result has {Result.TotalRows:N0} rows, more than an Excel sheet holds. Use Export CSV instead.");
                 return;
             }
+            if (!PrepareAllRows("Copy")) return;
             Mouse.OverrideCursor = Cursors.Wait;
             try { text = ResultText.ToTsv(Result, Result.AllRows(), Enumerable.Range(0, Result.Columns.Length).ToList(), includeHeaders); }
             finally { Mouse.OverrideCursor = null; }
+        }
+        else if (SelectedCells.Count == 1 && !includeHeaders)
+        {
+            var cell = SelectedCells[0];
+            text = Result.FullValue(IndexOfRow(cell.Item), Columns.IndexOf(cell.Column)) ?? ResultText.NullText;
         }
         else
         {
