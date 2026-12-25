@@ -69,7 +69,12 @@ public class JsonQueryTests
     {
         var q = Prompts("""{"orders":[{"prompts":[{"a":1}]}]}""");
         Assert.Equal("Read Payload → orders → prompts as rows — LeanSQL", q.Title("Payload"));
-        Assert.Equal("Keys and types come from 1 row. Check a type if other rows hold longer or different values.", Assert.Single(q.Notes));
+        Assert.Equal(new[]
+        {
+            "In a column that isn't text, an empty text becomes NULL, and extra decimals are rounded.",
+            "In a text column, a shorter type cuts the text.",
+            "Keys and types come from 1 row. Check a type if other rows hold longer or different values."
+        }, q.Notes);
         Assert.Equal("No keys found in the 1 row LeanSQL looked at.", Assert.Single(Prompts("{}").Notes));
     }
 }

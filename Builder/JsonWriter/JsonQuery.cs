@@ -95,6 +95,13 @@ public abstract class JsonQuery
         ? $"No keys found in the {Rows(SampleRows)} LeanSQL looked at."
         : $"Keys and types come from {Rows(SampleRows)}. Check a type if other rows hold longer or different values.").ToList();
 
+    protected const string RoundingNote = "In a column that isn't text, an empty text becomes NULL, and extra decimals are rounded.";
+
+    /// <summary>The note on a key that holds JSON in some items and a plain value in others. Null for other keys.</summary>
+    protected static string? MixedNote(KeySample key) => !key.IsMixed ? null
+        : $"{(key.Members.Count == 0 ? "An item" : string.Join(".", key.Members))} is a list or an object in some rows, " +
+          "and a plain value in others. The column returns both, as text.";
+
     private static string Rows(int count) => count == 1 ? "1 row" : $"{count:N0} rows";
 
     /// <summary>All columns of the result, but not the JSON column.</summary>

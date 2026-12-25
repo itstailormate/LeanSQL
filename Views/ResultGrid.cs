@@ -171,11 +171,11 @@ public sealed class ResultGrid : DataGrid
 
     /// <summary>
     /// Marks the columns that contain JSON. It uses the first 20 values that are not NULL or empty. All of them must
-    /// look like JSON. It runs one time, when 20 rows are in the grid (or when the result is complete with fewer rows).
+    /// look like JSON. It runs one time, when 20 rows are in the grid (or all rows of a shorter result).
     /// </summary>
     public void DetectJsonColumns()
     {
-        if (_jsonChecked || (Result.Rows.Count < 20 && !Result.IsComplete)) return;
+        if (_jsonChecked || (Result.Rows.Count < 20 && !Result.AllRowsShown)) return;
         _jsonChecked = true;
         for (var c = 0; c < Result.Columns.Length; c++)
         {

@@ -35,7 +35,7 @@ public sealed class ExtractQuery : JsonQuery
             foreach (var note in FieldNotes) yield return note;
             if (Fields.Count > 0)
             {
-                yield return "In a column that isn't text, an empty text becomes NULL, and extra decimals are rounded.";
+                yield return RoundingNote;
                 yield return "In a text column, a shorter type cuts the text, and a text over 4,000 characters becomes NULL.";
             }
         }
@@ -69,8 +69,7 @@ public sealed class ExtractQuery : JsonQuery
         var name = string.Join(".", key.Members);
         if (IsTooLong(key))
             yield return $"{name} is longer than 4,000 characters in some rows. JSON_VALUE returns NULL for those values.";
-        if (key.IsMixed)
-            yield return $"{name} is a list or an object in some rows, and a plain value in others. The column returns both, as text.";
+        if (MixedNote(key) is { } note) yield return note;
     }
 
     private static KeyColumn Field(KeySample key, IReadOnlyList<string> members, bool take)

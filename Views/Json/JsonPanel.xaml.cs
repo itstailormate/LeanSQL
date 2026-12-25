@@ -39,7 +39,6 @@ public partial class JsonPanel : UserControl
         _pickedKeys = new PickSet<DataGridColumn>(MarkKey);
         TextView.Options.EnableEmailHyperlinks = false; // the search for addresses is slow in a long line
         TextView.TextArea.TextView.ElementGenerators.Add(new LongLineCut());
-        Unloaded += (_, _) => FreeDocuments();
     }
 
     /// <summary>The grid whose cell the panel shows. Null if it shows nothing.</summary>
@@ -199,6 +198,10 @@ public partial class JsonPanel : UserControl
         }
     }
 
+    /// <summary>
+    /// Only for a new value (<see cref="Load"/>) and at the end (<see cref="Detach"/>). Not in Unloaded: it also occurs when the user looks at
+    /// a different query tab, and the nodes of the tree read the documents when they open.
+    /// </summary>
     private void FreeDocuments()
     {
         foreach (var doc in _documents) doc.Dispose();

@@ -390,4 +390,18 @@ public class ApplyImportTests
         var error = Assert.Throws<ImportException>(() => SqlImport.ParseCall(text, block, block.Tables[1]));
         Assert.NotEmpty(error.Message);
     }
+
+    /// <summary>The JSON writer gives this SQL for a key that is a list in some items and a plain value in others.</summary>
+    [Fact]
+    public async Task A_key_that_is_read_two_times_opens_in_visual_query()
+    {
+        var (result, sql) = await Import("""
+            SELECT o.Id, COALESCE(i.Value, i.ValuePlain) AS Value FROM dbo.Orders AS o
+            CROSS APPLY OPENJSON(o.Tags) WITH (Value nvarchar(max) '$.value' AS JSON, ValuePlain nvarchar(max) '$.value') AS i;
+            """);
+        Assert.Empty(result.Notes);
+        Assert.DoesNotContain(result.Query.AllBlocks(), b => b.IsRaw);
+        Assert.Contains("COALESCE(i.Value, i.ValuePlain) AS Value", sql);
+        Assert.Matches(@"Value\s+nvarchar\(max\)\s+'\$\.value' AS JSON,\s+ValuePlain\s+nvarchar\(max\)\s+'\$\.value'", sql);
+    }
 }

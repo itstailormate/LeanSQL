@@ -67,6 +67,9 @@ public sealed class ResultSet : IDisposable
     /// <summary>An error or a cancel stopped the result, so that rows can be missing. Known when <see cref="IsComplete"/> is true.</summary>
     public bool Partial { get; private set; }
 
+    /// <summary>The last row is in <see cref="Rows"/>. A fast query can be complete while its rows still wait. Use only on the UI thread.</summary>
+    public bool AllRowsShown => IsComplete && Rows.Count >= KeptRows;
+
     // ───────────────────────────── query thread ─────────────────────────────
 
     internal void Add(string?[] row, int keepInMemory)

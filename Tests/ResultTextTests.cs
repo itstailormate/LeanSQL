@@ -53,6 +53,21 @@ public class ResultTextTests
         Assert.Equal(["1", "2", "3"], rs.AllRows().Select(r => r[0]));
     }
 
+    /// <summary>The search for JSON runs one time. It must not run while the rows of a fast query still wait.</summary>
+    [Fact]
+    public void A_complete_result_shows_all_its_rows_only_after_the_last_one_moved()
+    {
+        var rs = new ResultSet { Columns = ["n"] };
+        Assert.False(rs.AllRowsShown);
+        rs.Add(["1"], 1);
+        rs.Add(["2"], 1); // after the limit: on the disk, never in the grid
+        rs.Complete();
+        Assert.False(rs.AllRowsShown);
+        rs.Publish(int.MaxValue);
+        Assert.True(rs.AllRowsShown);
+        rs.Dispose();
+    }
+
     [Fact]
     public void A_complete_result_needs_no_question() =>
         Assert.Null(ResultText.IncompleteQuestion(stopped: false, diskFull: false, "Export"));

@@ -10,9 +10,10 @@ public static class OpenJsonSql
 {
     /// <summary>
     /// A column of an OPENJSON WITH list: its name in SQL, its type and its path. <c>Json</c> adds AS JSON. If there is a
-    /// <c>CastTo</c>, WITH reads the value as text, and the SELECT changes it to that type.
+    /// <c>CastTo</c>, WITH reads the value as text, and the SELECT changes it to that type. <c>Plain</c> is a second name for a key
+    /// that is JSON in some items and a plain value in others: AS JSON returns NULL for the plain values, thus WITH reads the key two times.
     /// </summary>
-    private sealed record Item(string Name, string Type, string Path, bool Json = false, string? CastTo = null);
+    private sealed record Item(string Name, string Type, string Path, bool Json = false, string? CastTo = null, string? Plain = null);
 
     public static string Write(OpenJsonQuery q)
     {
@@ -21,10 +22,14 @@ public static class OpenJsonSql
         var src = JsonSql.Begin(sql, q.Source);
         var aliases = Aliases(q.Levels, src);
 
-        // Names: first the columns of the result, then from the outer array to the selected array.
+        // Names: first the columns of the result, then from the outer array to the selected array. The second names are last, so that
+        // they do not change the name of a column.
         var taken = new HashSet<string>(q.KeptNames, StringComparer.OrdinalIgnoreCase);
         var columns = q.Levels.Select(level => level.Keys.Where(k => k.Take).Select(k => ColumnOf(k, level.Level, taken)).ToList()).ToList();
-        var lists = columns.Select(level => level.Select(c => c.Name).ToList()).ToList();
+        foreach (var level in columns)
+            for (var i = 0; i < level.Count; i++)
+                if (level[i].Plain is { } plain) level[i] = level[i] with { Plain = UniqueName.Take(plain, "", taken) };
+        var lists = columns.Select(level => level.SelectMany(c => new[] { c.Name, c.Plain }).OfType<string>().ToList()).ToList();
 
         JsonSql.Select(sql, JsonSql.Lines(src, q.KeptNames).Concat(columns.SelectMany((items, i) => Entries(aliases[i], items))));
         sql.Append("\nFROM ").Append(src);
@@ -58,20 +63,20 @@ public static class OpenJsonSql
     private static Item ColumnOf(KeyColumn key, ArrayLevel level, HashSet<string> taken)
     {
         var name = JsonSql.NameOf(key, JsonQuery.NameFor(new[] { level.Name }), taken);
-        if (key.Type == TypeGuess.Json) return new Item(name, "nvarchar(max)", key.Path, Json: true);
+        if (key.Type == TypeGuess.Json) return new Item(name, "nvarchar(max)", key.Path, Json: true, Plain: key.IsMixed ? name + "Plain" : null);
         // The WITH list changes an empty text to 0 or 1900-01-01. Thus, it reads a number or a date as text.
         return TypeGuess.IsText(key.Type)
             ? new Item(name, key.Type, key.Path)
             : new Item(name, TypeGuess.JsonValueText, key.Path, CastTo: key.Type);
     }
 
-    /// <summary>The SELECT entries of one level, in the order of the keys: texts a few on each line, a CAST on its own line.</summary>
+    /// <summary>The SELECT entries of one level, in the order of the keys: texts a few on each line, a calculated value on its own line.</summary>
     private static IEnumerable<string> Entries(string alias, IReadOnlyList<Item> items)
     {
         var texts = new List<string>();
         foreach (var item in items)
         {
-            if (item.CastTo == null)
+            if (item is { CastTo: null, Plain: null })
             {
                 texts.Add(item.Name);
                 continue;
@@ -79,13 +84,17 @@ public static class OpenJsonSql
             foreach (var line in JsonSql.Lines(alias, texts)) yield return line;
             texts.Clear();
             var name = SqlGenerator.Name(item.Name);
-            yield return $"{JsonSql.Cast($"{alias}.{name}", item.CastTo)} AS {name}";
+            var value = item.Plain is { } plain
+                ? $"COALESCE({alias}.{name}, {alias}.{SqlGenerator.Name(plain)})"
+                : JsonSql.Cast($"{alias}.{name}", item.CastTo!);
+            yield return $"{value} AS {name}";
         }
         foreach (var line in JsonSql.Lines(alias, texts)) yield return line;
     }
 
-    private static void AppendWith(StringBuilder sql, IReadOnlyList<Item> items)
+    private static void AppendWith(StringBuilder sql, IEnumerable<Item> columns)
     {
+        var items = columns.SelectMany(c => c.Plain is { } plain ? new[] { c, c with { Name = plain, Json = false } } : new[] { c }).ToList();
         var names = items.Select(i => SqlGenerator.Name(i.Name)).ToList();
         var nameWidth = names.Max(n => n.Length);
         var typeWidth = items.Max(i => i.Type.Length);

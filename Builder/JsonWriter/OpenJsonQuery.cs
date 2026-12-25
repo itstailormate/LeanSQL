@@ -8,6 +8,9 @@ public sealed class OpenJsonQuery : JsonQuery
     /// <summary>From the outer array to the selected array.</summary>
     public required IReadOnlyList<QueryLevel> Levels { get; init; }
 
+    /// <summary>What the user must know about single keys.</summary>
+    private IReadOnlyList<string> KeyNotes { get; init; } = Array.Empty<string>();
+
     public override QueryOption Option { get; } = new("Rows without items", "Drop them · CROSS APPLY", "Keep them · OUTER APPLY");
 
     /// <summary>True: rows without items stay (OUTER APPLY). False: they go (CROSS APPLY).</summary>
@@ -34,6 +37,12 @@ public sealed class OpenJsonQuery : JsonQuery
         get
         {
             if (GuardJson) yield return "Some rows don't hold valid JSON. They count as rows without items.";
+            foreach (var note in KeyNotes) yield return note;
+            if (Levels.Any(l => l.Keys.Count > 0))
+            {
+                yield return RoundingNote;
+                yield return "In a text column, a shorter type cuts the text.";
+            }
         }
     }
 
@@ -51,7 +60,8 @@ public sealed class OpenJsonQuery : JsonQuery
         SampleRows = keys.Rows,
         Kept = KeepAll(source, jsonColumn),
         Levels = keys.Levels.Select((level, i) => new QueryLevel(level.Level,
-            Columns(level.Keys, i == keys.Levels.Count - 1 ? pick.From(level.Keys, k => k.IsJson) : Array.Empty<KeySample>()))).ToList()
+            Columns(level.Keys, i == keys.Levels.Count - 1 ? pick.From(level.Keys, k => k.IsJson && !k.IsMixed) : Array.Empty<KeySample>()))).ToList(),
+        KeyNotes = keys.Levels.SelectMany(level => level.Keys).Select(MixedNote).OfType<string>().Distinct().ToList()
     };
 
     private static IReadOnlyList<KeyColumn> Columns(IReadOnlyList<KeySample> keys, IReadOnlyList<KeySample> taken) =>

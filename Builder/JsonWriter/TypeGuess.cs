@@ -13,12 +13,13 @@ public static partial class TypeGuess
     /// <summary>The type that JSON_VALUE returns.</summary>
     public const string JsonValueText = "nvarchar(4000)";
 
-    private static readonly int[] TextSizes = { 50, 100, 200, 500, 1000, 2000, 4000 };
+    /// <summary>A text has no limit: a later row can be longer than all rows here, and SQL Server cuts it without an error.</summary>
+    private const string Text = "nvarchar(max)";
 
     private static readonly string[] Common =
     {
         "bit", "int", "bigint", "decimal(18,2)", "float", "date", "datetime2", "datetimeoffset",
-        "nvarchar(50)", "nvarchar(200)", "nvarchar(4000)", "nvarchar(max)", Json
+        "nvarchar(50)", "nvarchar(200)", "nvarchar(4000)", Text, Json
     };
 
     public static bool IsText(string type) => type.StartsWith("nvarchar", StringComparison.Ordinal);
@@ -28,7 +29,7 @@ public static partial class TypeGuess
 
     /// <summary>The types for a field that JSON_VALUE or JSON_QUERY reads. JSON_VALUE cannot return a longer text.</summary>
     public static IReadOnlyList<string> FieldChoices(string guess) =>
-        guess == Json ? new[] { Json } : Choices(guess).Where(t => t != Json && t != "nvarchar(max)").ToList();
+        guess == Json ? new[] { Json } : Choices(guess).Where(t => t is not (Json or Text)).ToList();
 
     /// <summary>
     /// The type of a field that JSON_VALUE or JSON_QUERY reads. A text keeps its full length, because a CAST to a shorter
@@ -45,11 +46,11 @@ public static partial class TypeGuess
     {
         if (key.IsJson) return Json;
         var values = key.Values;
-        if (values.Count == 0) return "nvarchar(200)";
+        if (values.Count == 0) return Text;
         if (values.All(v => v.ValueKind is JsonValueKind.True or JsonValueKind.False)) return "bit";
         if (values.All(v => v.ValueKind == JsonValueKind.Number)) return Number(values.Select(v => v.GetRawText()).ToList());
         if (values.All(v => v.ValueKind == JsonValueKind.String) && Date(values.Select(v => v.GetString()!).ToList()) is { } date) return date;
-        return Text(values.Max(v => v.ValueKind == JsonValueKind.String ? v.GetString()!.Length : v.GetRawText().Length));
+        return Text;
     }
 
     private static string Number(IReadOnlyList<string> numbers)
@@ -72,13 +73,6 @@ public static partial class TypeGuess
         if (texts.Any(t => !DateTimeOffset.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _))) return null;
         if (matches.Any(m => m.Groups["zone"].Success)) return "datetimeoffset";
         return matches.Any(m => m.Groups["time"].Success) ? "datetime2" : "date";
-    }
-
-    /// <summary>Two times the longest value, because later rows can have longer values.</summary>
-    private static string Text(int longest)
-    {
-        var size = TextSizes.FirstOrDefault(s => s >= longest * 2);
-        return size == 0 ? "nvarchar(max)" : $"nvarchar({size})";
     }
 
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}(?<time>[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,7})?(?<zone>Z|[+-][0-9]{2}:[0-9]{2})?)?\z")]

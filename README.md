@@ -4,7 +4,7 @@ A lightweight SQL Server query client for Windows, mostly focused around Microso
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.16**
+Current version: **1.19.17**
 
 ## Features
 

@@ -52,12 +52,12 @@ public class OpenJsonSqlTests
             FROM src
             CROSS APPLY OPENJSON(src.Payload, '$.orders')
             WITH (
-                Number  nvarchar(50)  '$.number',
+                Number  nvarchar(max) '$.number',
                 prompts nvarchar(max) '$.prompts' AS JSON
             ) AS o
             CROSS APPLY OPENJSON(o.prompts)
             WITH (
-                QuestionCode  nvarchar(50)   '$.question.code',
+                QuestionCode  nvarchar(max)  '$.question.code',
                 AnswerLogical nvarchar(4000) '$.answer.logical'
             ) AS p;
 
@@ -118,6 +118,82 @@ public class OpenJsonSqlTests
         Assert.Contains("Price nvarchar(4000) '$.price'", sql);
         Assert.Contains("Done  nvarchar(4000) '$.done'", sql);
         Assert.Contains("Files nvarchar(max)  '$.files' AS JSON", sql);
+    }
+
+    // ───── a key with a plain value in some items, and a list or an object in others ─────
+
+    private const string Mixed = """[{"code":"A","value":5.2},{"code":"B","value":[5.2,5.4]}]""";
+
+    [Fact]
+    public void A_mixed_key_returns_its_lists_and_its_plain_values()
+    {
+        var sql = Write(Query(Array.Empty<string?>(), Mixed));
+        Assert.Contains("""
+                   i.Code,
+                   COALESCE(i.Value, i.ValuePlain) AS Value
+            FROM src
+            CROSS APPLY OPENJSON(src.Payload)
+            WITH (
+                Code       nvarchar(max) '$.code',
+                Value      nvarchar(max) '$.value' AS JSON,
+                ValuePlain nvarchar(max) '$.value'
+            ) AS i;
+            """.ReplaceLineEndings("\n"), sql);
+    }
+
+    [Fact]
+    public void A_mixed_key_starts_ticked_with_a_note()
+    {
+        var q = Query(Array.Empty<string?>(), Mixed);
+        Assert.All(q.Levels[0].Keys, k => Assert.True(k.Take));
+        Assert.Contains("value is a list or an object in some rows, and a plain value in others. The column returns both, as text.", q.Notes);
+        Assert.DoesNotContain(Query(Prompts, Orders).Notes, n => n.Contains("in others"));
+    }
+
+    [Fact]
+    public void Mixed_items_return_their_lists_and_their_plain_values()
+    {
+        var q = Query(Array.Empty<string?>(), "[1,[2,3]]");
+        var sql = Write(q);
+        Assert.Contains("COALESCE(i.Value, i.ValuePlain) AS Value\n", sql);
+        Assert.Contains("Value      nvarchar(max) '$' AS JSON,\n    ValuePlain nvarchar(max) '$'\n", sql);
+        Assert.Contains("An item is a list or an object in some rows, and a plain value in others. The column returns both, as text.", q.Notes);
+    }
+
+    /// <summary>SQL Server refuses two equal names in one WITH list.</summary>
+    [Fact]
+    public void A_mixed_key_in_an_outer_level_does_not_take_the_name_of_the_next_list()
+    {
+        var q = Query(new[] { "orders", null, "xPlain" }, """{"orders":[{"x":1,"xPlain":[{"a":1}]},{"x":[1],"xPlain":[]}]}""");
+        Key(q, 0, "$.x").Take = true;
+        var sql = Write(q);
+        Assert.Contains("COALESCE(o.X, o.XPlain) AS X", sql);
+        Assert.Contains("CROSS APPLY OPENJSON(o.xPlain2)", sql);
+    }
+
+    [Fact]
+    public void The_second_name_of_a_mixed_key_does_not_change_the_name_of_a_column()
+    {
+        var sql = Write(Query(Array.Empty<string?>(), """[{"value":1,"valuePlain":"x"},{"value":[1],"valuePlain":"y"}]"""));
+        Assert.Contains("COALESCE(i.Value, i.ValuePlain2) AS Value,\n       i.ValuePlain\n", sql);
+    }
+
+    [Fact]
+    public void A_mixed_key_that_the_user_reads_as_text_gives_only_its_plain_values()
+    {
+        var q = Query(Array.Empty<string?>(), Mixed);
+        Key(q, 0, "$.value").Type = "nvarchar(50)";
+        var sql = Write(q);
+        Assert.Contains("i.Code, i.Value\n", sql);
+        Assert.DoesNotContain("ValuePlain", sql);
+    }
+
+    [Fact]
+    public void The_notes_tell_what_a_type_does_to_a_value()
+    {
+        var notes = Query(Prompts, Orders).Notes;
+        Assert.Contains("In a column that isn't text, an empty text becomes NULL, and extra decimals are rounded.", notes);
+        Assert.Contains("In a text column, a shorter type cuts the text.", notes);
     }
 
     [Fact]

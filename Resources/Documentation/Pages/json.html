@@ -51,8 +51,10 @@ FROM src;</code></pre></div>
 
 <h2 id="json-rules">Rules</h2>
 <ul>
-<li>LeanSQL looks at some rows of your result to find the keys and types. If different rows contain longer values, change the type.</li>
-<li>In a number or date column, an empty text becomes <code>NULL</code>.</li>
+<li>LeanSQL looks at some rows of your result to find the keys and types. If different rows contain larger numbers, change the type.</li>
+<li>In a number or date column, an empty text becomes <code>NULL</code>. A number with more decimals than its type is rounded.</li>
+<li>If you select a shorter text type, SQL Server cuts longer texts and gives no error.</li>
+<li>A key can be a list or an object in some rows and a plain value in others. Its column returns both, as text.</li>
 <li><code>JSON_VALUE</code> returns a maximum of 4,000 characters. A longer text becomes <code>NULL</code>.</li>
 </ul>
 
