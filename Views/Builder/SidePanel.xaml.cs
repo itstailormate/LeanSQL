@@ -322,7 +322,7 @@ public partial class SidePanel : UserControl
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         foreach (var (kind, text) in StepMenu)
         {
-            var item = new MenuItem { Header = text };
+            var item = new MenuItem { Header = AccessKeys.Literal(text) }; // TRY_CONVERT
             item.Click += (_, _) =>
             {
                 output.Steps.Add(NewStep(kind, output));

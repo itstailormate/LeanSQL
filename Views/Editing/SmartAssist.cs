@@ -180,7 +180,7 @@ public sealed class SmartAssist
 
     private static Button MakeButton(string text, Action click, string? tip = null)
     {
-        var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip, Focusable = false };
+        var button = new Button { Content = AccessKeys.Literal(text), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip, Focusable = false };
         button.SetResourceReference(FrameworkElement.StyleProperty, "SmallButton");
         button.Click += (_, _) => click();
         return button;

@@ -45,7 +45,7 @@ internal static class AnalysisUi
 
     public static Button SmallButton(string text, Action click, string? tip = null)
     {
-        var button = new Button { Content = text, Margin = new Thickness(6, 0, 0, 0), ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = AccessKeys.Literal(text), Margin = new Thickness(6, 0, 0, 0), ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
         button.SetResourceReference(FrameworkElement.StyleProperty, "SmallButton");
         button.Click += (_, _) => click();
         return button;

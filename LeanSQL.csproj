@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LeanSQL</RootNamespace>
     <AssemblyName>LeanSQL</AssemblyName>
-    <Version>1.19.14</Version>
+    <Version>1.19.15</Version>
     <!-- WPF still marks Application.ThemeMode (the built-in Fluent dark theme) as experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

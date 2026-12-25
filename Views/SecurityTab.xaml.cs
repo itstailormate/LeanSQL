@@ -24,6 +24,12 @@ public partial class SecurityTab : UserControl, IDocumentTab
     private readonly HashSet<string> _membersNow = new(StringComparer.OrdinalIgnoreCase);
     private bool? _enabled;
 
+    /// <summary>
+    /// The change script went to a query tab. The user can run it there. Thus, the tab reads the server again when the user comes back.
+    /// If not, the same script could run a second time.
+    /// </summary>
+    private bool _scriptOpened;
+
     public SecurityTab(ExplorerNode principal)
     {
         InitializeComponent();
@@ -34,7 +40,12 @@ public partial class SecurityTab : UserControl, IDocumentTab
         _database = principal.Kind is NodeKind.User or NodeKind.DatabaseRole ? principal.Database : null;
         _scope = _database == null ? SecurityScope.Server : SecurityScope.Database;
         _events.OnThemeChanged(OnThemeChanged);
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += async (_, _) => // occurs again each time that the user selects the tab again
+        {
+            var scriptOpened = _scriptOpened;
+            _scriptOpened = false;
+            if (scriptOpened || !HasUnsavedWork) await LoadAsync(keepTicks: !scriptOpened);
+        };
     }
 
     public ServerSession Session { get; }
@@ -60,7 +71,8 @@ public partial class SecurityTab : UserControl, IDocumentTab
 
     // ───────────────────────────── loading ─────────────────────────────
 
-    private async Task LoadAsync()
+    /// <param name="keepTicks">True: if the user ticks something during the load, the ticks stay and the new data does not show.</param>
+    private async Task LoadAsync(bool keepTicks = false)
     {
         LoadError.Visibility = Visibility.Collapsed;
         TitleText.Text = _name;
@@ -76,6 +88,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
                 ? SecurityCatalog.GetServerPermissionsAsync(Session, _name)
                 : SecurityCatalog.GetDatabasePermissionsAsync(Session, _database!, _name);
             await Task.WhenAll(people, roles, membershipsTask, permissionsTask);
+            if (keepTicks && HasUnsavedWork) return;
             var principals = people.Result.Concat(roles.Result).ToList();
             var memberships = membershipsTask.Result;
             var permissions = permissionsTask.Result;
@@ -147,7 +160,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
     /// <summary>A checkbox that adds or removes a name from a set, and updates the script.</summary>
     private CheckBox Toggle(string name, HashSet<string> set)
     {
-        var box = new CheckBox { Content = name, IsChecked = set.Contains(name), MinWidth = 0, Margin = new Thickness(0, 0, 18, 8) };
+        var box = new CheckBox { Content = AccessKeys.Literal(name), IsChecked = set.Contains(name), MinWidth = 0, Margin = new Thickness(0, 0, 18, 8) };
         box.Click += (_, _) =>
         {
             if (box.IsChecked == true) set.Add(name);
@@ -195,7 +208,11 @@ public partial class SecurityTab : UserControl, IDocumentTab
     private async void Discard_Click(object sender, RoutedEventArgs e) => await LoadAsync();
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadAsync();
 
-    private void OpenScript_Click(object sender, RoutedEventArgs e) => QueryRequested?.Invoke(this, Script());
+    private void OpenScript_Click(object sender, RoutedEventArgs e)
+    {
+        _scriptOpened = true;
+        QueryRequested?.Invoke(this, Script());
+    }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
     {

@@ -1,3 +1,5 @@
+using System.Data;
+using System.Data.Common;
 using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services;
@@ -60,67 +62,81 @@ public static class TableAnalysis
 
     private const int MaxShownChars = 200;
 
+    /// <summary>
+    /// The facts from the catalog. It must also run on SQL Server 2014: no STRING_AGG, and no columns that came later. A server that does
+    /// not know a property returns NULL for it.
+    /// </summary>
+    internal const string LoadSql = """
+        DECLARE @id int = OBJECT_ID(@name);
+
+        SELECT
+            (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+            (SELECT COUNT(*) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+            (SELECT SUM(a.total_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id),
+            (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id IN (0, 1)),
+            (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id > 1),
+            t.create_date, t.modify_date,
+            CASE OBJECTPROPERTY(@id, 'TableTemporalType') WHEN 1 THEN N'HISTORY_TABLE' WHEN 2 THEN N'SYSTEM_VERSIONED_TEMPORAL_TABLE' END
+        FROM sys.tables t WHERE t.object_id = @id;
+
+        SELECT c.column_id, c.name, ty.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity,
+               dc.definition, cc.definition,
+               CAST(CASE WHEN EXISTS (
+                    SELECT 1 FROM sys.index_columns ic
+                    JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+                    WHERE i.is_primary_key = 1 AND ic.object_id = c.object_id AND ic.column_id = c.column_id)
+               THEN 1 ELSE 0 END AS bit),
+               (SELECT TOP (1) OBJECT_SCHEMA_NAME(f.referenced_object_id) + '.' + OBJECT_NAME(f.referenced_object_id)
+                               + '.' + COL_NAME(f.referenced_object_id, f.referenced_column_id)
+                FROM sys.foreign_key_columns f
+                WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
+        FROM sys.columns c
+        JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+        LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+        LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+        WHERE c.object_id = @id
+        ORDER BY c.column_id;
+
+        SELECT ISNULL(i.name, '(heap)'), i.type_desc, i.is_unique, i.is_primary_key,
+               ISNULL(STUFF((SELECT ', ' + COL_NAME(ic.object_id, ic.column_id) + CASE WHEN ic.is_descending_key = 1 THEN ' DESC' ELSE '' END
+                             FROM sys.index_columns ic
+                             WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0 AND ic.key_ordinal > 0
+                             ORDER BY ic.key_ordinal
+                             FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, ''), ''),
+               STUFF((SELECT ', ' + COL_NAME(ic.object_id, ic.column_id)
+                      FROM sys.index_columns ic
+                      WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 1
+                      ORDER BY ic.index_column_id
+                      FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, ''),
+               i.filter_definition
+        FROM sys.indexes i
+        WHERE i.object_id = @id
+        ORDER BY i.index_id;
+
+        SELECT fk.name,
+               CAST(CASE WHEN fk.parent_object_id = @id THEN 1 ELSE 0 END AS bit),
+               OBJECT_SCHEMA_NAME(fk.parent_object_id) + '.' + OBJECT_NAME(fk.parent_object_id),
+               STUFF((SELECT ', ' + COL_NAME(k.parent_object_id, k.parent_column_id)
+                      FROM sys.foreign_key_columns k
+                      WHERE k.constraint_object_id = fk.object_id
+                      ORDER BY k.constraint_column_id
+                      FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, ''),
+               OBJECT_SCHEMA_NAME(fk.referenced_object_id) + '.' + OBJECT_NAME(fk.referenced_object_id),
+               STUFF((SELECT ', ' + COL_NAME(k.referenced_object_id, k.referenced_column_id)
+                      FROM sys.foreign_key_columns k
+                      WHERE k.constraint_object_id = fk.object_id
+                      ORDER BY k.constraint_column_id
+                      FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '')
+        FROM sys.foreign_keys fk
+        WHERE fk.parent_object_id = @id OR fk.referenced_object_id = @id
+        ORDER BY CASE WHEN fk.parent_object_id = @id THEN 0 ELSE 1 END, fk.name;
+        """;
+
     public static async Task<TableAnalysisResult> LoadAsync(ServerSession session, string database, string schema, string table, CancellationToken ct)
     {
-        const string sql = """
-            DECLARE @id int = OBJECT_ID(@name);
-
-            SELECT
-                (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
-                (SELECT COUNT(*) FROM sys.partitions p WHERE p.object_id = @id AND p.index_id IN (0, 1)),
-                (SELECT SUM(a.total_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id),
-                (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id IN (0, 1)),
-                (SELECT SUM(a.used_pages) FROM sys.partitions p JOIN sys.allocation_units a ON a.container_id = p.partition_id WHERE p.object_id = @id AND p.index_id > 1),
-                t.create_date, t.modify_date, t.temporal_type_desc
-            FROM sys.tables t WHERE t.object_id = @id;
-
-            SELECT c.column_id, c.name, ty.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity,
-                   dc.definition, cc.definition,
-                   CAST(CASE WHEN EXISTS (
-                        SELECT 1 FROM sys.index_columns ic
-                        JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-                        WHERE i.is_primary_key = 1 AND ic.object_id = c.object_id AND ic.column_id = c.column_id)
-                   THEN 1 ELSE 0 END AS bit),
-                   (SELECT TOP (1) OBJECT_SCHEMA_NAME(f.referenced_object_id) + '.' + OBJECT_NAME(f.referenced_object_id)
-                                   + '.' + COL_NAME(f.referenced_object_id, f.referenced_column_id)
-                    FROM sys.foreign_key_columns f
-                    WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
-            FROM sys.columns c
-            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
-            LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
-            LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
-            WHERE c.object_id = @id
-            ORDER BY c.column_id;
-
-            SELECT ISNULL(i.name, '(heap)'), i.type_desc, i.is_unique, i.is_primary_key,
-                   ISNULL((SELECT STRING_AGG(COL_NAME(ic.object_id, ic.column_id) + CASE WHEN ic.is_descending_key = 1 THEN ' DESC' ELSE '' END, ', ')
-                                  WITHIN GROUP (ORDER BY ic.key_ordinal)
-                           FROM sys.index_columns ic
-                           WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0 AND ic.key_ordinal > 0), ''),
-                   (SELECT STRING_AGG(COL_NAME(ic.object_id, ic.column_id), ', ') WITHIN GROUP (ORDER BY ic.index_column_id)
-                    FROM sys.index_columns ic
-                    WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 1),
-                   i.filter_definition
-            FROM sys.indexes i
-            WHERE i.object_id = @id
-            ORDER BY i.index_id;
-
-            SELECT fk.name,
-                   CAST(CASE WHEN fk.parent_object_id = @id THEN 1 ELSE 0 END AS bit),
-                   OBJECT_SCHEMA_NAME(fk.parent_object_id) + '.' + OBJECT_NAME(fk.parent_object_id),
-                   (SELECT STRING_AGG(COL_NAME(k.parent_object_id, k.parent_column_id), ', ') WITHIN GROUP (ORDER BY k.constraint_column_id)
-                    FROM sys.foreign_key_columns k WHERE k.constraint_object_id = fk.object_id),
-                   OBJECT_SCHEMA_NAME(fk.referenced_object_id) + '.' + OBJECT_NAME(fk.referenced_object_id),
-                   (SELECT STRING_AGG(COL_NAME(k.referenced_object_id, k.referenced_column_id), ', ') WITHIN GROUP (ORDER BY k.constraint_column_id)
-                    FROM sys.foreign_key_columns k WHERE k.constraint_object_id = fk.object_id)
-            FROM sys.foreign_keys fk
-            WHERE fk.parent_object_id = @id OR fk.referenced_object_id = @id
-            ORDER BY CASE WHEN fk.parent_object_id = @id THEN 0 ELSE 1 END, fk.name;
-            """;
-
         await using var conn = session.CreateConnection(database);
         await conn.OpenAsync(ct);
-        await using var cmd = new SqlCommand(sql, conn);
+        await using var cmd = new SqlCommand(LoadSql, conn);
         cmd.Parameters.AddWithValue("@name", Metadata.Quote(schema) + "." + Metadata.Quote(table));
         await using var r = await cmd.ExecuteReaderAsync(ct);
 
@@ -133,7 +149,7 @@ public static class TableAnalysis
             IndexKb: (r.IsDBNull(4) ? 0 : r.GetInt64(4)) * 8,
             Created: r.GetDateTime(5),
             SchemaChanged: r.GetDateTime(6),
-            Temporal: r.IsDBNull(7) || r.GetString(7) == "NON_TEMPORAL_TABLE" ? null : r.GetString(7).Replace('_', ' ').ToLowerInvariant());
+            Temporal: r.IsDBNull(7) ? null : r.GetString(7).Replace('_', ' ').ToLowerInvariant());
 
         await r.NextResultAsync(ct);
         var columns = new List<ColumnDetail>();
@@ -200,13 +216,9 @@ public static class TableAnalysis
             }
         }
 
-        var sql = $"SELECT {string.Join(",\n", parts)}\nFROM {Source(schema, table, sampleRows)};";
-
         await using var conn = session.CreateConnection(database);
         await conn.OpenAsync(ct);
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 0 };
-        if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await using var r = await ReadAsync(conn, sampleRows, source => $"SELECT {string.Join(",\n", parts)}\nFROM {source};", schema, table, ct);
         await r.ReadAsync(ct);
 
         var rows = r.GetInt64(0);
@@ -237,18 +249,14 @@ public static class TableAnalysis
         ColumnDetail column, int? sampleRows, int top, CancellationToken ct)
     {
         var col = Metadata.Quote(column.Name);
-        var sql = $"""
-            SELECT TOP ({top}) {col}, COUNT_BIG(*) AS n, SUM(COUNT_BIG(*)) OVER () AS total
-            FROM {Source(schema, table, sampleRows)}
-            GROUP BY {col}
-            ORDER BY n DESC;
-            """;
-
         await using var conn = session.CreateConnection(database);
         await conn.OpenAsync(ct);
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 0 };
-        if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
+        await using var r = await ReadAsync(conn, sampleRows, source => $"""
+            SELECT TOP ({top}) {col}, COUNT_BIG(*) AS n, SUM(COUNT_BIG(*)) OVER () AS total
+            FROM {source}
+            GROUP BY {col}
+            ORDER BY n DESC;
+            """, schema, table, ct);
 
         var values = new List<TopValue>();
         while (await r.ReadAsync(ct))
@@ -260,11 +268,34 @@ public static class TableAnalysis
         return values;
     }
 
-    /// <summary>The FROM clause: the table, or its first @sample rows as stored.</summary>
-    private static string Source(string schema, string table, int? sampleRows)
+    /// <summary>Runs a query on the table or on its sample. <paramref name="sql"/> gets the FROM clause.</summary>
+    private static Task<SqlDataReader> ReadAsync(SqlConnection conn, int? sampleRows, Func<string, string> sql, string schema, string table,
+        CancellationToken ct) => WithHintAsync(sampleRows, async hint =>
+    {
+        var cmd = new SqlCommand(sql(Source(schema, table, sampleRows, hint)), conn) { CommandTimeout = 0 }; // the open reader still uses it
+        if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
+        return await cmd.ExecuteReaderAsync(ct);
+    }, canRetry: () => !ct.IsCancellationRequested && conn.State == ConnectionState.Open);
+
+    /// <summary>
+    /// The FROM clause: the table, or its first @sample rows as stored. Without the hint, SQL Server can read an index on the column. That
+    /// index is sorted, and then the sample has only the lowest values. INDEX(0) is a scan of the table itself.
+    /// </summary>
+    internal static string Source(string schema, string table, int? sampleRows, bool hint)
     {
         var name = Metadata.Quote(schema) + "." + Metadata.Quote(table);
-        return sampleRows == null ? $"{name} AS s" : $"(SELECT TOP (@sample) * FROM {name}) AS s";
+        return sampleRows == null ? $"{name} AS s" : $"(SELECT TOP (@sample) * FROM {name}{(hint ? " WITH (INDEX(0))" : "")}) AS s";
+    }
+
+    /// <summary>
+    /// Reads a sample with the hint. Some tables refuse it, for example memory-optimized tables: then one more try without it.
+    /// </summary>
+    /// <param name="canRetry">False after a cancel or a lost connection. The query must not start again.</param>
+    internal static async Task<T> WithHintAsync<T>(int? sampleRows, Func<bool, Task<T>> read, Func<bool> canRetry)
+    {
+        if (sampleRows == null) return await read(false);
+        try { return await read(true); }
+        catch (DbException) when (canRetry()) { return await read(false); }
     }
 
     private static string? Shorten(string? value) =>

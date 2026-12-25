@@ -301,7 +301,7 @@ public sealed class AnalysisWindow : Window
         {
             var s = schema;
             var count = _full.Tables.Count(t => string.Equals(t.Schema, s, StringComparison.OrdinalIgnoreCase));
-            var item = new MenuItem { Header = $"{s}  ({count} tables)" };
+            var item = new MenuItem { Header = AccessKeys.Literal($"{s}  ({count} tables)") };
             item.Click += (_, _) => SetLeaveOut(_leaveOut.Append(s).ToList());
             menu.Items.Add(item);
         }
