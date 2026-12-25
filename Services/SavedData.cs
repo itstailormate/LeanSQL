@@ -13,7 +13,7 @@ public enum SavedDataPart
     /// <summary>Settings, shortcuts, favourites with their passwords, and Table Organizer folders.</summary>
     Preferences,
 
-    /// <summary>The two parts above, the documentation page and leftover files of large results.</summary>
+    /// <summary>The two parts above, the queries that a crash left, the documentation page and leftover files of large results.</summary>
     Everything
 }
 
@@ -27,7 +27,8 @@ public sealed class SavedData(FavouritesStore favourites, OrganizerStore organiz
     public string Describe(SavedDataPart part)
     {
         var runs = RunHistory.Current.SavedRuns;
-        var list = List(part, favourites.Items.Count, CredentialStore.Count(), CountFolders(organizer.Folders), runs);
+        var list = List(part, favourites.Items.Count, CredentialStore.Count(), CountFolders(organizer.Folders), runs,
+            part == SavedDataPart.Everything ? RecoveryStore.Current.LeftOverCount : 0);
         return $"This deletes {list}. {Effect(part, App.Settings.KeepHistory, runs)}You can't undo this.";
     }
 
@@ -43,7 +44,7 @@ public sealed class SavedData(FavouritesStore favourites, OrganizerStore organiz
         return on + fewer;
     }
 
-    internal static string List(SavedDataPart part, int favourites, int passwords, int folders, int runs)
+    internal static string List(SavedDataPart part, int favourites, int passwords, int folders, int runs, int unsaved = 0)
     {
         var items = new List<string>();
         if (part != SavedDataPart.History)
@@ -55,6 +56,7 @@ public sealed class SavedData(FavouritesStore favourites, OrganizerStore organiz
             Add(folders, "Table Organizer folder");
         }
         if (part != SavedDataPart.Preferences) Add(runs, "run of the history", "runs of the history");
+        if (part == SavedDataPart.Everything) Add(unsaved, "query that a crash left", "queries that a crash left");
         return items.Count == 0 ? "the history" : items.Count == 1 ? items[0] : string.Join(", ", items.SkipLast(1)) + " and " + items[^1];
 
         void Add(int count, string one, string? more = null)
@@ -82,6 +84,7 @@ public sealed class SavedData(FavouritesStore favourites, OrganizerStore organiz
         if (part != SavedDataPart.Preferences && RunHistory.Current.Clear() is { } problem) problems.Add($"History: {problem}");
         if (part == SavedDataPart.Everything)
         {
+            Try("Unsaved queries of a crash", RecoveryStore.Current.DeleteAll);
             Try("Documentation page", Documentation.Delete);
             Try("Files of large results", TempStore.DeleteLeftovers);
         }

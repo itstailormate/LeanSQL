@@ -51,7 +51,21 @@
 <li>A <b>•</b> in the title of a tab shows that the query has changes that are not saved. LeanSQL asks before you close such a tab.</li>
 <li>If you sign out of Windows or restart the PC, LeanSQL stops this if a tab has work that is not saved. Click <b>Cancel</b>, then save your work.</li>
 </ul>
-<div class="note caution"><b>After a crash</b><p>LeanSQL does not save your queries automatically. Save important queries. The <a href="#history">history</a> has the last queries that you ran.</p></div>
+
+<h2 id="editor-recovery">After a crash</h2>
+<p>LeanSQL keeps an encrypted copy of the query tabs that have changes that are not saved. It writes the copy 5 seconds after a change. If LeanSQL or Windows stops without a normal close, connect to the same server with the same login again. LeanSQL then asks if you want to open the queries.</p>
+<ul>
+<li><b>Open</b> opens the queries, but does not run them. They are still not saved.</li>
+<li><b>Delete</b> deletes the copy.</li>
+<li><b>Later</b> keeps the copy. LeanSQL asks again at the next connection.</li>
+</ul>
+<p>The copy does not contain:</p>
+<ul>
+<li>a Visual Query</li>
+<li>a query with a password that LeanSQL recognizes. See <a href="#history-passwords">Passwords</a>.</li>
+<li>a query of more than 500,000 characters</li>
+</ul>
+<p>If the <a href="#history-settings">history</a> is off, LeanSQL writes no copy. The copy does not replace a file: save important queries with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
 
 <h2 id="editor-rename">Rename a tab</h2>
 <p>Double-click the name of a query tab or a Visual Query. Or right-click the name, then click <b>Rename…</b>. A name can have a maximum of 60 characters.</p>

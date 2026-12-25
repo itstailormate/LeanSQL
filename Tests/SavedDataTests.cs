@@ -24,6 +24,13 @@ public class SavedDataTests
         Assert.Equal(text, SavedData.List(part, favourites, 0, 0, runs));
 
     [Theory]
+    [InlineData(SavedDataPart.Everything, 2, "your settings, shortcuts and 2 queries that a crash left")]
+    [InlineData(SavedDataPart.Everything, 1, "your settings, shortcuts and 1 query that a crash left")]
+    [InlineData(SavedDataPart.History, 2, "the history")]
+    public void The_question_lists_the_queries_of_a_crash(SavedDataPart part, int unsaved, string text) =>
+        Assert.Equal(text, SavedData.List(part, 0, 0, 0, 0, unsaved));
+
+    [Theory]
     [InlineData(SavedDataPart.Preferences, true, 10, "")]
     [InlineData(SavedDataPart.Preferences, true, 25, "The history then keeps only the 10 newest of its 25 runs. ")]
     [InlineData(SavedDataPart.Preferences, false, 3, "The history is then on again. ")]

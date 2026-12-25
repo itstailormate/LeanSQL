@@ -1,5 +1,19 @@
 namespace LeanSQL.Views;
 
+/// <summary>The numbers of the automatic names. No two tabs of one run of the app have the same number. Pure.</summary>
+internal sealed class TabNumbers
+{
+    private readonly HashSet<int> _used = new();
+
+    /// <param name="wanted">The number that a tab had before a crash. If it is not free, the tab gets a new one.</param>
+    public int Take(int? wanted = null)
+    {
+        var number = wanted is { } old && !_used.Contains(old) ? old : _used.DefaultIfEmpty(0).Max() + 1;
+        _used.Add(number);
+        return number;
+    }
+}
+
 /// <summary>
 /// The name on a tab: the name that the user gave, or the automatic one ("Query 2", "orders.sql"). A new name changes only the tab, never a
 /// file. Pure.

@@ -18,9 +18,10 @@ namespace LeanSQL.Views;
 /// </summary>
 public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
 {
-    private static int _counter;
+    private static readonly TabNumbers Numbers = new();
 
     private readonly TabName _name;
+    private readonly int _number;
 
     private readonly Subscriptions _events = new();
 
@@ -42,12 +43,16 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public event EventHandler? StateChanged;
     public event EventHandler? CaretMoved;
 
+    /// <summary>Each change of the text.</summary>
+    public event EventHandler? TextEdited;
+
     /// <param name="text">The initial text of the editor. It does not mark the tab as changed.</param>
-    public QueryTab(ServerSession session, string? database, string? text = null, SavedFile? file = null)
+    /// <param name="number">For a tab that comes back after a crash: the number of its automatic name.</param>
+    public QueryTab(ServerSession session, string? database, string? text = null, SavedFile? file = null, int? number = null)
     {
         InitializeComponent();
-        var number = ++_counter;
-        _name = new TabName(() => FilePath != null ? Path.GetFileName(FilePath) : $"Query {number}");
+        _number = Numbers.Take(number);
+        _name = new TabName(() => FilePath != null ? Path.GetFileName(FilePath) : $"Query {_number}");
         Session = session;
         Results.Attach(session, string.IsNullOrWhiteSpace(database) ? session.DefaultDatabase : database);
         Results.StateChanged += (_, _) => Raise();
@@ -64,9 +69,12 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         if (text != null) Editor.Text = text; // before the handler below, so that it does not count as an edit
         Editor.TextChanged += (_, _) =>
         {
-            if (IsDirty) return;
-            IsDirty = true;
-            Raise();
+            if (!IsDirty)
+            {
+                IsDirty = true;
+                Raise();
+            }
+            TextEdited?.Invoke(this, EventArgs.Empty);
         };
         Editor.TextArea.Caret.PositionChanged += (_, _) => CaretMoved?.Invoke(this, EventArgs.Empty);
         Loaded += (_, _) => Editor.Focus();
@@ -149,6 +157,26 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public void Rename(string name)
     {
         _name.Give(name);
+        Raise();
+    }
+
+    /// <summary>
+    /// The unsaved query for the recovery copy. Null if there are no changes, or if the SQL is too long for it. The result reads the text from
+    /// a snapshot, thus it can run on a different thread.
+    /// </summary>
+    public Func<UnsavedQuery>? UnsavedCopy()
+    {
+        if (!IsDirty || Editor.Document.TextLength > RunRecord.MaxSqlLength) return null;
+        var text = Editor.Document.CreateSnapshot();
+        var (database, name, file) = (Database, _name.Given, _file);
+        return () => new UnsavedQuery(Session.Server, Session.UserLabel, database, _number, name, file?.Path, file?.Written, text.Text);
+    }
+
+    /// <summary>The text came from the recovery copy. It is not saved, thus a close must ask.</summary>
+    public void MarkRecovered(string? name)
+    {
+        if (name != null) _name.Give(name);
+        IsDirty = true;
         Raise();
     }
 

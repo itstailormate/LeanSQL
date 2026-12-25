@@ -34,11 +34,13 @@ public partial class MainWindow : Window
         ExecuteButton.Run += ExecuteButton_Run;
         ShowShortcuts();
         InitOrganizer();
+        InitRecovery();
         var events = new Subscriptions()
             .OnShortcutsChanged(OnShortcutsChanged)
             .OnThemeChanged((_, _) => SyncThemeSwitch())
             .OnCatalogChanged((_, _) => RefreshOrganizerStates()) // a refresh or a DROP can make an item "not found"
-            .OnSettingsSaved((_, _) => UpdateFilterRow());
+            .OnSettingsSaved((_, _) => UpdateFilterRow())
+            .OnSettingsSaved((_, _) => SaveRecoveryCopy()); // the user can switch the history on or off
         Closed += (_, _) => events.Dispose();
     }
 
@@ -108,7 +110,8 @@ public partial class MainWindow : Window
         if (node.Children.FirstOrDefault() is { } databases) databases.IsExpanded = true;
         RefreshOrganizerStates();
 
-        if (server == null) OpenTab(session, session.Profile.Database); // the organizer opens its own tab
+        var recovered = OpenRecovered(session);
+        if (server == null && !recovered) OpenTab(session, session.Profile.Database); // the organizer opens its own tab
         return session;
     }
 
@@ -149,6 +152,7 @@ public partial class MainWindow : Window
             $"You're already connected to {session.Server} as {session.UserLabel}, so LeanSQL refreshed that connection " +
             "instead of opening a second one: the database list and the object explorer are up to date." +
             (query is { Database.Length: > 0 } ? $" A new query is open in {query.Database}." : ""));
+        OpenRecovered(session); // the user can have clicked Later before
     }
 
     private void Disconnect(ServerSession session)
@@ -169,9 +173,10 @@ public partial class MainWindow : Window
 
     // ───────────────────────────── tabs ─────────────────────────────
 
-    private QueryTab OpenTab(ServerSession session, string? database, string? text = null, SavedFile? file = null)
+    private QueryTab OpenTab(ServerSession session, string? database, string? text = null, SavedFile? file = null, int? number = null)
     {
-        var tab = new QueryTab(session, database, text, file);
+        var tab = new QueryTab(session, database, text, file, number);
+        WatchForRecovery(tab);
         tab.CaretMoved += (_, _) =>
         {
             if (ReferenceEquals(tab, ActiveTab)) CaretText.Text = $"Ln {tab.CaretLine}, Col {tab.CaretColumn}";
@@ -352,6 +357,7 @@ public partial class MainWindow : Window
     {
         doc.Dispose();
         Tabs.Items.Remove(item);
+        SaveRecoveryCopy(); // "Don't save": the copy goes too
         UpdateChrome();
     }
 
@@ -650,6 +656,7 @@ public partial class MainWindow : Window
         CloseAnalysisWindows();
         CloseJsonWriters();
         CloseHistory();
+        EndRecovery();
     }
 
     // ───────────────────────────── explorer ─────────────────────────────

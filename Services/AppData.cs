@@ -56,13 +56,18 @@ public static class AppData
             if (File.Exists(file)) File.Delete(file);
     }
 
-    public static void WriteBytes(string fileName, byte[] content, string? folder = null)
+    /// <param name="toDisk">Waits until the disk has the content. Without this, a power cut can leave an empty file.</param>
+    public static void WriteBytes(string fileName, byte[] content, string? folder = null, bool toDisk = false)
     {
         folder ??= Folder;
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, fileName);
         var temp = path + ".tmp";
-        File.WriteAllBytes(temp, content);
+        using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            file.Write(content);
+            file.Flush(flushToDisk: toDisk);
+        }
         File.Move(temp, path, overwrite: true);
     }
 }
