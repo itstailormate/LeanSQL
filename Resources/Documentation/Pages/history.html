@@ -53,10 +53,11 @@
 <li><code>ENCRYPTION BY PASSWORD</code>, and the <code>SECRET</code> of a credential</li>
 <li>Procedures such as <code>sp_addlogin</code> and <code>sp_addlinkedsrvlogin</code></li>
 <li>Connection strings, for example in <code>OPENROWSET</code></li>
-<li>A value for a column, a variable or a JSON key with a name such as <code>Password</code>, <code>Jelszo</code> or <code>@pwd</code>, also in an <code>INSERT</code> with column names</li>
+<li>A value for a column, a variable or a JSON key with a name such as <code>Password</code>, <code>PasswordPlain</code>, <code>Jelszo</code> or <code>@pwd</code>, also in an <code>INSERT</code> with column names</li>
+<li>A comment such as <code>-- password: secret</code></li>
 <li><code>xp_cmdshell</code> with <code>-P</code> or <code>/user:</code></li>
 </ul>
-<p>If there is a doubt, LeanSQL does not keep the SQL. Thus, this can also occur for SQL without a real password, for example <code>WHERE Password = @p</code>.</p>
+<p>If there is a doubt, LeanSQL does not keep the SQL. Thus, this can also occur for SQL without a real password, for example <code>WHERE Password = @p</code>. It keeps a copy from one table into another one, and names that only tell about a password, for example <code>PasswordChangedOn</code>.</p>
 <div class="note caution"><b>LeanSQL cannot recognize all passwords</b><p>A password without such a name beside it looks like all other text. For example, LeanSQL keeps <code>INSERT INTO AppUsers VALUES ('anna', 'secret')</code>, because it has no column names. Do not write passwords in such SQL.</p></div>
 
 <h2 id="history-file">The file and its encryption</h2>
