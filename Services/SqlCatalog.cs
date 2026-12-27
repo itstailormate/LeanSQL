@@ -55,11 +55,17 @@ public static partial class SqlCatalog
 
     /// <summary>
     /// CREATE / ALTER / DROP of a table, view, synonym or function, sp_rename, or SELECT … INTO a real table.
-    /// A false positive causes only a new load. Thus, this check matches more items, not fewer.
+    /// A false positive causes only a new load. Thus, this check matches more items, not fewer. But #temp tables do not count: each run of
+    /// a script with CREATE TABLE #work would read all the names of the server again.
     /// </summary>
     public static bool ChangesObjects(string script) => DdlPattern().IsMatch(script);
 
-    [GeneratedRegex(@"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|SYNONYM|FUNCTION)\b|\bsp_rename\b|\bINTO\s+(?![#@])(?:\[[^\]]+\]|\w+)(?:\s*\.\s*(?:\[[^\]]+\]|\w+)){0,2}\s+FROM\b", RegexOptions.IgnoreCase)]
+    // In DROP TABLE #a, dbo.B, the second table counts. (?>…) keeps the search from a second try that sees "IF" or "#a" as a different name.
+    private const string TempTable = @"(?:tempdb\s*\.\s*\w*\s*\.\s*)?(?>\#[\w@$#]+|\[\#[^\]]+\])";
+
+    [GeneratedRegex(@"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+ALTER\s+)?(?:VIEW|SYNONYM|FUNCTION)\b|" +
+                    $@"\b(?:CREATE|ALTER|DROP)(?>\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:{TempTable}\s*,\s*)*)(?!{TempTable}(?!\s*(?:--|/\*)))|" +
+                    @"\bsp_rename\b|\bINTO\s+(?![#@])(?:\[[^\]]+\]|\w+)(?:\s*\.\s*(?:\[[^\]]+\]|\w+)){0,2}\s+FROM\b", RegexOptions.IgnoreCase)]
     private static partial Regex DdlPattern();
 
     /// <summary>

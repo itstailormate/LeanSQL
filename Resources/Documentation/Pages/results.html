@@ -11,6 +11,7 @@
 <tr><td>Run the selection, or the full script if nothing is selected</td><td><kbd>F5</kbd> or <kbd>Ctrl</kbd>+<kbd>E</kbd></td></tr>
 <tr><td>Cancel</td><td><kbd>Alt</kbd>+<kbd>Pause</kbd> or <kbd>Ctrl</kbd>+<kbd>Break</kbd></td></tr>
 </tbody></table></div>
+<p>To select a box, hold <kbd>Alt</kbd> and drag the mouse. <kbd>F5</kbd> then runs only the text in the box.</p>
 <p><code>GO</code> divides a script into batches. <code>GO 5</code> runs the batch five times. <code>GO 0</code> does not run it.</p>
 <p>While a query runs, the <b>Execute</b> button has a yellow frame. The frame becomes green when the query ends, or red if there are errors.</p>
 <p>If a script starts a transaction and does not end it, the status bar shows “open transaction”. Its locks can stop other users. Run <code>COMMIT</code> to keep the changes, or <code>ROLLBACK</code> to undo them. If you close the tab, LeanSQL asks first, and SQL Server then rolls the transaction back.</p>

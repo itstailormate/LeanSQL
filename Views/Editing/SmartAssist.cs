@@ -26,20 +26,21 @@ public sealed class SmartAssist
     private readonly HoverPopup _popup;
     private Issue? _explained; // the mistake in the popup
     private readonly HashSet<string> _ignored = new(StringComparer.OrdinalIgnoreCase);
-    private int _run;
+    private readonly OneAtATime _check; // a check of a long script takes seconds
 
     public SmartAssist(TextEditor editor, ServerSession session, Func<string> database)
     {
         _editor = editor;
         _session = session;
         _database = database;
+        _check = new OneAtATime(CheckAsync);
         editor.TextArea.TextView.BackgroundRenderers.Add(_underlines);
         _popup = new HoverPopup(editor.TextArea.TextView);
 
         _timer.Tick += async (_, _) =>
         {
             _timer.Stop();
-            await CheckAsync();
+            await _check.RunAsync();
         };
         editor.Document.TextChanged += (_, _) =>
         {
@@ -87,14 +88,15 @@ public sealed class SmartAssist
     private async Task CheckAsync()
     {
         var settings = App.Settings;
-        var run = ++_run;
-        if (!settings.SmartAssist || (!settings.SmartAssistNames && !settings.SmartAssistSyntax))
+        if (!settings.SmartAssist || (!settings.SmartAssistNames && !settings.SmartAssistSyntax) ||
+            _editor.Document.TextLength > SmartAssistCheck.MaxLength) // before the text is read: that makes a copy of it
         {
             Show(Array.Empty<Issue>());
             return;
         }
 
         var text = _editor.Text;
+        var version = _editor.Document.Version;
         var database = _database();
         var options = new CheckOptions(settings.SmartAssistSyntax, settings.SmartAssistNames, _ignored.ToHashSet(StringComparer.OrdinalIgnoreCase));
         List<Issue> issues;
@@ -109,7 +111,7 @@ public sealed class SmartAssist
         {
             return; // a check that fails tells nothing. The next edit tries again.
         }
-        if (run != _run || text != _editor.Text) return; // the user typed during the check: a newer check follows
+        if (_check.IsOutdated || version != _editor.Document.Version) return; // the user typed during the check: a newer check follows
         Show(issues);
     }
 

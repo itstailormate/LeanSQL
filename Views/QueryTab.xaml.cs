@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Editing;
 using LeanSQL.Builder.Import;
 using LeanSQL.Services;
 using LeanSQL.Services.History;
@@ -78,12 +79,18 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     public Task ExecuteAsync(RunMode mode = RunMode.Normal)
     {
         var hasSelection = Editor.SelectionLength > 0;
-        var script = hasSelection ? Editor.SelectedText : Editor.Text;
+        var script = hasSelection ? SelectedSql : Editor.Text;
         var lineOffset = hasSelection ? Editor.Document.GetLineByOffset(Editor.SelectionStart).LineNumber - 1 : 0;
         if (hasSelection) _nextWords[script] = SqlPlace.NextWord(Editor.Text, Editor.SelectionStart + Editor.SelectionLength);
         else _nextWords.Remove(script);
         return Results.RunAsync(script, lineOffset, mode: mode);
     }
+
+    /// <summary>
+    /// The highlighted text. For a box (Alt+drag), it has one line for each line of the box. Editor.SelectedText also has all the text
+    /// between the first and the last corner, thus F5 would run SQL that is not highlighted.
+    /// </summary>
+    private string SelectedSql => string.Join(Environment.NewLine, Editor.TextArea.Selection.Segments.Select(s => Editor.Document.GetText(s)));
 
     public async Task ChangeDatabaseAsync(string database)
     {
@@ -123,9 +130,17 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     // ───────────────────────────── files ─────────────────────────────
 
     /// <summary>The SQL to open in the query builder: the selection, or the statement at the cursor, with its variables.</summary>
-    public ScriptQuery BuilderSource() => Editor.SelectionLength > 0
-        ? SqlImport.QueryAt(Editor.Text, Editor.SelectionStart, Editor.SelectionLength)
-        : SqlImport.QueryAt(Editor.Text, Editor.CaretOffset, 0);
+    public ScriptQuery BuilderSource()
+    {
+        if (Editor.TextArea.Selection is RectangleSelection)
+        {
+            var above = Editor.Document.GetText(0, Editor.Document.GetLineByOffset(Editor.SelectionStart).Offset); // it can have the variables
+            return SqlImport.QueryAt(above + SelectedSql, above.Length, SelectedSql.Length);
+        }
+        return Editor.SelectionLength > 0
+            ? SqlImport.QueryAt(Editor.Text, Editor.SelectionStart, Editor.SelectionLength)
+            : SqlImport.QueryAt(Editor.Text, Editor.CaretOffset, 0);
+    }
 
     public void InsertText(string text)
     {

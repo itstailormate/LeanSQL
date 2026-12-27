@@ -132,7 +132,6 @@
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                 <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                                <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}" />
                                 <!-- Tables selected with Ctrl+click: the full row has a shade, the same as for the hover. -->
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">

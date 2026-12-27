@@ -101,6 +101,10 @@ public class SmartAssistTests
     [InlineData("EXEC sp_rename 'dbo.A', 'B'")]
     [InlineData("SELECT * INTO dbo.Copy FROM dbo.Parcels")]
     [InlineData("SELECT * INTO [Archive].[dbo].[Copy] FROM dbo.Parcels")]
+    [InlineData("DROP TABLE #a, dbo.Old")]
+    [InlineData("DROP TABLE IF EXISTS #a , [#b],\n  dbo.Old")]
+    [InlineData("DROP TABLE #a /* and */, dbo.Old")]
+    [InlineData("CREATE TABLE #a (Id int); CREATE TABLE dbo.Orders (Id int)")]
     public void Catalog_is_forgotten_after_scripts_that_change_tables(string script) =>
         Assert.True(SqlCatalog.ChangesObjects(script));
 
@@ -110,6 +114,14 @@ public class SmartAssistTests
     [InlineData("INSERT INTO dbo.Parcels (Barcode) VALUES ('x')")]
     [InlineData("INSERT INTO dbo.Parcels SELECT * FROM dbo.Old")]
     [InlineData("CREATE INDEX IX_A ON dbo.Parcels (Barcode)")]
+    [InlineData("CREATE TABLE  #work (Id int)")]
+    [InlineData("CREATE TABLE ##shared (Id int)")]
+    [InlineData("create table [#work] (Id int)")]
+    [InlineData("ALTER TABLE #work ADD Note nvarchar(50)")]
+    [InlineData("DROP TABLE #work;")]
+    [InlineData("DROP TABLE IF EXISTS  #work")]
+    [InlineData("DROP TABLE IF EXISTS #a, #b; SELECT 1 AS A")]
+    [InlineData("DROP TABLE tempdb..#work")]
     public void Catalog_is_kept_after_ordinary_scripts(string script) =>
         Assert.False(SqlCatalog.ChangesObjects(script));
 }

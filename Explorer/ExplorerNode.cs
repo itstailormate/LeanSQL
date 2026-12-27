@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Data;
 using LeanSQL.Services;
 
 namespace LeanSQL.Explorer;
@@ -14,7 +15,7 @@ public enum NodeKind { Server, Folder, Database, Table, View, Procedure, Functio
 public sealed class ExplorerNode : INotifyPropertyChanged
 {
     private readonly Func<ExplorerNode, Task<IEnumerable<ExplorerNode>>>? _loader;
-    private bool _loaded, _isMultiSelected, _isExpanded, _isSelected, _isVisible = true;
+    private bool _loaded, _isMultiSelected, _isExpanded, _isSelected;
     private string _filter = "";
     private Task? _loadTask;
 
@@ -91,11 +92,8 @@ public sealed class ExplorerNode : INotifyPropertyChanged
         set { if (_isMultiSelected != value) { _isMultiSelected = value; OnChanged(); } }
     }
 
-    public bool IsVisible
-    {
-        get => _isVisible;
-        private set { if (_isVisible != value) { _isVisible = value; OnChanged(); } }
-    }
+    /// <summary>False if the filter hides it. The tree shows the default view of <see cref="Children"/>, and there it is missing.</summary>
+    private bool IsVisible { get; set; } = true;
 
     /// <summary>Loads the children one time. If a load runs, the callers get that same load and wait for it.</summary>
     public Task EnsureLoadedAsync()
@@ -142,7 +140,22 @@ public sealed class ExplorerNode : INotifyPropertyChanged
         _filter = filter;
         if (Kind is NodeKind.Table or NodeKind.View or NodeKind.Procedure or NodeKind.Function)
             IsVisible = filter.Length == 0 || Name.Contains(filter, StringComparison.OrdinalIgnoreCase);
-        foreach (var child in Children) child.ApplyFilter(filter);
+        var changed = false;
+        foreach (var child in Children)
+        {
+            var before = child.IsVisible;
+            child.ApplyFilter(filter);
+            changed |= child.IsVisible != before;
+        }
+        if (changed) ShowMatches();
+    }
+
+    /// <summary>A collapsed row is not sufficient: for a folder with 5,000 tables, WPF would make all the rows at each letter.</summary>
+    private void ShowMatches()
+    {
+        var selected = Children.FirstOrDefault(c => c.IsSelected);
+        CollectionViewSource.GetDefaultView(Children).Filter = _filter.Length == 0 ? null : child => ((ExplorerNode)child).IsVisible;
+        if (selected is { IsVisible: true }) selected.IsSelected = true; // the tree makes its rows again, and selects the folder
     }
 
     public static ExplorerNode Info(ServerSession session, string text) => new(NodeKind.Info, text, session);

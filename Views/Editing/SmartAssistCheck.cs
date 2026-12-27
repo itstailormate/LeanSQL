@@ -23,7 +23,7 @@ public sealed record CheckOptions(bool Syntax, bool Names, IReadOnlySet<string> 
 public static class SmartAssistCheck
 {
     /// <summary>A longer text gets no check. It would take too long after each change.</summary>
-    private const int MaxLength = 2_000_000;
+    internal const int MaxLength = 2_000_000;
 
     public static async Task<List<Issue>> CheckAsync(
         string sql,
