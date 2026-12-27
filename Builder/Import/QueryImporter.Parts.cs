@@ -81,6 +81,8 @@ internal sealed partial class QueryImporter
             NamedTableReference named => TableLeaf(scope.Block, spec, named, onlySource: leafCount == 1),
             QueryDerivedTable derived => SubselectLeaf(scope.Block, derived, apply),
             JoinParenthesisTableReference => throw new KeepWhole("it groups joins in brackets"),
+            JoinTableReference => throw new KeepWhole("it has a join inside a join"),
+            PivotedTableReference or UnpivotedTableReference => throw new KeepWhole("it uses PIVOT or UNPIVOT"),
             _ when apply != ApplyKind.None => CallLeaf(scope, spec, reference, apply),
             _ => throw new KeepWhole("it reads from a table function, OPENJSON, VALUES or a table variable")
         };

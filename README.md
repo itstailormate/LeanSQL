@@ -4,7 +4,7 @@ A light Windows client for SQL Server and Azure SQL, and a modern take on SSMS. 
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.24**
+Current version: **1.19.25**
 
 ## Features
 

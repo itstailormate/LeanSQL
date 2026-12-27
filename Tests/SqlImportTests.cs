@@ -309,4 +309,17 @@ public class SqlImportTests
         Assert.Empty(result.LeftOut);
         Assert.Contains("FROM dbo.Orders AS o", ImportCheck.Flat(SqlGenerator.Generate(result.Query))); // no database before the table
     }
+
+    [Theory]
+    [InlineData("(SELECT CustomerId, Id FROM dbo.Orders) AS s PIVOT (COUNT(Id) FOR CustomerId IN ([1], [2])) AS p", "it uses PIVOT or UNPIVOT")]
+    [InlineData("dbo.Orders UNPIVOT (Value FOR Name IN (Id, CustomerId)) AS u", "it uses PIVOT or UNPIVOT")]
+    [InlineData("dbo.Customers AS c JOIN dbo.Orders PIVOT (COUNT(Id) FOR CustomerId IN ([1])) AS p ON p.[1] = c.Id", "it uses PIVOT or UNPIVOT")]
+    [InlineData("dbo.Orders AS a LEFT JOIN dbo.Orders AS o JOIN dbo.Customers AS c ON c.Id = o.CustomerId ON o.Id = a.Id", "it has a join inside a join")]
+    [InlineData("dbo.LinesOf(1) AS f", "it reads from a table function, OPENJSON, VALUES or a table variable")]
+    public async Task A_select_that_is_kept_as_written_tells_why(string from, string reason)
+    {
+        var query = await Check.Open($"SELECT * FROM {from}");
+        Assert.True(query.Parts[0].IsRaw);
+        Assert.Equal(reason, query.Parts[0].RawReason);
+    }
 }
