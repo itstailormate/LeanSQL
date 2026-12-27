@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
@@ -12,7 +10,6 @@ using LeanSQL.Services;
 using LeanSQL.Services.Plans;
 using LeanSQL.Views.Builder;
 using Microsoft.Data.SqlClient;
-using Path = System.Windows.Shapes.Path;
 using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 
 namespace LeanSQL.Views;
@@ -68,8 +65,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// results.
     /// </summary>
     public string Database => _query.Database ?? Results.Database;
-    private ResultsPanel Results => ResultsArea.Results;
-    ResultsPanel IRunnableTab.Results => Results;
+    public ResultsPanel Results => ResultsArea.Results;
 
     /// <summary>The run state, the counters or the name changed.</summary>
     public event EventHandler? StateChanged;
@@ -141,7 +137,8 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             StateChanged?.Invoke(this, EventArgs.Empty);
         };
         RightPanel.FoldRequested += (_, _) => FoldSidePanel(true);
-        SetUpPanes();
+        _sqlPane = new FoldingPane(SqlRow, CanvasRow, (FrameworkElement)SqlView.Parent, SqlView, SqlChevron, SqlGrip, 240);
+        ResultsArea.Attach(ResultsRow, CanvasRow, 280);
         Results.ErrorLineActivated += (_, line) => GoToSqlLine(line);
 
         CanvasMode.IsChecked = true; // Mode_Checked draws all items
@@ -599,11 +596,11 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         var block = _block;
         switch (JoinDialog.Show(Window.GetWindow(this), _query, draft, canRemove: existing != null))
         {
-            case JoinDialogResult.Apply:
+            case EditResult.Apply:
                 block.SetJoin(draft);
                 _notice = BuilderNotes.SameType(FromPlan.ShareKind(block, draft));
                 break;
-            case JoinDialogResult.Remove when existing != null:
+            case EditResult.Remove when existing != null:
                 block.RemoveJoin(existing);
                 break;
         }
@@ -692,8 +689,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            var database = _query.Database ?? Session.Profile.Database ?? "master";
-            notes = await SqlImport.RebuildAsync(_query, block, database, BuilderCatalog.ColumnsOf(Session));
+            notes = await SqlImport.RebuildAsync(_query, block, Database, BuilderCatalog.ColumnsOf(Session));
         }
         catch (ImportException ex)
         {
@@ -785,13 +781,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     // ───────────────────────────── panes ─────────────────────────────
 
-    private FoldingPane _sqlPane = null!;
-
-    private void SetUpPanes()
-    {
-        _sqlPane = new FoldingPane(SqlRow, CanvasRow, (FrameworkElement)SqlView.Parent, SqlView, SqlChevron, SqlGrip, 240);
-        ResultsArea.Attach(ResultsRow, CanvasRow, 280, hiddenUntilFirstRun: true);
-    }
+    private readonly FoldingPane _sqlPane;
 
     private void SqlHeading_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => _sqlPane.Toggle();
 
@@ -866,8 +856,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
                ThemedDialog.ConfirmKeeping(owner, DialogKind.Question, $"Close {Title}?",
                    "The diagram isn't saved. Use “Open in new query” first if you want to keep the SQL.", "Close", "Keep open");
     }
-
-
 
     public void Dispose()
     {

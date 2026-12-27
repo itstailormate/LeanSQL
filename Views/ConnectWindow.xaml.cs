@@ -268,8 +268,6 @@ public partial class ConnectWindow : Window
 
     private async Task<bool> TryConnectAsync(ConnectionProfile p, string? password, bool saveFavourite)
     {
-        if (Busy) return false;
-
         // One connection for each server and login: return the open connection (the main window refreshes it).
         if (_open.FirstOrDefault(s => s.Profile.SameConnectionAs(p)) is { } existing)
         {

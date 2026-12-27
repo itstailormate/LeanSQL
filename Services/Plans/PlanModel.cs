@@ -3,7 +3,6 @@ namespace LeanSQL.Services.Plans;
 /// <summary>One operator of a plan (a RelOp): its function, its cost, and the number of rows that it expected and got.</summary>
 public sealed class PlanOperator
 {
-    public int NodeId { get; init; }
     public required string Physical { get; init; }
     public required string Logical { get; init; }
 
@@ -58,8 +57,6 @@ public sealed class PlanOperator
 public sealed record MissingIndex(double Impact, string Database, string Schema, string Table,
     IReadOnlyList<string> Equality, IReadOnlyList<string> Inequality, IReadOnlyList<string> Include)
 {
-    public string TableName => $"{Schema}.{Table}";
-
     /// <summary>"dbo.OrderLine (OrderID) INCLUDE (Amount)".</summary>
     public string Describe() =>
         $"{Unbracket(Schema)}.{Unbracket(Table)} ({string.Join(", ", Equality.Concat(Inequality).Select(Unbracket))})" +
@@ -78,10 +75,8 @@ public sealed record MissingIndex(double Impact, string Database, string Schema,
     private static string Unbracket(string name) => name.StartsWith('[') && name.EndsWith(']') ? name[1..^1].Replace("]]", "]") : name;
 }
 
-public enum FindingKind { Cost, Estimate, Warning, Lookup }
-
 /// <summary>An item in a plan that is worth a look. It points to the related operator.</summary>
-public sealed record PlanFinding(FindingKind Kind, string Text, PlanOperator? Operator, bool Serious);
+public sealed record PlanFinding(string Text, PlanOperator? Operator, bool Serious);
 
 /// <summary>The plan of one statement.</summary>
 public sealed class PlanStatement

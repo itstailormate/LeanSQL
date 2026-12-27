@@ -15,16 +15,15 @@ public sealed record FkRow(string Name, int ChildId, int ParentId, int Ordinal, 
     bool NotTrusted, bool Disabled, byte DeleteAction, byte UpdateAction);
 
 /// <summary>Set 4: one row for each index key column.</summary>
-public sealed record IndexColumnRow(int ObjectId, int IndexId, string Index, int KeyOrdinal, int ColumnId, bool IsPrimaryKey,
-    bool IsUnique, bool HasFilter);
+public sealed record IndexColumnRow(int ObjectId, int IndexId, int KeyOrdinal, int ColumnId, bool IsPrimaryKey);
 
 /// <summary>Changes the rows of the catalog read into a <see cref="DatabasePicture"/>. Pure.</summary>
 public static class PictureBuilder
 {
     private const long PageKb = 8;
 
-    public static DatabasePicture Build(string server, string database, IEnumerable<ColumnRow> columns, IEnumerable<SizeRow> sizes,
-        IEnumerable<FkRow> fks, IEnumerable<IndexColumnRow> indexColumns)
+    public static DatabasePicture Build(IEnumerable<ColumnRow> columns, IEnumerable<SizeRow> sizes, IEnumerable<FkRow> fks,
+        IEnumerable<IndexColumnRow> indexColumns)
     {
         var sizeById = new Dictionary<int, SizeRow>();
         foreach (var s in sizes) sizeById[s.ObjectId] = s;
@@ -61,11 +60,10 @@ public static class PictureBuilder
             .Select(g =>
             {
                 var first = g.First();
-                return new AnalysedIndex(first.ObjectId, first.Index, g.OrderBy(i => i.KeyOrdinal).Select(i => i.ColumnId).ToList(),
-                    first.IsPrimaryKey, first.IsUnique, first.HasFilter);
+                return new AnalysedIndex(first.ObjectId, g.OrderBy(i => i.KeyOrdinal).Select(i => i.ColumnId).ToList(), first.IsPrimaryKey);
             })
             .ToList();
 
-        return new DatabasePicture(server, database, tables, foreignKeys, indexes);
+        return new DatabasePicture(tables, foreignKeys, indexes);
     }
 }

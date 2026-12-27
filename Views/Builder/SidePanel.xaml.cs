@@ -206,7 +206,7 @@ public partial class SidePanel : UserControl
         if (CaseDialog.NewCondition(Block) is not { } condition) return;
         var draft = new CaseExpression { Legs = { new CaseLeg { When = { condition } } } };
         string? alias = null;
-        if (CaseDialog.Show(Window.GetWindow(this), _query, Block, draft, ref alias, canRemove: false) != CaseDialogResult.Apply) return;
+        if (CaseDialog.Show(Window.GetWindow(this), _query, Block, draft, ref alias, canRemove: false) != EditResult.Apply) return;
         Block.Outputs.Add(new OutputColumn { Case = draft, Alias = alias });
         Block.NotifyChanged();
     }
@@ -218,11 +218,11 @@ public partial class SidePanel : UserControl
         var alias = output.Alias;
         switch (CaseDialog.Show(Window.GetWindow(this), _query, Block, draft, ref alias, canRemove: true))
         {
-            case CaseDialogResult.Apply:
+            case EditResult.Apply:
                 output.Case = draft;
                 output.Alias = alias;
                 break;
-            case CaseDialogResult.Remove:
+            case EditResult.Remove:
                 Block.Outputs.Remove(output);
                 break;
             default:

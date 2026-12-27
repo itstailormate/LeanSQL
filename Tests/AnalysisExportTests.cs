@@ -18,7 +18,7 @@ public class AnalysisExportTests
         bool cascade = false) => new("FK_" + child + "_" + parent, child, parent, cols, notTrusted, disabled, cascade, false);
 
     private static DatabasePicture P(AnalysedTable[] tables, AnalysedForeignKey[]? fks = null, AnalysedIndex[]? ix = null) =>
-        new("srv", "db", tables, fks ?? [], ix ?? []);
+        new(tables, fks ?? [], ix ?? []);
 
     private static string Write(Action<TextWriter> write)
     {
@@ -31,18 +31,18 @@ public class AnalysisExportTests
     public void Indexed_ExactPrefixMatch()
     {
         var fk = Fk(2, 1, [(3, 1)]);
-        Assert.True(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, "IX", [3, 5], false, false, false)]), fk));
-        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, "IX", [5, 3], false, false, false)]), fk));
-        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(1, "IX", [3], false, false, false)]), fk));
+        Assert.True(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, [3, 5], false)]), fk));
+        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, [5, 3], false)]), fk));
+        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(1, [3], false)]), fk));
     }
 
     [Fact]
     public void Indexed_CompositeOrderMatters()
     {
         var fk = Fk(2, 1, [(3, 1), (4, 2)]);
-        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, "IX", [4, 3], false, false, false)]), fk));
-        Assert.True(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, "IX", [3, 4, 9], false, false, false)]), fk));
-        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, "IX", [3], false, false, false)]), fk));
+        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, [4, 3], false)]), fk));
+        Assert.True(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, [3, 4, 9], false)]), fk));
+        Assert.False(RelationshipFlags.Indexed(P([], [fk], [new AnalysedIndex(2, [3], false)]), fk));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class AnalysisExportTests
         var fk = new AnalysedForeignKey("FK", 1, 1, [(2, 1)], NotTrusted: true, Disabled: true, CascadeDelete: true, CascadeUpdate: false);
         Assert.Equal("no index, cascade, self, not trusted, disabled", RelationshipFlags.Describe(P([], [fk]), fk));
         var plain = Fk(2, 1, [(1, 1)]);
-        Assert.Equal("indexed", RelationshipFlags.Describe(P([], [plain], [new AnalysedIndex(2, "PK", [1], true, true, false)]), plain));
+        Assert.Equal("indexed", RelationshipFlags.Describe(P([], [plain], [new AnalysedIndex(2, [1], true)]), plain));
     }
 
     [Fact]

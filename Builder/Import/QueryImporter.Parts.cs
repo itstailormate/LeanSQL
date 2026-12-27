@@ -90,12 +90,7 @@ internal sealed partial class QueryImporter
         return table;
     }
 
-    /// <summary>The position of the next box, until the layout sets it.</summary>
-    private static (double X, double Y) NextSpot(QueryBlock block)
-    {
-        var n = block.Tables.Count;
-        return (40 + n % 4 * 330.0, 40 + n / 4 * 360.0);
-    }
+    // The boxes start at 0, 0. The layout puts them in their place after the import.
 
     /// <summary>A table, a view or a CTE.</summary>
     private (BuilderTable Table, string Alias) TableLeaf(QueryBlock block, QuerySpecification spec, NamedTableReference named, bool onlySource)
@@ -106,16 +101,15 @@ internal sealed partial class QueryImporter
         if (o.ServerIdentifier != null) throw new KeepWhole("it reads from a linked server");
         var name = o.BaseIdentifier.Value;
         var alias = named.Alias?.Value ?? name;
-        var (x, y) = NextSpot(block);
 
         if (o.SchemaIdentifier == null && o.DatabaseIdentifier == null && _ctes.TryGetValue(name, out var cte))
-            return (block.AddSource(cte, x, y), alias);
+            return (block.AddSource(cte, 0, 0), alias);
 
         var database = o.DatabaseIdentifier?.Value ?? _database;
         var schema = o.SchemaIdentifier?.Value ?? "";
         var columns = CatalogColumns(database, schema.Length > 0 ? schema : "dbo", name);
         if (columns == null && !name.StartsWith('#')) NoteUnreadable(alias, name);
-        var table = block.AddTable(database, schema, name, columns ?? ColumnsNamed(spec, alias, name, onlySource), x, y);
+        var table = block.AddTable(database, schema, name, columns ?? ColumnsNamed(spec, alias, name, onlySource), 0, 0);
         table.Hints = string.Join(", ", named.TableHints.Select(Text));
         return (table, alias);
     }
@@ -124,10 +118,9 @@ internal sealed partial class QueryImporter
     {
         if (derived.Columns.Count > 0) throw new KeepWhole("a subselect lists its column names after its alias");
         var alias = derived.Alias.Value;
-        var (x, y) = NextSpot(block);
         var sub = _query.NewSubquery(block);
         _query.Rename(sub, alias);
-        var table = block.AddSource(sub, x, y);
+        var table = block.AddSource(sub, 0, 0);
         table.Apply = apply; // before Fill, which looks at it
         if (derived.QueryExpression is QuerySpecification inner) Fill(sub, inner, statementLevel: false);
         else Keep(sub, derived.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
@@ -143,8 +136,7 @@ internal sealed partial class QueryImporter
             : read.Function is { } f ? CatalogColumns(f.Database ?? _database, f.Schema, f.Name)
             : null;
         if (columns == null) NoteUnreadable(alias, read.Call.Name);
-        var (x, y) = NextSpot(scope.Block);
-        return (scope.Block.AddApply(apply, read.Call, columns ?? ColumnsNamed(spec, alias, alias, onlySource: false), x, y), alias);
+        return (scope.Block.AddApply(apply, read.Call, columns ?? ColumnsNamed(spec, alias, alias, onlySource: false), 0, 0), alias);
     }
 
     /// <summary>The columns of a table or a table function. Null if the app could not read them.</summary>

@@ -36,9 +36,10 @@ internal sealed class MergeDraft
     /// <summary>The column of the copy for a column of the original target.</summary>
     public ColumnRef Column(ColumnRef selected) => _copy.ColumnOf(selected);
 
-    public QueryBlock AddCte() => QueryCopy.AddAsCte(_added.Query, Merged, Name, _ctePosition);
-    public QueryBlock AddSubselect(QueryBlock parent) => QueryCopy.AddAsSubselect(_added.Query, Merged, parent, Name, _ctePosition);
-    public QueryBlock AddPart() => QueryCopy.AddAsPart(_added.Query, Merged);
+    public QueryBlock AddCte() => QueryCopy.AddMain(_added.Query, Merged, Merged.AddCte, Name, _ctePosition);
+    public QueryBlock AddSubselect(QueryBlock parent) =>
+        QueryCopy.AddMain(_added.Query, Merged, () => Merged.NewSubquery(parent), Name, _ctePosition);
+    public QueryBlock AddPart() => QueryCopy.AddMain(_added.Query, Merged, Merged.AddPart, name: null, Merged.Ctes.Count);
 
     /// <summary>
     /// The app does not know the collation of a column, and two databases often have a different one. Thus, it tells the solution before

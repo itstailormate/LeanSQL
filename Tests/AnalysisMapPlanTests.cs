@@ -19,7 +19,7 @@ public class AnalysisMapPlanTests
         var fks = Enumerable.Range(1, n - 1).Select(i => new AnalysedForeignKey($"FK{i}", i, i + 1, [(1, 1)], false, false, false, false))
             .Concat(Enumerable.Range(1, n).Select(i => new AnalysedForeignKey($"FKH{i}", i, n + 1, [(1, 1)], false, false, false, false)))
             .ToList();
-        return new DatabasePicture("srv", "db", tables, fks, []);
+        return new DatabasePicture(tables, fks, []);
     }
 
     private static MapRequest Ask(MapMode mode = MapMode.Whole, int? centre = null, bool userChoseWhole = false, bool firstLook = true) =>
@@ -64,7 +64,7 @@ public class AnalysisMapPlanTests
     [Fact]
     public void Around_CentreWithoutLinks_StillShowsIt()
     {
-        var p = new DatabasePicture("srv", "db", [new AnalysedTable(1, "dbo", "Alone", "Alone", 0, 0, 0, [new AnalysedColumn(1, "Id", "int", 4, false, true)])], [], []);
+        var p = new DatabasePicture([new AnalysedTable(1, "dbo", "Alone", "Alone", 0, 0, 0, [new AnalysedColumn(1, "Id", "int", 4, false, true)])], [], []);
         var plan = MapPlan.Compute(p, Ask(MapMode.Around, centre: 1), []);
         Assert.Single(plan.Scene.Boxes);
     }
@@ -72,7 +72,7 @@ public class AnalysisMapPlanTests
     /// <summary>Three tables and no foreign keys. Orders ← OrderLine and Orders ← Invoice are only guessed links.</summary>
     private static (DatabasePicture, IReadOnlyList<GuessedLink>) NoForeignKeys()
     {
-        var p = new DatabasePicture("srv", "db",
+        var p = new DatabasePicture(
             Enumerable.Range(1, 3).Select(i => new AnalysedTable(i, "sales", new[] { "Orders", "OrderLine", "Invoice" }[i - 1], "x", 0, 0, 0,
                 [new AnalysedColumn(1, "ID", "int", 4, false, true), new AnalysedColumn(2, "ORDERID", "int", 4, false, false)])).ToList(),
             [], []);

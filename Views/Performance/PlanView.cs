@@ -47,7 +47,7 @@ public sealed class PlanView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
 
         // Summary bar
-        var bar = new DockPanel { LastChildFill = true };
+        var bar = new DockPanel();
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(actions, Dock.Right);
         actions.Children.Add(SmallButton("Save .sqlplan", SavePlan, "Save the plan as a .sqlplan file (opens in SSMS too)"));

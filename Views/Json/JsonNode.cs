@@ -86,7 +86,6 @@ public sealed class JsonNode : INotifyPropertyChanged
         JsonValueKind.String => "Syntax.String",
         JsonValueKind.Number => "Syntax.Number",
         JsonValueKind.True or JsonValueKind.False => "Syntax.Keyword",
-        JsonValueKind.Null => "Lean.MutedBrush",
         _ => "Lean.MutedBrush"
     });
 

@@ -104,11 +104,6 @@ public sealed class ServerSession
             ReadsOtherDatabases = edition != 5;
         }
 
-        await RefreshDatabasesAsync();
-    }
-
-    public async Task RefreshDatabasesAsync()
-    {
         try { SetDatabases(await Metadata.GetDatabasesAsync(this)); }
         catch (SqlException) { SetDatabases(new[] { new Metadata.DatabaseInfo(DefaultDatabase, false, "ONLINE") }); }
     }

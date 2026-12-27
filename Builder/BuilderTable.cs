@@ -69,7 +69,7 @@ public sealed class BuilderTable
     /// <summary>Table hints, kept as the user wrote them, for example "NOLOCK" (the SQL is WITH (NOLOCK)).</summary>
     public string Hints { get; set; } = "";
 
-    public IReadOnlyList<BuilderColumn> Columns { get => Block?.ResultColumns() ?? _columns.List; init => _columns = SourceColumns.All(value); }
+    public IReadOnlyList<BuilderColumn> Columns => Block?.ResultColumns() ?? _columns.List;
 
     /// <summary>The same as <see cref="Columns"/>, for <see cref="QueryBlock.ResultColumns()"/>.</summary>
     internal IReadOnlyList<BuilderColumn> ColumnsIn(Dictionary<QueryBlock, IReadOnlyList<BuilderColumn>> known) =>

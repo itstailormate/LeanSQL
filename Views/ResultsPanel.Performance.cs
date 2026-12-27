@@ -71,7 +71,7 @@ public partial class ResultsPanel
     /// </summary>
     private void ShowEstimate(QueryRunResult result)
     {
-        MessagesList.ItemsSource = AnalyzerMessages.WithEstimate(_runMessages, result.Messages);
+        MessagesList.ItemsSource = AnalyzerMessages.Below(_runMessages, AnalyzerMessages.EstimateHeading, result.Messages);
         MessagesList.ScrollIntoView(result.Messages[^1]); // each run ends with a message
         ResultTabs.SelectedItem = MessagesTab;
 

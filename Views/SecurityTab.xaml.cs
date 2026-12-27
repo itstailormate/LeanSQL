@@ -40,7 +40,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
         _name = principal.Name;
         _database = principal.Kind is NodeKind.User or NodeKind.DatabaseRole ? principal.Database : null;
         _scope = _database == null ? SecurityScope.Server : SecurityScope.Database;
-        _events.OnThemeChanged(OnThemeChanged);
+        _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(ScriptView));
         Loaded += async (_, _) => // occurs again each time that the user selects the tab again
         {
             var scriptOpened = _scriptOpened;
@@ -67,8 +67,6 @@ public partial class SecurityTab : UserControl, IDocumentTab
 
     /// <summary>"Open in query tab": the main window opens the change script in a query tab.</summary>
     public event EventHandler<string>? QueryRequested;
-
-    private void OnThemeChanged(object? sender, EventArgs e) => SqlEditor.ApplyTheme(ScriptView);
 
     // ───────────────────────────── loading ─────────────────────────────
 
@@ -203,7 +201,7 @@ public partial class SecurityTab : UserControl, IDocumentTab
         var changes = Changes();
         ChangePane.Visibility = changes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyError.Visibility = Visibility.Collapsed;
-        ScriptView.Text = changes.Count > 0 ? Script() : "";
+        ScriptView.Text = changes.Count > 0 ? SecurityScript.Transaction(changes, _database) : "";
     }
 
     private async void Discard_Click(object sender, RoutedEventArgs e) => await LoadAsync();

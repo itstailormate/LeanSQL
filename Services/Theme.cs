@@ -25,7 +25,7 @@ public static class Theme
 
     // The parsed dictionaries and highlighting for each theme. The parse of the Fluent XAML is the slow part of a theme change.
     private static readonly Dictionary<ThemeKind, (ResourceDictionary Fluent, ResourceDictionary Palette)> Dictionaries = new();
-    private static readonly Dictionary<ThemeKind, IHighlightingDefinition?> Highlightings = new();
+    private static readonly Dictionary<ThemeKind, IHighlightingDefinition> Highlightings = new();
 
     public static ThemeKind Current { get; private set; } = ThemeKind.Dark;
 
@@ -75,10 +75,9 @@ public static class Theme
 
     private static ResourceDictionary Load(string uri) => new() { Source = new Uri(uri, UriKind.Absolute) };
 
-    private static IHighlightingDefinition? BuildSqlHighlighting()
+    private static IHighlightingDefinition BuildSqlHighlighting()
     {
-        using var stream = typeof(Theme).Assembly.GetManifestResourceStream("LeanSQL.Resources.TSQL.xshd");
-        if (stream == null) return null;
+        using var stream = typeof(Theme).Assembly.GetManifestResourceStream("LeanSQL.Resources.TSQL.xshd")!;
 
         var xshd = new StreamReader(stream).ReadToEnd();
         foreach (var name in SyntaxColorNames)

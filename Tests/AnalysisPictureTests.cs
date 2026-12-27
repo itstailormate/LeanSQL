@@ -12,7 +12,7 @@ public class AnalysisPictureTests
 
     private static DatabasePicture Build(IEnumerable<ColumnRow> cols, IEnumerable<SizeRow>? sizes = null,
         IEnumerable<FkRow>? fks = null, IEnumerable<IndexColumnRow>? ix = null) =>
-        PictureBuilder.Build("srv", "db", cols, sizes ?? [], fks ?? [], ix ?? []);
+        PictureBuilder.Build(cols, sizes ?? [], fks ?? [], ix ?? []);
 
     [Fact]
     public void CatalogSql_Read_HasNoSchemaFilter() => Assert.DoesNotContain("s.name NOT IN", CatalogSql.Read);
@@ -112,12 +112,12 @@ public class AnalysisPictureTests
     {
         var p = Build([Col(1, "A", 1)], ix:
         [
-            new IndexColumnRow(1, 3, "IX_A", 2, 5, false, true, false),
-            new IndexColumnRow(1, 3, "IX_A", 1, 7, false, true, false),
+            new IndexColumnRow(1, 3, 2, 5, false),
+            new IndexColumnRow(1, 3, 1, 7, false),
         ]);
         var ix = Assert.Single(p.Indexes);
         Assert.Equal(new[] { 7, 5 }, ix.KeyColumnIds);
-        Assert.True(ix.IsUnique);
+        Assert.False(ix.IsPrimaryKey);
     }
 
     [Fact]

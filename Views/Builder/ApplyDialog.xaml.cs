@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
@@ -66,8 +65,7 @@ public partial class ApplyDialog : Window
         BuilderTable? existing)
     {
         var dlg = new ApplyDialog(session, database, block, existing);
-        if (owner is { IsVisible: true }) dlg.Owner = owner;
-        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dlg.Owner = owner;
         dlg.ShowDialog();
         return (dlg._edit, dlg._remove);
     }

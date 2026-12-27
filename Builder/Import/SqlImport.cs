@@ -205,17 +205,12 @@ public static partial class SqlImport
     {
         public List<SchemaObjectName> Found { get; } = new();
 
-        public override void Visit(NamedTableReference node)
-        {
-            Found.Add(node.SchemaObject);
-            base.Visit(node);
-        }
+        public override void Visit(NamedTableReference node) => Found.Add(node.SchemaObject);
 
         /// <summary>A table function: the catalog has its columns, the same as for a table.</summary>
         public override void Visit(SchemaObjectFunctionTableReference node)
         {
             if (!CallReader.IsXmlNodes(node.SchemaObject)) Found.Add(node.SchemaObject);
-            base.Visit(node);
         }
     }
 }

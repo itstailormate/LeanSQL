@@ -18,7 +18,7 @@ public sealed record AnalysedTable(int ObjectId, string Schema, string Name, str
     public string FullName => $"{Schema}.{Name}";
 
     /// <summary>The declared row size in bytes: the sum of max_length of the columns that are not (max).</summary>
-    public int DeclaredWidth => Columns.Where(c => !c.IsMax).Sum(c => (int)c.MaxLength);
+    public int DeclaredWidth => Columns.Where(c => !c.IsMax).Sum(c => c.MaxLength);
 
     public int MaxColumns => Columns.Count(c => c.IsMax);
 
@@ -26,8 +26,7 @@ public sealed record AnalysedTable(int ObjectId, string Schema, string Name, str
 }
 
 /// <summary>An index that is not disabled. The key columns (column IDs) are in key sequence.</summary>
-public sealed record AnalysedIndex(int ObjectId, string Name, IReadOnlyList<int> KeyColumnIds, bool IsPrimaryKey,
-    bool IsUnique, bool HasFilter);
+public sealed record AnalysedIndex(int ObjectId, IReadOnlyList<int> KeyColumnIds, bool IsPrimaryKey);
 
 /// <summary>A foreign key: child (referencing) table → parent (referenced) table, with the column pairs in sequence.</summary>
 public sealed record AnalysedForeignKey(string Name, int ChildId, int ParentId, IReadOnlyList<(int Child, int Parent)> Columns,
@@ -39,25 +38,17 @@ public sealed record AnalysedForeignKey(string Name, int ChildId, int ParentId, 
 /// <summary>
 /// All data that the database analysis window has, from one catalog read. It is read-only. Leave out makes a smaller copy.
 /// </summary>
-public sealed record DatabasePicture(string Server, string Database, IReadOnlyList<AnalysedTable> Tables,
-    IReadOnlyList<AnalysedForeignKey> ForeignKeys, IReadOnlyList<AnalysedIndex> Indexes)
+public sealed class DatabasePicture(IReadOnlyList<AnalysedTable> tables, IReadOnlyList<AnalysedForeignKey> foreignKeys,
+    IReadOnlyList<AnalysedIndex> indexes)
 {
-    // The app builds this at the first use. It is tied to the Tables list that it came from, because `with` (Leave
-    // out) also copies this field.
-    // It is one reference. Thus, a background thread reads the old cache or the new cache, never a part of each.
-    private sealed record IdCache(IReadOnlyList<AnalysedTable> For, Dictionary<int, AnalysedTable> Map);
-    private IdCache? _byId;
+    private readonly Dictionary<int, AnalysedTable> _byId = tables.ToDictionary(t => t.ObjectId);
 
-    public AnalysedTable? Table(int objectId)
-    {
-        var cache = _byId;
-        if (cache == null || !ReferenceEquals(cache.For, Tables))
-            _byId = cache = new IdCache(Tables, Tables.ToDictionary(t => t.ObjectId));
-        return cache.Map.GetValueOrDefault(objectId);
-    }
+    public IReadOnlyList<AnalysedTable> Tables { get; } = tables;
+    public IReadOnlyList<AnalysedForeignKey> ForeignKeys { get; } = foreignKeys;
+    public IReadOnlyList<AnalysedIndex> Indexes { get; } = indexes;
+
+    public AnalysedTable? Table(int objectId) => _byId.GetValueOrDefault(objectId);
 
     public IReadOnlyList<string> Schemas =>
         Tables.Select(t => t.Schema).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-
-    public static DatabasePicture Empty(string server, string database) => new(server, database, [], [], []);
 }

@@ -30,7 +30,6 @@ public sealed record TableLine(AnalysedTable Table, string Group, int Columns, i
 public sealed record OverviewFilter(string? Group, string? DataType, Finding? Finding, string? Text)
 {
     public static OverviewFilter None { get; } = new(null, null, null, null);
-    public bool IsEmpty => Group == null && DataType == null && Finding == null && string.IsNullOrWhiteSpace(Text);
 }
 
 /// <summary>All data that the Overview tab shows, calculated from a picture (after Leave out). Pure.</summary>

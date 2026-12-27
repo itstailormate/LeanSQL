@@ -23,7 +23,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border x:Name="Badge" Width="34" Height="34" CornerRadius="17" VerticalAlignment="Top" Margin="0,0,16,0">
-                <TextBlock x:Name="BadgeGlyph" FontSize="17" FontWeight="Bold"
+                <TextBlock x:Name="BadgeGlyph" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Lean.OnAccentBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <StackPanel Grid.Column="1">

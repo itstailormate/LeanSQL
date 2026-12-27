@@ -25,7 +25,4 @@ public abstract class MergeUse
 
     /// <summary>True if the added query gets a name that the user can change.</summary>
     public virtual bool NeedsName => true;
-
-    /// <summary>Why this block of the target cannot use the query in this way, in words for the user. Null if it can.</summary>
-    public virtual string? WhyNot(QueryBlock target) => null;
 }

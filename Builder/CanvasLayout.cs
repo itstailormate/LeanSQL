@@ -22,8 +22,6 @@ public static partial class CanvasLayout
     private const double RowGap = 40;
     private const double Margin = 40;
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-
     /// <summary>The layout line for <paramref name="q"/>.</summary>
     public static string Comment(Query q)
     {
@@ -32,7 +30,7 @@ public static partial class CanvasLayout
             .ToDictionary(b => b.Value, b => b.Key.Tables
                 .GroupBy(t => t.Alias, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(t => t.Key, t => new[] { (int)Math.Round(t.First().X), (int)Math.Round(t.First().Y), t.First().Compact ? 1 : 0 }));
-        return Marker + JsonSerializer.Serialize(layout, Json);
+        return Marker + JsonSerializer.Serialize(layout);
     }
 
     /// <summary>The layout line in <paramref name="sql"/>. Returns null if there is no layout line or if the line is damaged.</summary>
@@ -41,7 +39,7 @@ public static partial class CanvasLayout
         if (LayoutLine().Match(sql) is not { Success: true } match) return null;
         try
         {
-            var layout = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int[]>>>(match.Groups[1].Value, Json);
+            var layout = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int[]>>>(match.Groups[1].Value);
             return layout?.ToDictionary(b => b.Key,
                 b => new Dictionary<string, int[]>(b.Value, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
         }

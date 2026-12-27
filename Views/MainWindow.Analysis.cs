@@ -1,4 +1,3 @@
-using System.Windows;
 using LeanSQL.Explorer;
 using LeanSQL.Services;
 using LeanSQL.Views.Analysis;

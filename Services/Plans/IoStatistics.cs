@@ -16,8 +16,6 @@ public sealed partial record IoStatistics(IReadOnlyList<TableReads> Tables, long
     /// <summary>The logical reads of all tables, with those of LOB pages.</summary>
     public long AllLogicalReads => Tables.Sum(t => t.AllLogicalReads);
 
-    public bool IsEmpty => Tables.Count == 0 && CpuMs == 0 && ElapsedMs == 0 && CompileCpuMs == 0 && CompileElapsedMs == 0;
-
     /// <summary>True if this message is output of STATISTICS IO or TIME that <see cref="Parse"/> can read.</summary>
     public static bool IsStatistics(string message) => MessageStart().IsMatch(message);
 

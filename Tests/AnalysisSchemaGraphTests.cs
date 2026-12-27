@@ -19,7 +19,7 @@ public class AnalysisSchemaGraphTests
             var parts = l.Split('>');
             return new AnalysedForeignKey($"FK{i}", Id(parts[0]), Id(parts[1]), [(1, 1)], false, false, false, false);
         }).ToList();
-        return new DatabasePicture("srv", "db", tables, fks, []);
+        return new DatabasePicture(tables, fks, []);
     }
 
     private static string N(DatabasePicture p, int id) => p.Table(id)!.Name;

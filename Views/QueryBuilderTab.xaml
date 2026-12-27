@@ -29,7 +29,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Canvas (or flow), then the SQL and Results panes. Each pane folds to its heading. Drag its top edge to change its size. -->
-            <Grid x:Name="MainArea">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition x:Name="CanvasRow" Height="*" MinHeight="120" />
                     <RowDefinition x:Name="SqlRow" Height="240" />
@@ -79,7 +79,6 @@
                             <Canvas x:Name="Surface" Width="4000" Height="3000" Background="{DynamicResource Lean.CanvasBrush}"
                                     AllowDrop="True" DragOver="Surface_DragOver" Drop="Surface_Drop" />
                         </ScrollViewer>
-
 
                         <!-- A SELECT that an import kept as written -->
                         <DockPanel x:Name="RawPanel" Visibility="Collapsed" Background="{DynamicResource Lean.AppBg}">

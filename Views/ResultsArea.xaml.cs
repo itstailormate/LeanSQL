@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using LeanSQL.Services;
@@ -39,13 +38,12 @@ public partial class ResultsArea : UserControl
 
     /// <summary>
     /// Puts the area in <paramref name="row"/> of its parent grid. <paramref name="rowAbove"/> (the editor or canvas)
-    /// gives or gets the space when the area changes its size. If <paramref name="hiddenUntilFirstRun"/> is true, the
-    /// area is hidden until the first results.
+    /// gives or gets the space when the area changes its size. The area is hidden until the first results.
     /// </summary>
-    public void Attach(RowDefinition row, RowDefinition rowAbove, double height, bool hiddenUntilFirstRun)
+    public void Attach(RowDefinition row, RowDefinition rowAbove, double height)
     {
         _pane = new FoldingPane(row, rowAbove, this, ResultsView, Chevron, Grip, height);
-        if (hiddenUntilFirstRun) _pane.SetShown(false);
+        _pane.SetShown(false);
     }
 
     /// <summary>Ctrl+R: folds or unfolds the area. It does nothing while the area is hidden, before the first run.</summary>

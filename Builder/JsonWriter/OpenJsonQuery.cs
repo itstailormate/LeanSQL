@@ -13,13 +13,6 @@ public sealed class OpenJsonQuery : JsonQuery
 
     public override QueryOption Option { get; } = new("Rows without items", "Drop them · CROSS APPLY", "Keep them · OUTER APPLY");
 
-    /// <summary>True: rows without items stay (OUTER APPLY). False: they go (CROSS APPLY).</summary>
-    public bool KeepEmpty
-    {
-        get => Option.IsOn;
-        set => Option.IsOn = value;
-    }
-
     /// <summary>The selected array first, then the arrays around it. An outer array without other keys does not show.</summary>
     public override IReadOnlyList<KeyList> Lists
     {

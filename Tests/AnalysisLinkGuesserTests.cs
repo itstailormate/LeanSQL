@@ -22,14 +22,14 @@ public class AnalysisLinkGuesserTests
                 return new AnalysedColumn(i + 1, parts[0], parts.Length > 1 ? parts[1] : "int", 4, false, i < keyColumns);
             }).ToList();
             _tables.Add(new AnalysedTable(id, schema, name, name.Contains('_') ? name[..name.IndexOf('_')] : name, 0, 0, 0, cols));
-            if (keyColumns > 0) _indexes.Add(new AnalysedIndex(id, "PK_" + name, Enumerable.Range(1, keyColumns).ToList(), true, true, false));
+            if (keyColumns > 0) _indexes.Add(new AnalysedIndex(id, Enumerable.Range(1, keyColumns).ToList(), true));
             return this;
         }
 
         public Db Index(string table, string column)
         {
             var t = _tables.First(x => x.Name == table);
-            _indexes.Add(new AnalysedIndex(t.ObjectId, "IX_" + column, [t.Columns.First(c => c.Name == column).Ordinal], false, false, false));
+            _indexes.Add(new AnalysedIndex(t.ObjectId, [t.Columns.First(c => c.Name == column).Ordinal], false));
             return this;
         }
 
@@ -43,7 +43,7 @@ public class AnalysisLinkGuesserTests
             return this;
         }
 
-        public DatabasePicture Picture => new("srv", "db", _tables, _fks, _indexes);
+        public DatabasePicture Picture => new(_tables, _fks, _indexes);
     }
 
     private static List<(string Link, int Score)> Guess(Db db, bool samePrefixOnly = false)

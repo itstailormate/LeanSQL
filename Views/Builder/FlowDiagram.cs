@@ -322,7 +322,7 @@ public sealed class FlowDiagram
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         titleText.SetResourceReference(TextBlock.ForegroundProperty, look == Look.Result ? "Lean.GoodBrush" : "Lean.SubtleTextBrush");
-        var header = new DockPanel { Height = TitleHeight, LastChildFill = true };
+        var header = new DockPanel { Height = TitleHeight };
         if (look is Look.Cte or Look.Subquery)
         {
             var badge = TableBox.KindBadge(look == Look.Cte ? SourceKind.Cte : SourceKind.Subquery);

@@ -17,10 +17,8 @@ public static class LinkGuesser
 {
     public const int DrawFrom = 75;
 
-    public static IReadOnlyList<string> GenericNames { get; } =
-        ["Id", "Code", "Name", "Type", "Status", "CreatedBy", "ModifiedBy", "UpdatedBy"];
-
-    private static readonly HashSet<string> Generic = new(GenericNames, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> GenericNames = new(StringComparer.OrdinalIgnoreCase)
+        { "Id", "Code", "Name", "Type", "Status", "CreatedBy", "ModifiedBy", "UpdatedBy" };
 
     /// <summary>Date and time types. They are never a key column for guessing.</summary>
     private static readonly HashSet<string> DateTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -50,7 +48,7 @@ public static class LinkGuesser
         var targets = new Dictionary<string, List<Target>>(StringComparer.OrdinalIgnoreCase);
         void Add(string name, Target t)
         {
-            if (Generic.Contains(name)) return;
+            if (GenericNames.Contains(name)) return;
             if (!targets.TryGetValue(name, out var list)) targets[name] = list = new List<Target>();
             list.Add(t);
         }
@@ -82,7 +80,7 @@ public static class LinkGuesser
         foreach (var child in p.Tables)
         foreach (var column in child.Columns)
         {
-            if (Generic.Contains(column.Name) || hasFk.Contains((child.ObjectId, column.Ordinal)) ||
+            if (GenericNames.Contains(column.Name) || hasFk.Contains((child.ObjectId, column.Ordinal)) ||
                 ownKey.Contains((child.ObjectId, column.Ordinal))) continue;
             if (!targets.TryGetValue(column.Name, out var candidates)) continue;
 

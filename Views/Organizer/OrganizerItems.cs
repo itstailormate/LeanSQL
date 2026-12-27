@@ -1,9 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Windows.Data;
-using System.Windows.Media;
 using LeanSQL.Services;
 using LeanSQL.Services.Organizer;
 
@@ -199,26 +196,4 @@ public static class OrganizerItems
         item.IsVisible = show || Matches(((TableItem)item).Display);
         return item.IsVisible;
     }
-}
-
-/// <summary>
-/// "#RRGGBB" → a frozen brush for the folder icon (null → DependencyProperty.UnsetValue, so that the default of a style
-/// applies).
-/// </summary>
-public sealed class HexBrushConverter : IValueConverter
-{
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string hex) return System.Windows.DependencyProperty.UnsetValue;
-        try
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
-        }
-        catch (FormatException) { return System.Windows.DependencyProperty.UnsetValue; }
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
 }

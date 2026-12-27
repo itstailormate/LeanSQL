@@ -33,7 +33,7 @@ public partial class JsonWriterWindow : Window
 
         SqlEditor.Configure(SqlView);
         _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(SqlView));
-        ResultsArea.Attach(ResultsRow, ChoicesRow, 300, hiddenUntilFirstRun: true);
+        ResultsArea.Attach(ResultsRow, ChoicesRow, 300);
         Results.Attach(session, database);
         Results.StateChanged += (_, _) => UpdateActions();
 

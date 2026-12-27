@@ -395,7 +395,6 @@ internal sealed partial class QueryImporter
         public override void Visit(NamedTableReference node)
         {
             if (node.SchemaObject.SchemaIdentifier == null && node.SchemaObject.BaseIdentifier.Value.IsSameName(name)) Found = true;
-            base.Visit(node);
         }
     }
 }

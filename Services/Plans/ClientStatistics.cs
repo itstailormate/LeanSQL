@@ -14,14 +14,13 @@ public sealed record ClientStatistics(
     long RowsReturned,
     long ResultSets,
     long RoundTrips,
-    long BytesSent,
     long BytesReceived,
     long PacketsReceived,
     TimeSpan Total,
     TimeSpan ServerWait)
 {
     /// <summary>The time on this side: the app reads rows from the network and gives them to the grids.</summary>
-    public TimeSpan Client => Total > ServerWait ? Total - ServerWait : TimeSpan.Zero;
+    public TimeSpan Client => Total - ServerWait;
 
     /// <summary>The counts of the run and the network counters of SqlClient (missing keys count as 0).</summary>
     public static ClientStatistics From(IDictionary stats, DateTime at, RunMode mode, TimeSpan total, TimeSpan serverWait, QueryRunResult run)
@@ -32,7 +31,6 @@ public sealed record ClientStatistics(
             RowsReturned: run.ResultSets.Sum(r => r.TotalRows),
             ResultSets: run.ResultSets.Count,
             RoundTrips: Get("ServerRoundtrips"),
-            BytesSent: Get("BytesSent"),
             BytesReceived: Get("BytesReceived"),
             PacketsReceived: Get("BuffersReceived"),
             Total: total,

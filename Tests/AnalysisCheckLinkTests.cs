@@ -9,7 +9,7 @@ public class AnalysisCheckLinkTests
     private static (DatabasePicture, GuessedLink) Fixture(string childSchema = "shop", string childTable = "Parcel",
         string childColumn = "OrderID", string type = "int")
     {
-        var p = new DatabasePicture("srv", "db",
+        var p = new DatabasePicture(
         [
             new AnalysedTable(1, "dbo", "Orders", "Orders", 0, 0, 0, [new AnalysedColumn(1, "ID", type, 4, false, true)]),
             new AnalysedTable(2, childSchema, childTable, childTable, 0, 0, 0,

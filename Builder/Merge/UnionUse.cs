@@ -20,7 +20,8 @@ public sealed class UnionUse : MergeUse
     /// </summary>
     public override bool NeedsName => Added.IsText;
 
-    public override string? WhyNot(QueryBlock target)
+    /// <summary>Why this block of the target cannot use the query in this way, in words for the user. Null if it can.</summary>
+    public string? WhyNot(QueryBlock target)
     {
         var first = _to.Parts[0];
         if (target.Role != BlockRole.Part)

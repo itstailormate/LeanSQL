@@ -7,14 +7,14 @@ namespace LeanSQL.Tests;
 /// <summary>The positions of the boxes and lines on the schema map (the screen and the SVG export use them).</summary>
 public class AnalysisMapSceneTests
 {
-    private static DatabasePicture Picture(bool notTrusted = false) => new("srv", "db",
+    private static DatabasePicture Picture(bool notTrusted = false) => new(
     [
         new AnalysedTable(1, "dbo", "Customer", "Customer", 0, 0, 0, [new AnalysedColumn(1, "CustomerId", "int", 4, false, true), new AnalysedColumn(2, "Name", "nvarchar", 100, true, false)]),
         new AnalysedTable(2, "shop", "Parcel<&>", "Parcel<&>", 0, 0, 0, [new AnalysedColumn(1, "ParcelId", "int", 4, false, true), new AnalysedColumn(2, "CustomerId", "int", 4, false, false), new AnalysedColumn(3, "Note", "nvarchar", -1, true, false)]),
         new AnalysedTable(3, "dbo", "Lonely", "Lonely", 0, 0, 0, [new AnalysedColumn(1, "Id", "int", 4, false, false)]),
     ],
     [new AnalysedForeignKey("FK_Parcel_Customer", 2, 1, [(2, 1)], notTrusted, false, false, false)],
-    [new AnalysedIndex(1, "PK_Customer", [1], true, true, false), new AnalysedIndex(2, "PK_Parcel", [1], true, true, false)]);
+    [new AnalysedIndex(1, [1], true), new AnalysedIndex(2, [1], true)]);
 
     private static MapScene Build(MapColumns columns = MapColumns.Keys, bool noLinks = false, bool notTrusted = false)
     {
@@ -85,7 +85,7 @@ public class AnalysisMapSceneTests
     [Fact]
     public void Empty_Picture_EmptyScene()
     {
-        var p = new DatabasePicture("srv", "db", [], [], []);
+        var p = new DatabasePicture([], [], []);
         var s = MapScene.Build(p, SchemaGraph.Whole(p), MapColumns.All, [], true);
         Assert.Empty(s.Boxes);
         Assert.Empty(s.Lines);
@@ -105,10 +105,10 @@ public class AnalysisMapSceneTests
     [Fact]
     public void Build_Marks_PkFromThePrimaryKey_UqForOtherUniqueKeys()
     {
-        var p = new DatabasePicture("srv", "db",
+        var p = new DatabasePicture(
             [new AnalysedTable(1, "dbo", "Person", "Person", 0, 0, 0,
                 [new AnalysedColumn(1, "PersonId", "int", 4, false, true), new AnalysedColumn(2, "Email", "nvarchar", 200, false, true)])],
-            [], [new AnalysedIndex(1, "PK_Person", [1], true, true, false), new AnalysedIndex(1, "UQ_Email", [2], false, true, false)]);
+            [], [new AnalysedIndex(1, [1], true), new AnalysedIndex(1, [2], false)]);
         var box = Assert.Single(MapScene.Build(p, SchemaGraph.Whole(p), MapColumns.Keys, [], true).Boxes);
         Assert.Equal(new[] { "PK", "UQ" }, box.Rows.Select(r => r.Marks));
     }

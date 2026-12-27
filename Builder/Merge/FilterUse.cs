@@ -14,7 +14,8 @@ public sealed class FilterUse : MergeUse
 
     public override string Help => "A condition in WHERE. It only keeps or drops rows: no new columns, and no row repeats.";
 
-    public override string? WhyNot(QueryBlock target) =>
+    /// <summary>Why this block of the target cannot use the query in this way, in words for the user. Null if it can.</summary>
+    public string? WhyNot(QueryBlock target) =>
         Added.Columns.Count == 0 ? $"LeanSQL doesn't know the columns of {Added.Pair.FromTitle}, so there is nothing to compare."
         : !target.AllColumns().Any() ? $"{Added.Pair.To.Label(target)} has no columns to compare yet."
         : null;

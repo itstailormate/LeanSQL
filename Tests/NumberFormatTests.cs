@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using LeanSQL.Services;
 using LeanSQL.Services.Plans;
 using LeanSQL.Views.History;
 using Xunit;

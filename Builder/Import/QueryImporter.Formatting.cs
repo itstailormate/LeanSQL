@@ -65,9 +65,9 @@ internal sealed partial class QueryImporter
     private static (TimeUnit?, ScalarExpression?) TimeOf(FunctionCall call)
     {
         var name = call.FunctionName.Value.ToUpperInvariant();
-        if (name == "DATEPART" && call.Parameters.Count == 2 && UnitName(call.Parameters[0]) is { } partName)
+        if (name == "DATEPART" && call.Parameters is [IdentifierLiteral part, _])
         {
-            TimeUnit? unit = partName switch
+            TimeUnit? unit = part.Value.ToUpperInvariant() switch
             {
                 "SECOND" or "SS" or "S" => TimeUnit.Second,
                 "MINUTE" or "MI" or "N" => TimeUnit.Minute,
@@ -93,21 +93,10 @@ internal sealed partial class QueryImporter
         return (single, single == null ? null : call.Parameters[0]);
     }
 
-    /// <summary>
-    /// The DATEPART unit as written (in upper case). This method reads the text of the unit, because the parser does not give all
-    /// units as the same type of item. YEAR comes as a name of the column type. ISO_WEEK does not.
-    /// </summary>
-    private static string? UnitName(ScalarExpression unit)
+    private static readonly IReadOnlyList<(TimeUnit Unit, Regex Form)> TimeForms = new[]
     {
-        if (unit is ColumnReferenceExpression { MultiPartIdentifier.Identifiers: { Count: 1 } part }) return part[0].Value.ToUpperInvariant();
-        if (unit.ScriptTokenStream == null || unit.FirstTokenIndex < 0 || unit.LastTokenIndex < unit.FirstTokenIndex) return null;
-        var text = string.Concat(Enumerable.Range(unit.FirstTokenIndex, unit.LastTokenIndex - unit.FirstTokenIndex + 1)
-            .Select(i => unit.ScriptTokenStream[i].Text)).Trim();
-        return text.Length > 0 && text.All(c => char.IsLetter(c) || c == '_') ? text.ToUpperInvariant() : null;
-    }
-
-    private static readonly TimeUnit[] PatternUnits =
-        { TimeUnit.SoWeek, TimeUnit.EoWeek, TimeUnit.SoMonth, TimeUnit.SoQuarter, TimeUnit.EoQuarter, TimeUnit.SoYear, TimeUnit.EoYear };
+        TimeUnit.SoWeek, TimeUnit.EoWeek, TimeUnit.SoMonth, TimeUnit.SoQuarter, TimeUnit.EoQuarter, TimeUnit.SoYear, TimeUnit.EoYear
+    }.Select(unit => (unit, FormOf(unit))).ToList();
 
     /// <summary>
     /// The SO… / EO… forms that the builder writes (for example DATEFROMPARTS(YEAR(x), MONTH(x), 1)). The match uses
@@ -117,9 +106,9 @@ internal sealed partial class QueryImporter
     {
         if (e is not FunctionCall) return (null, null);
         var text = Text(e);
-        foreach (var unit in PatternUnits)
+        foreach (var (unit, form) in TimeForms)
         {
-            var match = TimeRegex(unit).Match(text);
+            var match = form.Match(text);
             if (!match.Success) continue;
             var finder = new ExpressionFinder(this, Spacing().Replace(match.Groups["x"].Value, ""));
             e.Accept(finder);
@@ -128,30 +117,24 @@ internal sealed partial class QueryImporter
         return (null, null);
     }
 
-    private static readonly Dictionary<TimeUnit, Regex> TimeRegexes = new();
-
     /// <summary>
     /// The time form as a pattern. Spaces have no effect. The pattern captures the value where it occurs first.
     /// The value must then occur as the same text in all other positions.
     /// </summary>
-    private static Regex TimeRegex(TimeUnit unit)
+    private static Regex FormOf(TimeUnit unit)
     {
-        lock (TimeRegexes)
+        const char Mark = '\u0001';
+        var parts = Formatting.Time(unit, Mark.ToString()).Split(Mark);
+        var pattern = new StringBuilder("^");
+        for (var i = 0; i < parts.Length; i++)
         {
-            if (TimeRegexes.TryGetValue(unit, out var cached)) return cached;
-            const char Mark = '\u0001';
-            var parts = Formatting.Time(unit, Mark.ToString()).Split(Mark);
-            var pattern = new StringBuilder("^");
-            for (var i = 0; i < parts.Length; i++)
-            {
-                foreach (var ch in parts[i].Where(c => !char.IsWhiteSpace(c)))
-                    pattern.Append(@"\s*").Append(Regex.Escape(ch.ToString()));
-                pattern.Append(@"\s*");
-                if (i < parts.Length - 1) pattern.Append(i == 0 ? "(?<x>.+?)" : @"\k<x>");
-            }
-            pattern.Append('$');
-            return TimeRegexes[unit] = new Regex(pattern.ToString(), RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            foreach (var ch in parts[i].Where(c => !char.IsWhiteSpace(c)))
+                pattern.Append(@"\s*").Append(Regex.Escape(ch.ToString()));
+            pattern.Append(@"\s*");
+            if (i < parts.Length - 1) pattern.Append(i == 0 ? "(?<x>.+?)" : @"\k<x>");
         }
+        pattern.Append('$');
+        return new Regex(pattern.ToString(), RegexOptions.IgnoreCase | RegexOptions.Singleline);
     }
 
     /// <summary>Finds the expression in a time form by its text (spaces have no effect).</summary>
@@ -163,7 +146,6 @@ internal sealed partial class QueryImporter
         {
             if (Found == null && string.Equals(Spacing().Replace(importer.Text(node), ""), text, StringComparison.OrdinalIgnoreCase))
                 Found = node;
-            base.Visit(node);
         }
     }
 }

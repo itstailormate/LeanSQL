@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using LeanSQL.Services;
@@ -15,7 +14,7 @@ namespace LeanSQL.Views.Analysis;
 /// The Overview tab (§8 of the design): tiles, data volume treemap, largest tables, breakdown, column types, findings, and the
 /// tables list with the columns of the selected table. A click on a group, type or finding filters the list. No new query runs.
 /// </summary>
-internal sealed class OverviewView : Grid, IAnalysisView
+internal sealed class OverviewView : Grid
 {
     private readonly AnalysisWindow _host;
     private GroupBy _groupBy = GroupBy.Schema;
@@ -23,7 +22,7 @@ internal sealed class OverviewView : Grid, IAnalysisView
     private OverviewFilter _filter = OverviewFilter.None;
     private int? _selectedId;
 
-    private readonly UniformGrid _tiles = new() { Rows = 1 };
+    private readonly UniformGrid _tiles = new() { Rows = 1, Columns = 7 };
     private readonly TreemapView _treemap = new();
     private readonly StackPanel _largest = new();
     private readonly StackPanel _breakdown = new();
@@ -60,7 +59,6 @@ internal sealed class OverviewView : Grid, IAnalysisView
         Add(groupBar, 0, 0);
 
         // Row 1: tiles
-        _tiles.Margin = new Thickness(0);
         Add(_tiles, 1, 0);
 
         // Row 2: treemap + largest tables
@@ -176,7 +174,6 @@ internal sealed class OverviewView : Grid, IAnalysisView
     {
         var t = OverviewStats.Tiles(p);
         _tiles.Children.Clear();
-        _tiles.Columns = 7;
         Tile("Schemas", AnalysisUi.Count(t.Schemas), null);
         Tile("App prefixes", AnalysisUi.Count(t.Prefixes), null);
         Tile("Tables", AnalysisUi.Count(t.Tables), t.EmptyTables > 0 ? $"{AnalysisUi.Count(t.EmptyTables)} empty" : null);
@@ -241,9 +238,8 @@ internal sealed class OverviewView : Grid, IAnalysisView
         _types.Children.Clear();
         foreach (var (type, count) in OverviewStats.ColumnTypes(p))
         {
-            var t = type;
-            _types.Children.Add(AnalysisUi.ClickRow(AnalysisUi.Pair(t, AnalysisUi.Count(count)), () => SetFilter(_filter with { DataType = t }),
-                $"List the tables with a {t} column"));
+            _types.Children.Add(AnalysisUi.ClickRow(AnalysisUi.Pair(type, AnalysisUi.Count(count)), () => SetFilter(_filter with { DataType = type }),
+                $"List the tables with a {type} column"));
         }
     }
 
@@ -259,9 +255,9 @@ internal sealed class OverviewView : Grid, IAnalysisView
                      (Finding.HasMax, "Tables with (max) columns"),
                  })
         {
-            var f = finding;
-            _findings.Children.Add(AnalysisUi.ClickRow(AnalysisUi.Pair(label, AnalysisUi.Count(counts[f]), counts[f] > 0 ? "Lean.WarningBrush" : "Lean.MutedBrush"),
-                () => SetFilter(_filter with { Finding = f }), "List these tables"));
+            var brush = counts[finding] > 0 ? "Lean.WarningBrush" : "Lean.MutedBrush";
+            _findings.Children.Add(AnalysisUi.ClickRow(AnalysisUi.Pair(label, AnalysisUi.Count(counts[finding]), brush),
+                () => SetFilter(_filter with { Finding = finding }), "List these tables"));
         }
         var note = AnalysisUi.Note("A filtered unique index doesn't count as a key.");
         note.FontSize = 11;

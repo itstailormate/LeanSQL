@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -9,7 +8,6 @@ using LeanSQL.Services;
 using LeanSQL.Services.History;
 using LeanSQL.Services.Plans;
 using LeanSQL.Views.Editing;
-using Microsoft.Win32;
 
 namespace LeanSQL.Views;
 
@@ -31,8 +29,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
     private SavedFile? _file;
     public string? FilePath => _file?.Path;
     public bool IsDirty { get; private set; }
-    private ResultsPanel Results => ResultsArea.Results;
-    ResultsPanel IRunnableTab.Results => Results;
+    public ResultsPanel Results => ResultsArea.Results;
 
     public string Title => _name.Text;
     public string Header => Title + (IsDirty ? " •" : "");
@@ -54,7 +51,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Session = session;
         Results.Attach(session, string.IsNullOrWhiteSpace(database) ? session.DefaultDatabase : database);
         Results.StateChanged += (_, _) => Raise();
-        ResultsArea.Attach(ResultsRow, EditorRow, 300, hiddenUntilFirstRun: true);
+        ResultsArea.Attach(ResultsRow, EditorRow, 300);
         Results.ErrorLineActivated += (_, line) => GoToLine(line);
         _file = file;
 
@@ -62,7 +59,7 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         EditorDrop.Attach(Editor); // tables and columns dragged from the explorer insert their names
         _ = new SqlCompletion(Editor, session, () => Database); // has the same lifetime as the editor (event handlers)
         _smartAssist = new SmartAssist(Editor, session, () => Database);
-        _events.OnThemeChanged(OnThemeChanged);
+        _events.OnThemeChanged((_, _) => SqlEditor.ApplyTheme(Editor));
 
         if (text != null) Editor.Text = text; // before the handler below, so that it does not count as an edit
         Editor.TextChanged += (_, _) =>
@@ -74,8 +71,6 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         Editor.TextArea.Caret.PositionChanged += (_, _) => CaretMoved?.Invoke(this, EventArgs.Empty);
         Loaded += (_, _) => Editor.Focus();
     }
-
-    private void OnThemeChanged(object? sender, EventArgs e) => SqlEditor.ApplyTheme(Editor);
 
     // ───────────────────────────── running queries ─────────────────────────────
 
@@ -89,7 +84,6 @@ public partial class QueryTab : UserControl, IRunnableTab, ISavableTab
         else _nextWords.Remove(script);
         return Results.RunAsync(script, lineOffset, mode: mode);
     }
-
 
     public async Task ChangeDatabaseAsync(string database)
     {

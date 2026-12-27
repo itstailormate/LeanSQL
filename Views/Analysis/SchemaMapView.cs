@@ -16,7 +16,7 @@ namespace LeanSQL.Views.Analysis;
 /// <see cref="MapPlan"/> calculates it, not on the UI thread (the tab shows only the latest request). The side panel is
 /// <see cref="MapSidePanel"/>.
 /// </summary>
-internal sealed class SchemaMapView : Grid, IAnalysisView
+internal sealed class SchemaMapView : Grid
 {
     private readonly AnalysisWindow _host;
     private readonly MapCanvas _canvas = new();

@@ -172,7 +172,6 @@ public partial class SettingsWindow : Window
         App.Settings.AnalysisGuessSamePrefix = GuessSamePrefixBox.IsChecked == true;
         if (NotifyBox.SelectedValue is NotifyMode notify) App.Settings.NotifyWhenDone = notify;
         KeyBindings.Apply(_shortcuts.ToDictionary(p => p.Key, p => (IReadOnlyList<Shortcut>)p.Value)); // also saves the settings
-        App.Settings.Save();
         if (deleteRuns) ClearHistory(); // after the save: a run that ends now does not write the file again
         DialogResult = true;
     }

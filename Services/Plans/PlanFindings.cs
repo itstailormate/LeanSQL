@@ -10,21 +10,21 @@ public static class PlanFindings
         var ops = root.SelfAndDescendants().ToList();
 
         foreach (var op in ops.Where(o => o.CostShare >= 0.4).OrderByDescending(o => o.CostShare))
-            list.Add(new PlanFinding(FindingKind.Cost,
+            list.Add(new PlanFinding(
                 $"{PlanFormat.Pct(op.CostShare)} of the cost is {Describe(op)}{(op.Rows >= 1000 ? $" ({PlanFormat.Rows(op.Rows)} rows)" : "")}.", op, true));
 
         foreach (var op in ops.Where(o => o.Misestimate >= 10).OrderByDescending(o => o.Misestimate).Take(3))
-            list.Add(new PlanFinding(FindingKind.Estimate,
+            list.Add(new PlanFinding(
                 $"Row estimate off by ×{PlanFormat.Number(op.Misestimate ?? 0)} at {Describe(op)} (expected {PlanFormat.Rows(op.EstimatedRows)}, got {PlanFormat.Rows(op.ActualRows ?? 0)}): statistics may be stale.", op, false));
 
         foreach (var op in ops)
             foreach (var warning in op.Warnings)
-                list.Add(new PlanFinding(FindingKind.Warning, $"{Capital(warning)} at {Describe(op)}.", op, false));
+                list.Add(new PlanFinding($"{Capital(warning)} at {Describe(op)}.", op, false));
         foreach (var warning in statement.Warnings)
-            list.Add(new PlanFinding(FindingKind.Warning, Capital(warning) + ".", null, false));
+            list.Add(new PlanFinding(Capital(warning) + ".", null, false));
 
         foreach (var op in ops.Where(o => o.Physical is "Key Lookup" or "RID Lookup" && (o.ActualExecutions ?? 0) >= 1000))
-            list.Add(new PlanFinding(FindingKind.Lookup,
+            list.Add(new PlanFinding(
                 $"{op.Physical} runs {PlanFormat.Number(op.ActualExecutions ?? 0)} times on {op.Object}: an index that includes the columns would avoid it.", op, false));
 
         return list;

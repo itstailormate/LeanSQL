@@ -7,7 +7,7 @@ namespace LeanSQL.Tests;
 public class RunBoardTests
 {
     private static ClientStatistics Stats(double totalMs, RunMode mode = RunMode.Analyzer) =>
-        new(DateTime.Now, mode, 10, 1, 1, 100, 1000, 1, TimeSpan.FromMilliseconds(totalMs), TimeSpan.FromMilliseconds(totalMs / 2));
+        new(DateTime.Now, mode, 10, 1, 1, 1000, 1, TimeSpan.FromMilliseconds(totalMs), TimeSpan.FromMilliseconds(totalMs / 2));
 
     private static readonly IoStatistics SomeIo = new(Array.Empty<TableReads>(), 100, 200, 0, 0);
 
@@ -26,7 +26,7 @@ public class RunBoardTests
         Assert.True(a3.SqlChanged);
 
         var groups = RunBoard.Groups(b);
-        Assert.Equal(b, groups[0].QueryId); // the current query first
+        Assert.Equal("Query 2", groups[0].Name); // the current query first
         Assert.True(groups[0].IsCurrent);
         Assert.Equal(3, groups[1].Runs.Count);
     }

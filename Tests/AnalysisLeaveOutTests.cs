@@ -10,13 +10,13 @@ public class AnalysisLeaveOutTests
     private static AnalysedTable T(int id, string schema) =>
         new(id, schema, "T" + id, "T" + id, 0, 0, 0, [new AnalysedColumn(1, "c", "int", 4, false, false)]);
 
-    private static DatabasePicture Picture() => new("srv", "db",
+    private static DatabasePicture Picture() => new(
         [T(1, "dbo"), T(2, "etl"), T(3, "dbo")],
         [
             new AnalysedForeignKey("FK_1_2", 1, 2, [(1, 1)], false, false, false, false),
             new AnalysedForeignKey("FK_3_1", 3, 1, [(1, 1)], false, false, false, false),
         ],
-        [new AnalysedIndex(2, "IX", [1], false, false, false), new AnalysedIndex(1, "PK", [1], true, true, false)]);
+        [new AnalysedIndex(2, [1], false), new AnalysedIndex(1, [1], true)]);
 
     [Fact]
     public void For_NothingStored_LeavesNothingOut()
@@ -33,12 +33,12 @@ public class AnalysisLeaveOutTests
     }
 
     [Fact]
-    public void Store_ThenFor_RoundTrips_OtherDatabaseKeepsDefault()
+    public void Store_ThenFor_RoundTrips_OtherDatabaseStaysEmpty()
     {
         var s = new AppSettings();
         LeaveOut.Store(s, "srv", "db", ["etl"]);
         Assert.Equal(new[] { "etl" }, LeaveOut.For(s, "srv", "db"));
-        Assert.Equal(LeaveOut.Default, LeaveOut.For(s, "srv", "other"));
+        Assert.Empty(LeaveOut.For(s, "srv", "other"));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class AnalysisLeaveOutTests
         var p = LeaveOut.Apply(Picture(), ["ETL"]);
         Assert.Equal(new[] { 1, 3 }, p.Tables.Select(t => t.ObjectId));
         Assert.Equal("FK_3_1", Assert.Single(p.ForeignKeys).Name);
-        Assert.Equal("PK", Assert.Single(p.Indexes).Name);
+        Assert.True(Assert.Single(p.Indexes).IsPrimaryKey);
     }
 
     [Fact]

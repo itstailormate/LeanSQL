@@ -208,7 +208,6 @@ public static class SmartAssistCheck
     {
         private readonly HashSet<TableReference> _aliasTargets = new(); // the "o" of UPDATE o … FROM dbo.Orders o
         private readonly List<Scope> _scopes = new(); // innermost first
-        private readonly HashSet<ColumnReferenceExpression> _dateparts = new();
 
         public List<NamedTableReference> Tables { get; } = new();
         public List<(ColumnReferenceExpression Column, List<Scope> Scopes)> Columns { get; } = new();
@@ -240,18 +239,9 @@ public static class SmartAssistCheck
             if (!_aliasTargets.Contains(node)) Tables.Add(node);
         }
 
-        // DATEADD(day, …): the parser reads "day" as a column reference.
-        public override void Visit(FunctionCall node)
-        {
-            if (node.FunctionName.Value.ToUpperInvariant() is "DATEADD" or "DATEDIFF" or "DATEDIFF_BIG" or "DATEPART" or "DATENAME"
-                    or "DATETRUNC" or "DATE_BUCKET" &&
-                node.Parameters.Count > 0 && node.Parameters[0] is ColumnReferenceExpression part)
-                _dateparts.Add(part);
-        }
-
         public override void Visit(ColumnReferenceExpression node)
         {
-            if (node.ColumnType != ColumnType.Regular || node.MultiPartIdentifier == null || _dateparts.Contains(node)) return;
+            if (node.ColumnType != ColumnType.Regular || node.MultiPartIdentifier == null) return;
             if (_scopes.Count > 0) Columns.Add((node, _scopes.ToList()));
         }
 

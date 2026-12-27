@@ -77,7 +77,6 @@ public static class ShowPlan
 
         var op = new PlanOperator
         {
-            NodeId = (int?)Whole(relOp, "NodeId") ?? 0,
             Physical = (string?)relOp.Attribute("PhysicalOp") ?? "?",
             Logical = (string?)relOp.Attribute("LogicalOp") ?? "",
             Object = ReadObject(relOp),

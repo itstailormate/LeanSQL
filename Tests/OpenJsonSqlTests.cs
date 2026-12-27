@@ -85,7 +85,7 @@ public class OpenJsonSqlTests
     public void Outer_apply_on_every_level()
     {
         var q = Query(Prompts, Orders);
-        q.KeepEmpty = true;
+        q.Option.IsOn = true;
         var sql = Write(q);
         Assert.Equal(3, sql.Split("OUTER APPLY").Length);
         Assert.DoesNotContain("CROSS APPLY", sql);

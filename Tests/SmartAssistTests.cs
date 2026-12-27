@@ -54,6 +54,8 @@ public class SmartAssistTests
     [InlineData("CREATE TABLE dbo.NewOne (a int); SELECT a FROM dbo.NewOne;")]                       // created in the script
     [InlineData("SELECT name FROM sys.objects;")]                                                    // system views
     [InlineData("SELECT DATEADD(day, 1, Received) AS Later FROM dbo.Parcels ORDER BY Later;")]       // datepart, select alias
+    [InlineData("SELECT DATEDIFF(day, Received, Received), DATEDIFF_BIG(ms, Received, Received), DATENAME(month, Received), DATEPART(year, Received), " +
+                "DATETRUNC(hour, Received), DATE_BUCKET(week, 1, Received) FROM dbo.Parcels;")]
     [InlineData("SELECT d.Name FROM dbo.Departments d WHERE EXISTS (SELECT 1 FROM dbo.Parcels s WHERE s.DepartmentId = d.DepartmentId);")]
     [InlineData("SELECT q.x FROM (SELECT 1 AS x) q;")]                                               // subselect
     [InlineData("SELECT * FROM otherserver.db.dbo.Whatever;")]                                       // linked server

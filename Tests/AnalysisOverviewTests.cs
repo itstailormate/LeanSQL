@@ -13,7 +13,7 @@ public class AnalysisOverviewTests
         params AnalysedColumn[] cols) =>
         new(id, schema, name, OverviewStatsTestHelp.Prefix(name), rows, usedKb * 2, usedKb, cols.Length == 0 ? [C(1)] : cols);
 
-    private static DatabasePicture P(params AnalysedTable[] tables) => new("srv", "db", tables, [], []);
+    private static DatabasePicture P(params AnalysedTable[] tables) => new(tables, [], []);
 
     [Fact]
     public void Stats_EmptyPicture_AllZero()

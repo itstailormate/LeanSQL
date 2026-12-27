@@ -66,8 +66,7 @@ public sealed class AnalysisWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         SetResourceReference(BackgroundProperty, "Lean.AppBg");
         SetResourceReference(ForegroundProperty, "Lean.TextBrush");
-        try { Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/LeanSQL.ico")); }
-        catch (Exception) { /* the window can operate without an icon */ }
+        Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/LeanSQL.ico"));
 
         _overview = new OverviewView(this);
         _map = new SchemaMapView(this);
@@ -275,9 +274,8 @@ public sealed class AnalysisWindow : Window
         _chips.Children.Clear();
         foreach (var schema in _leaveOut)
         {
-            var s = schema;
-            var chip = AnalysisUi.SmallButton($"{s}  ✕", () => SetLeaveOut(_leaveOut.Where(x => !string.Equals(x, s, StringComparison.OrdinalIgnoreCase)).ToList()),
-                $"Bring {s} back");
+            var chip = AnalysisUi.SmallButton($"{schema}  ✕",
+                () => SetLeaveOut(_leaveOut.Where(s => !string.Equals(s, schema, StringComparison.OrdinalIgnoreCase)).ToList()), $"Bring {schema} back");
             chip.Margin = new Thickness(0, 0, 4, 0);
             _chips.Children.Add(chip);
         }
@@ -299,10 +297,9 @@ public sealed class AnalysisWindow : Window
         var menu = new ContextMenu();
         foreach (var schema in _full.Schemas.Where(s => !_leaveOut.Contains(s, StringComparer.OrdinalIgnoreCase)))
         {
-            var s = schema;
-            var count = _full.Tables.Count(t => string.Equals(t.Schema, s, StringComparison.OrdinalIgnoreCase));
-            var item = new MenuItem { Header = AccessKeys.Literal($"{s}  ({count} tables)") };
-            item.Click += (_, _) => SetLeaveOut(_leaveOut.Append(s).ToList());
+            var count = _full.Tables.Count(t => string.Equals(t.Schema, schema, StringComparison.OrdinalIgnoreCase));
+            var item = new MenuItem { Header = AccessKeys.Literal($"{schema}  ({count} tables)") };
+            item.Click += (_, _) => SetLeaveOut(_leaveOut.Append(schema).ToList());
             menu.Items.Add(item);
         }
         if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "Every schema is left out", IsEnabled = false });
@@ -314,9 +311,9 @@ public sealed class AnalysisWindow : Window
     private void ShowExportMenu()
     {
         if (Picture == null) return;
-        IAnalysisView view = _tab == AnalysisTab.Overview ? _overview : _map;
+        var choices = _tab == AnalysisTab.Overview ? _overview.ExportChoices : _map.ExportChoices;
         var menu = new ContextMenu();
-        foreach (var (label, run) in view.ExportChoices)
+        foreach (var (label, run) in choices)
         {
             var item = new MenuItem { Header = label };
             item.Click += (_, _) => run();

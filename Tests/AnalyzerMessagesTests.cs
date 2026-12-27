@@ -39,7 +39,7 @@ public class AnalyzerMessagesTests
     public void Without_statistics_the_messages_do_not_change()
     {
         var messages = new List<MessageLine> { Line("(1 row affected)"), Line("Table 'Orders'. Scan count 1", isError: true) };
-        Assert.True(AnalyzerMessages.TakeStatistics(messages).IsEmpty);
+        Assert.Empty(AnalyzerMessages.TakeStatistics(messages).Tables);
         Assert.Equal(2, messages.Count);
     }
 
@@ -57,8 +57,8 @@ public class AnalyzerMessagesTests
         var run = new[] { Line("(5 rows affected)") };
         var estimate = new[] { Line("Completion time") };
         Assert.Equal(new[] { "(5 rows affected)", AnalyzerMessages.EstimateHeading, "Completion time" },
-            AnalyzerMessages.WithEstimate(run, estimate).Select(m => m.Text));
-        Assert.Same(estimate, AnalyzerMessages.WithEstimate(Array.Empty<MessageLine>(), estimate));
+            AnalyzerMessages.Below(run, AnalyzerMessages.EstimateHeading, estimate).Select(m => m.Text));
+        Assert.Same(estimate, AnalyzerMessages.Below(Array.Empty<MessageLine>(), AnalyzerMessages.EstimateHeading, estimate));
     }
 
     [Fact]

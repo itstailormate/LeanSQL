@@ -35,9 +35,8 @@ public static class CatalogReader
 
         await r.NextResultAsync(ct);
         while (await r.ReadAsync(ct))
-            indexes.Add(new IndexColumnRow(r.GetInt32(0), r.GetInt32(1), r.GetString(2), r.GetByte(3), r.GetInt32(4),
-                r.GetBoolean(5), r.GetBoolean(6), r.GetBoolean(7)));
+            indexes.Add(new IndexColumnRow(r.GetInt32(0), r.GetInt32(1), r.GetByte(2), r.GetInt32(3), r.GetBoolean(4)));
 
-        return PictureBuilder.Build(session.Server, database, columns, sizes, fks, indexes);
+        return PictureBuilder.Build(columns, sizes, fks, indexes);
     }
 }

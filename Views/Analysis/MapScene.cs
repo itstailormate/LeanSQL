@@ -17,7 +17,7 @@ public sealed record MapRow(int ColumnId, string Name, string Marks);
 
 /// <summary>A cubic line from the child (Start, where the crow's foot is) to the parent (End). <see cref="Guess"/> is set
 /// for a guessed link (it also gives the link its label).</summary>
-public sealed record MapLine(int ChildId, int ParentId, Point Start, Point C1, Point C2, Point End, MapLineKind Kind, bool Self,
+public sealed record MapLine(int ChildId, int ParentId, Point Start, Point C1, Point C2, Point End, MapLineKind Kind,
     GuessedLink? Guess)
 {
     public string? Label => Guess is { } g ? $"guessed · {g.Score}%" : null;
@@ -36,7 +36,8 @@ public sealed record MapCaption(string Text, Point At);
 public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapLine> Lines, IReadOnlyList<MapCaption> Captions)
 {
     public const double BoxWidth = 210, HeaderHeight = 26, RowHeight = 18, BoxPadding = 6;
-    private const double Margin = 24, LayerGap = 110, BoxGap = 22, GroupGap = 56, CaptionHeight = 24, NoLinksPerRow = 6;
+    private const double Margin = 24, LayerGap = 110, BoxGap = 22, GroupGap = 56, CaptionHeight = 24;
+    private const int NoLinksPerRow = 6;
 
     public static MapScene Empty { get; } = new(new Size(0, 0), [], [], []);
 
@@ -82,7 +83,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
             var rowHeight = 0.0;
             for (var i = 0; i < layout.NoLinks.Count; i++)
             {
-                var col = i % (int)NoLinksPerRow;
+                var col = i % NoLinksPerRow;
                 if (col == 0 && i > 0) { rowTop += rowHeight + BoxGap; rowHeight = 0; }
                 var x = Margin + col * (BoxWidth + BoxGap);
                 var box = MakeBox(p, layout.NoLinks[i], columns, keys, new Point(x, rowTop));
@@ -106,7 +107,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
             lines.Add(Line(child, g.ChildColumn, parent, g.ParentColumn, MapLineKind.Guessed, g));
         }
 
-        return new MapScene(new Size(right + Margin + 60, Math.Max(y, Margin)), boxes.Values.ToList(), lines, captions);
+        return new MapScene(new Size(right + Margin + 60, y), boxes.Values.ToList(), lines, captions);
     }
 
     /// <summary>(table, column) pairs in a primary key, and in a foreign key as the child.</summary>
@@ -149,7 +150,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
             var x = child.Rect.Right;
             var top = child.Rect.Y + HeaderHeight / 2;
             return new MapLine(child.Id, parent.Id, new Point(x, sy), new Point(x + 44, sy + 10), new Point(x + 44, top - 10), new Point(x, top),
-                kind, true, guess);
+                kind, guess);
         }
 
         Point start, end;
@@ -161,7 +162,7 @@ public sealed record MapScene(Size Size, IReadOnlyList<MapBox> Boxes, IReadOnlyL
         var reach = Math.Max(40, Math.Abs(end.X - start.X) / 2);
         if (d1 == d2) reach = 50 + Math.Abs(end.Y - start.Y) / 8;
         return new MapLine(child.Id, parent.Id, start, new Point(start.X + d1 * reach, start.Y), new Point(end.X + d2 * reach, end.Y), end,
-            kind, false, guess);
+            kind, guess);
     }
 
     public const double MaxPngPixels = 40_000_000, MaxPngSide = 16_000;

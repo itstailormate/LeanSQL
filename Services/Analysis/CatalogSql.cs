@@ -68,7 +68,7 @@ public static class CatalogSql
         JOIN sys.tables r ON r.object_id = fk.referenced_object_id
         WHERE t.is_ms_shipped = 0 AND r.is_ms_shipped = 0;
 
-        SELECT i.object_id, i.index_id, ISNULL(i.name, ''), ic.key_ordinal, ic.column_id, i.is_primary_key, i.is_unique, i.has_filter
+        SELECT i.object_id, i.index_id, ic.key_ordinal, ic.column_id, i.is_primary_key
         FROM sys.indexes i
         JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
         JOIN sys.tables t ON t.object_id = i.object_id

@@ -48,7 +48,7 @@ public static class OpenJsonSql
             }
             // OPENJSON without a WITH list makes a row for each key if the array is one object. Thus, there is always a list.
             if (reads.Count == 0) reads.Add(new Read("Item", "nvarchar(max)", "$", Json: true));
-            sql.Append(q.KeepEmpty ? "\nOUTER APPLY OPENJSON(" : "\nCROSS APPLY OPENJSON(").Append(json).Append(')');
+            sql.Append(q.Option.IsOn ? "\nOUTER APPLY OPENJSON(" : "\nCROSS APPLY OPENJSON(").Append(json).Append(')');
             AppendWith(sql, reads);
             sql.Append(" AS ").Append(aliases[i]);
             if (next != null) json = $"{aliases[i]}.{SqlGenerator.Name(next)}";

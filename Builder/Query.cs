@@ -64,12 +64,7 @@ public sealed class Query
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private QueryBlock Create(BlockRole role, string? name, QueryBlock? parent)
-    {
-        var block = new QueryBlock(this, role, name, parent);
-        block.Changed += (_, _) => NotifyChanged();
-        return block;
-    }
+    private QueryBlock Create(BlockRole role, string? name, QueryBlock? parent) => new(this, role, name, parent);
 
     // ───────────────────────────── blocks ─────────────────────────────
 

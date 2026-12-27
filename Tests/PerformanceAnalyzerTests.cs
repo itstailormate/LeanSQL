@@ -74,9 +74,9 @@ public class PerformanceAnalyzerTests
     public void Finds_the_expensive_operator_the_misestimate_and_the_warning()
     {
         var findings = ShowPlan.Parse(Plan)[0].Findings;
-        Assert.Contains(findings, f => f.Kind == FindingKind.Cost && f.Text.StartsWith("60") && f.Operator!.Physical == "Clustered Index Scan");
-        Assert.Contains(findings, f => f.Kind == FindingKind.Estimate && f.Operator!.Physical == "Hash Match"); // 9,100 compared with 1.6 M
-        Assert.Contains(findings, f => f.Kind == FindingKind.Warning && f.Text.Contains("Spill to tempdb"));
+        Assert.Contains(findings, f => f.Text.StartsWith("60% of the cost") && f.Operator!.Physical == "Clustered Index Scan");
+        Assert.Contains(findings, f => f.Text.StartsWith("Row estimate off") && f.Operator!.Physical == "Hash Match"); // 9,100 compared with 1.6 M
+        Assert.Contains(findings, f => f.Text.Contains("Spill to tempdb"));
     }
 
     [Fact]

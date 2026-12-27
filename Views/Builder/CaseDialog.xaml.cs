@@ -4,8 +4,6 @@ using LeanSQL.Services;
 
 namespace LeanSQL.Views.Builder;
 
-public enum CaseDialogResult { Cancel, Apply, Remove }
-
 /// <summary>
 /// Edits one CASE column: its WHEN parts (each with one or more conditions joined by AND / OR, and a
 /// THEN value), ELSE and the column name. It operates on a copy. The caller applies it.
@@ -15,7 +13,7 @@ public partial class CaseDialog : Window
     private readonly Query _query;
     private readonly QueryBlock _block;
     private readonly CaseExpression _case;
-    private CaseDialogResult _result = CaseDialogResult.Cancel;
+    private EditResult _result = EditResult.Cancel;
 
     private CaseDialog(Query query, QueryBlock block, CaseExpression draft, string? alias, bool canRemove)
     {
@@ -40,13 +38,12 @@ public partial class CaseDialog : Window
     /// Shows the dialog. On Apply, <paramref name="draft"/> contains the edited CASE and <paramref name="alias"/>
     /// contains its name.
     /// </summary>
-    public static CaseDialogResult Show(Window? owner, Query query, QueryBlock block, CaseExpression draft, ref string? alias, bool canRemove)
+    public static EditResult Show(Window? owner, Query query, QueryBlock block, CaseExpression draft, ref string? alias, bool canRemove)
     {
         var dlg = new CaseDialog(query, block, draft, alias, canRemove);
-        if (owner is { IsVisible: true }) dlg.Owner = owner;
-        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dlg.Owner = owner;
         dlg.ShowDialog();
-        if (dlg._result == CaseDialogResult.Apply) alias = dlg.Alias;
+        if (dlg._result == EditResult.Apply) alias = dlg.Alias;
         return dlg._result;
     }
 
@@ -123,13 +120,13 @@ public partial class CaseDialog : Window
             ErrorText.Visibility = Visibility.Visible;
             return;
         }
-        _result = CaseDialogResult.Apply;
+        _result = EditResult.Apply;
         Close();
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        _result = CaseDialogResult.Remove;
+        _result = EditResult.Remove;
         Close();
     }
 }

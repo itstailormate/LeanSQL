@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using LeanSQL.Services;
 
 namespace LeanSQL.Views.Analysis;
 
@@ -85,29 +84,13 @@ internal static class AnalysisUi
     {
         if (kb < 1024) return $"{Count(kb)} KB";
         double v = kb / 1024.0;
-        foreach (var unit in new[] { "MB", "GB", "TB" })
+        foreach (var unit in new[] { "MB", "GB" })
         {
-            if (v < 1024 || unit == "TB") return v.ToString("N1", CultureInfo.CurrentCulture) + " " + unit;
+            if (v < 1024) return v.ToString("N1", CultureInfo.CurrentCulture) + " " + unit;
             v /= 1024;
         }
-        return "";
+        return v.ToString("N1", CultureInfo.CurrentCulture) + " TB";
     }
-}
-
-/// <summary>The functions that the window needs from each of its two tab views.</summary>
-internal interface IAnalysisView
-{
-    /// <summary>
-    /// The picture (after Leave out) changed. Build the view again, and keep the selection and modes if they still
-    /// exist.
-    /// </summary>
-    void ShowPicture();
-
-    /// <summary>The filter box of the window changed.</summary>
-    void ApplyFilter(string text);
-
-    /// <summary>The selections of the Export ▾ menu for this tab.</summary>
-    IReadOnlyList<(string Label, Action Run)> ExportChoices { get; }
 }
 
 /// <summary>

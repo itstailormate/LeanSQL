@@ -85,9 +85,9 @@ public partial class UseInQueryWindow : Window
         AddButton.Content = new TextBlock { Text = $"Add to {target.Title}" }; // a plain text can lose an underscore
         CloseText.Text = $"Close {source.Title} after adding";
         (UnionTarget.Text, UnionSource.Text) = (target.Title, source.Title);
-        CloseBox.IsEnabled = !source.Tab!.IsRunning;
-        CloseBox.ToolTip = source.Tab.IsRunning ? "It is still running." : "“Take it out” opens it again.";
-        if (source.Tab.IsRunning) CloseBox.IsChecked = false;
+        CloseBox.IsEnabled = !source.Tab!.Results.IsRunning;
+        CloseBox.ToolTip = source.Tab.Results.IsRunning ? "It is still running." : "“Take it out” opens it again.";
+        if (source.Tab.Results.IsRunning) CloseBox.IsChecked = false;
 
         var blocks = QueryMerge.TargetsIn(target.Query).Select(b => new TargetBlock(b, target.Query.Label(b))).ToList();
         BlockList.ItemsSource = blocks;

@@ -171,7 +171,7 @@ public class FormattingTests
     public void An_empty_sql_condition_keeps_the_sql_valid()
     {
         var q = new Query();
-        var t = new BuilderTable { Database = "Shop", Schema = "dbo", Name = "Orders", Alias = "o", Columns = Catalog["dbo.Orders"] };
+        var t = new BuilderTable { Database = "Shop", Schema = "dbo", Name = "Orders", Alias = "o", OwnColumns = SourceColumns.All(Catalog["dbo.Orders"]) };
         q.Parts[0].Tables.Add(t);
         q.Parts[0].Filters.Add(new SqlCondition { Sql = "  " });
         Assert.Contains("WHERE 1 = 1", Flat(SqlGenerator.Generate(q)));

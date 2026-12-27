@@ -6,7 +6,6 @@ namespace LeanSQL.Builder;
 /// </summary>
 public sealed class QueryCopy
 {
-    private readonly Query _to;
     private readonly HashSet<string> _takenNames; // of the subselects that the target has
     private readonly Dictionary<QueryBlock, QueryBlock> _blocks = new();
     private readonly Dictionary<BuilderTable, BuilderTable> _tables = new();
@@ -14,12 +13,12 @@ public sealed class QueryCopy
 
     private QueryCopy(Query to)
     {
-        _to = to;
+        Query = to;
         _takenNames = to.AllBlocks().Where(b => b.Role == BlockRole.Subquery).Select(b => b.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The copy.</summary>
-    public Query Query => _to;
+    public Query Query { get; }
 
     /// <summary>The block of the copy for a block of the original.</summary>
     public QueryBlock BlockOf(QueryBlock original) => _blocks[original];
@@ -49,20 +48,12 @@ public sealed class QueryCopy
     }
 
     /// <summary>
-    /// Adds the first part of <paramref name="from"/> to a different query as a CTE, with the CTEs that it reads before it. The
-    /// variables, the ORDER BY and the text after it do not come along. The names must be free.
+    /// Adds the first part of <paramref name="from"/> to a different query, with the CTEs that it reads. The variables, the ORDER BY
+    /// and the text after it do not come along. The names must be free.
     /// </summary>
+    /// <param name="newBlock">Makes the block that gets the first part: a CTE, a subselect or a part.</param>
     /// <param name="position">The position of the first new CTE in the list of CTEs.</param>
-    internal static QueryBlock AddAsCte(Query from, Query to, string name, int position) => AddMain(from, to, to.AddCte, name, position);
-
-    /// <summary>The same as <see cref="AddAsCte"/>, but the first part becomes a subselect of <paramref name="parent"/>.</summary>
-    internal static QueryBlock AddAsSubselect(Query from, Query to, QueryBlock parent, string name, int position) =>
-        AddMain(from, to, () => to.NewSubquery(parent), name, position);
-
-    /// <summary>The same as <see cref="AddAsCte"/>, but the first part becomes the last part of the result.</summary>
-    internal static QueryBlock AddAsPart(Query from, Query to) => AddMain(from, to, to.AddPart, name: null, to.Ctes.Count);
-
-    private static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string? name, int position)
+    internal static QueryBlock AddMain(Query from, Query to, Func<QueryBlock> newBlock, string? name, int position)
     {
         var before = to.Ctes.Count;
         to.SkipSubselectNamesOf(from);
@@ -115,7 +106,7 @@ public sealed class QueryCopy
 
     private void AddCtes(IReadOnlyList<QueryBlock> ctes)
     {
-        foreach (var cte in ctes) _blocks[cte] = _to.AddCte();
+        foreach (var cte in ctes) _blocks[cte] = Query.AddCte();
         foreach (var cte in ctes) AddBlock(cte, _blocks[cte]);
     }
 
@@ -128,7 +119,7 @@ public sealed class QueryCopy
         _blocks[from] = to;
         // A part has no name. A subselect keeps its new name if the target already has one with the old name.
         if (from.Name is { } name && to.Role != BlockRole.Part && !(to.Role == BlockRole.Subquery && _takenNames.Contains(name))) to.Name = name;
-        foreach (var sub in from.Subqueries()) AddBlock(sub, _to.NewSubquery(to));
+        foreach (var sub in from.Subqueries()) AddBlock(sub, Query.NewSubquery(to));
         foreach (var table in from.Tables)
         {
             _tables[table] = table.CopyReading(table.Block is { } own ? _blocks[own] : null);

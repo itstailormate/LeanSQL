@@ -67,7 +67,7 @@ internal sealed class JsonKey(string name, JsonKey? parent)
     {
         if (parent == null) return item;
         if (parent.Find(item) is not { } owner || owner.ValueKind != JsonValueKind.Object) return null;
-        return owner.TryGetProperty(name, out var value) ? value : (JsonElement?)null;
+        return owner.TryGetProperty(name, out var value) ? value : null;
     }
 
     private static bool HasKeys(JsonElement value) => value.ValueKind == JsonValueKind.Object && value.EnumerateObject().Any();

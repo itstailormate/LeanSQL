@@ -77,8 +77,8 @@ public readonly record struct Shortcut(Key Key, ModifierKeys Modifiers)
     {
         foreach (var (k, name) in Names)
             if (k == key) return name;
-        if (key is >= Key.D0 and <= Key.D9) return ((int)(key - Key.D0)).ToString(CultureInfo.InvariantCulture);
-        if (key is >= Key.NumPad0 and <= Key.NumPad9) return "Num " + (int)(key - Key.NumPad0);
+        if (key is >= Key.D0 and <= Key.D9) return (key - Key.D0).ToString(CultureInfo.InvariantCulture);
+        if (key is >= Key.NumPad0 and <= Key.NumPad9) return "Num " + (key - Key.NumPad0);
         return key.ToString();
     }
 

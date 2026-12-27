@@ -2,8 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit;
-using ICSharpCode.AvalonEdit.Document;
-
 using LeanSQL.Services;
 
 namespace LeanSQL.Views.Editing;
@@ -36,12 +34,11 @@ public static class EditorMenu
         var selection = editor.SelectionLength > 0;
         var writable = !editor.IsReadOnly;
 
-        MenuItem Add(string header, string? gesture, bool enabled, Action action)
+        void Add(string header, string gesture, bool enabled, Action action)
         {
-            var item = new MenuItem { Header = header, InputGestureText = gesture ?? "", IsEnabled = enabled };
+            var item = new MenuItem { Header = header, InputGestureText = gesture, IsEnabled = enabled };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
-            return item;
         }
         void Command(string header, string gesture, ICommand command, bool enabled) =>
             menu.Items.Add(new MenuItem { Header = header, InputGestureText = gesture, Command = command, CommandTarget = editor.TextArea, IsEnabled = enabled });

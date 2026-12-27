@@ -104,7 +104,7 @@ public sealed class ConnectionProfile
         if (s.EndsWith(",1433")) s = s[..^5];
         var slash = s.IndexOf('\\');
         var (host, instance) = slash < 0 ? (s, "") : (s[..slash], s[slash..]);
-        if (host is "." or "(local)" or "127.0.0.1" or "::1" or "(localdb)") host = host == "(localdb)" ? host : "localhost";
+        if (host is "." or "(local)" or "127.0.0.1" or "::1") host = "localhost";
         return host + instance;
     }
 

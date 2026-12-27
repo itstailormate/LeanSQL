@@ -36,15 +36,13 @@ public partial class MainWindow : Window
         InitOrganizer();
         InitRecovery();
         var events = new Subscriptions()
-            .OnShortcutsChanged(OnShortcutsChanged)
+            .OnShortcutsChanged((_, _) => ShowShortcuts())
             .OnThemeChanged((_, _) => SyncThemeSwitch())
             .OnCatalogChanged((_, _) => RefreshOrganizerStates()) // a refresh or a DROP can make an item "not found"
             .OnSettingsSaved((_, _) => UpdateFilterRow())
             .OnSettingsSaved((_, _) => SaveRecoveryCopy()); // the user can switch the history on or off
         Closed += (_, _) => events.Dispose();
     }
-
-    private void OnShortcutsChanged(object? sender, EventArgs e) => ShowShortcuts();
 
     private IDocumentTab? ActiveDocument => (Tabs.SelectedItem as TabItem)?.Content as IDocumentTab;
     private QueryTab? ActiveTab => ActiveDocument as QueryTab;
@@ -587,33 +585,28 @@ public partial class MainWindow : Window
             : Bullets($"These files aren't UTF-8. LeanSQL read them with code page {page}. Save writes them as UTF-8.", names)!);
     }
 
-    /// <summary>
-    /// The commands of the window, by their shortcuts (you can change them). Editor and grid commands are in those
-    /// classes.
-    /// </summary>
+    /// <summary>The commands of the window. The editor and the grids have their own commands.</summary>
     private Dictionary<AppCommand, Action> WindowCommands()
     {
-        var commands = OtherWindowCommands();
+        var commands = new Dictionary<AppCommand, Action>
+        {
+            [AppCommand.ExecuteBlock] = () => (ActiveDocument as QueryBuilderTab)?.ExecuteBlock(),
+            [AppCommand.Cancel] = () => ActiveRunnable?.Results.Cancel(),
+            [AppCommand.ToggleResults] = () => ActiveRunnable?.ToggleResults(),
+            [AppCommand.NewQuery] = NewQuery,
+            [AppCommand.NewConnection] = () => Connect(),
+            [AppCommand.NewVisualQuery] = () => NewBuilder_Click(this, new RoutedEventArgs()),
+            [AppCommand.OpenInVisualQuery] = () => OpenInBuilder_Click(this, new RoutedEventArgs()),
+            [AppCommand.OpenFile] = OpenFiles,
+            [AppCommand.Save] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: false),
+            [AppCommand.SaveAs] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: true),
+            [AppCommand.CloseTab] = () => { if (Tabs.SelectedItem is TabItem item) CloseTab(item); },
+            [AppCommand.History] = ShowHistory,
+            [AppCommand.Documentation] = () => OpenDocumentation()
+        };
         foreach (var choice in RunModes.Choices) commands[choice.Command] = () => _ = ActiveRunnable?.ExecuteAsync(choice.Mode);
         return commands;
     }
-
-    private Dictionary<AppCommand, Action> OtherWindowCommands() => new()
-    {
-        [AppCommand.ExecuteBlock] = () => (ActiveDocument as QueryBuilderTab)?.ExecuteBlock(),
-        [AppCommand.Cancel] = () => ActiveRunnable?.Results.Cancel(),
-        [AppCommand.ToggleResults] = () => ActiveRunnable?.ToggleResults(),
-        [AppCommand.NewQuery] = NewQuery,
-        [AppCommand.NewConnection] = () => Connect(),
-        [AppCommand.NewVisualQuery] = () => NewBuilder_Click(this, new RoutedEventArgs()),
-        [AppCommand.OpenInVisualQuery] = () => OpenInBuilder_Click(this, new RoutedEventArgs()),
-        [AppCommand.OpenFile] = OpenFiles,
-        [AppCommand.Save] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: false),
-        [AppCommand.SaveAs] = () => (ActiveDocument as ISavableTab)?.Save(saveAs: true),
-        [AppCommand.CloseTab] = () => { if (Tabs.SelectedItem is TabItem item) CloseTab(item); },
-        [AppCommand.History] = ShowHistory,
-        [AppCommand.Documentation] = () => OpenDocumentation()
-    };
 
     private Dictionary<AppCommand, Action>? _windowCommands;
 

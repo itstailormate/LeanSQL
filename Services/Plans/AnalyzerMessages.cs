@@ -30,10 +30,6 @@ public static class AnalyzerMessages
         return io;
     }
 
-    /// <summary>The messages of an estimated plan, below the messages of the last run (if there are any).</summary>
-    public static IReadOnlyList<MessageLine> WithEstimate(IReadOnlyList<MessageLine> lastRun, IReadOnlyList<MessageLine> estimate) =>
-        Below(lastRun, EstimateHeading, estimate);
-
     /// <summary>The line above the messages of a block that ran alone.</summary>
     public static string AloneHeading(string name) => $"── {name} only ──";
 

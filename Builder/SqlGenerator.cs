@@ -113,14 +113,7 @@ public static partial class SqlGenerator
     }
 
     /// <summary>"SELECT [DISTINCT] [TOP (n)] columns".</summary>
-    public static string SelectText(Query q, QueryBlock b)
-    {
-        var sb = new StringBuilder("SELECT ");
-        if (b.Distinct) sb.Append("DISTINCT ");
-        sb.Append(TopText(q, b));
-        sb.Append(SelectList(q, b));
-        return sb.ToString();
-    }
+    public static string SelectText(Query q, QueryBlock b) => $"SELECT {(b.Distinct ? "DISTINCT " : "")}{TopText(q, b)}{SelectList(q, b)}";
 
     private static string TopText(Query q, QueryBlock b)
     {

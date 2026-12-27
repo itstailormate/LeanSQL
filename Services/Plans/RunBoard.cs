@@ -33,7 +33,7 @@ public sealed class BoardRun
 }
 
 /// <summary>The runs of a query on the board, as the Client statistics tab shows them (oldest → newest).</summary>
-public sealed record BoardGroup(int QueryId, string Name, bool IsCurrent, bool IsClosed, IReadOnlyList<BoardRun> Runs);
+public sealed record BoardGroup(string Name, bool IsCurrent, bool IsClosed, IReadOnlyList<BoardRun> Runs);
 
 /// <summary>
 /// The Client statistics board: Performance Analyzer runs from all tabs, for the session (not saved). Each tab
@@ -46,87 +46,69 @@ public static class RunBoard
     private static readonly List<BoardRun> Runs = new();
     private static readonly HashSet<int> Closed = new();
     private static readonly Dictionary<int, int> LastNumber = new(); // the numbers continue when runs go off the board
-    private static readonly object Gate = new();
     private static int _nextQueryId;
 
-    /// <summary>A run was added or removed, a query closed, or the board was reset. This occurs on the thread of the caller.</summary>
+    /// <summary>A run was added or removed, a query closed, or the board was reset. Use the board only on the UI thread.</summary>
     public static event EventHandler? Changed;
 
     /// <summary>An ID for a new query (a results panel). The board groups the runs of the query under it.</summary>
-    public static int NewQueryId() => Interlocked.Increment(ref _nextQueryId);
+    public static int NewQueryId() => ++_nextQueryId;
 
     public static BoardRun Add(int queryId, string queryName, string sql, ClientStatistics stats, IoStatistics? io)
     {
-        BoardRun run;
-        lock (Gate)
+        var previous = Runs.LastOrDefault(r => r.QueryId == queryId);
+        var key = Squash(sql);
+        var number = LastNumber.GetValueOrDefault(queryId) + 1;
+        LastNumber[queryId] = number;
+        var run = new BoardRun
         {
-            var previous = Runs.LastOrDefault(r => r.QueryId == queryId);
-            var key = Squash(sql);
-            var number = (LastNumber.TryGetValue(queryId, out var n) ? n : 0) + 1;
-            LastNumber[queryId] = number;
-            run = new BoardRun
-            {
-                QueryId = queryId,
-                QueryName = queryName,
-                Number = number,
-                Sql = sql,
-                SqlKey = key,
-                SqlChanged = previous != null && previous.SqlKey != key,
-                Stats = stats,
-                Io = io
-            };
-            Runs.Add(run);
-            if (Runs.Count > Capacity) Runs.RemoveAt(0);
-        }
+            QueryId = queryId,
+            QueryName = queryName,
+            Number = number,
+            Sql = sql,
+            SqlKey = key,
+            SqlChanged = previous != null && previous.SqlKey != key,
+            Stats = stats,
+            Io = io
+        };
+        Runs.Add(run);
+        if (Runs.Count > Capacity) Runs.RemoveAt(0);
         Changed?.Invoke(null, EventArgs.Empty);
         return run;
     }
 
     public static void Remove(BoardRun run)
     {
-        lock (Gate) Runs.Remove(run);
+        Runs.Remove(run);
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>The tab of the query closed. Its runs stay, with the label "(closed)".</summary>
     public static void QueryClosed(int queryId)
     {
-        lock (Gate)
-        {
-            // The board must keep only queries with runs on the board. Reset removes them.
-            if (!Runs.Any(r => r.QueryId == queryId)) return;
-            Closed.Add(queryId);
-        }
+        // The board must keep only queries with runs on the board. Reset removes them.
+        if (!Runs.Any(r => r.QueryId == queryId)) return;
+        Closed.Add(queryId);
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
     public static void Reset()
     {
-        lock (Gate)
-        {
-            Runs.Clear();
-            LastNumber.Clear();
-            Closed.Clear();
-        }
+        Runs.Clear();
+        LastNumber.Clear();
+        Closed.Clear();
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>The board by query: the current query first, then the other queries by their latest run.</summary>
-    public static List<BoardGroup> Groups(int currentQueryId)
-    {
-        lock (Gate)
-        {
-            return Runs.GroupBy(r => r.QueryId)
-                .Select(g => new BoardGroup(g.Key, g.Last().QueryName, g.Key == currentQueryId, Closed.Contains(g.Key), g.ToList()))
-                .OrderByDescending(g => g.IsCurrent)
-                .ThenByDescending(g => g.Runs[^1].Stats.At)
-                .ToList();
-        }
-    }
+    public static List<BoardGroup> Groups(int currentQueryId) =>
+        Runs.GroupBy(r => r.QueryId)
+            .Select(g => new BoardGroup(g.Last().QueryName, g.Key == currentQueryId, Closed.Contains(g.Key), g.ToList()))
+            .OrderByDescending(g => g.IsCurrent)
+            .ThenByDescending(g => g.Runs[^1].Stats.At)
+            .ToList();
 
-    /// <summary>True if the SQL is the same. Whitespace differences are ignored (a new indent is not an edit).</summary>
-    public static bool SameSql(string a, string b) => Squash(a) == Squash(b);
-
+    /// <summary>The SQL with single spaces. A new indent is not an edit.</summary>
     internal static string Squash(string sql) => string.Join(" ", sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }
 

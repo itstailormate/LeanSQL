@@ -68,7 +68,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock x:Name="PermissionsHeading" Text="EFFECTIVE PERMISSIONS" Style="{StaticResource Heading}" />
+                <TextBlock Text="EFFECTIVE PERMISSIONS" Style="{StaticResource Heading}" />
                 <DataGrid x:Name="PermissionsGrid" Style="{StaticResource ResultGrid}" HeadersVisibility="Column" RowHeaderWidth="0"
                           FontFamily="Segoe UI" SelectionUnit="FullRow" MaxHeight="520" AutoGenerateColumns="False">
                     <DataGrid.Columns>

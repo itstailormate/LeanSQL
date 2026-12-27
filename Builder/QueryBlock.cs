@@ -104,9 +104,7 @@ public sealed class QueryBlock
     internal bool IsIn(QueryBlock container) => this == container || Parent?.IsIn(container) == true;
 
     /// <summary>Something changed. The canvas and the SQL panel update.</summary>
-    public event EventHandler? Changed;
-
-    public void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    public void NotifyChanged() => _query.NotifyChanged();
 
     public IEnumerable<ColumnRef> AllColumns() =>
         Tables.SelectMany(t => t.Columns.Select(c => new ColumnRef(t, c.Name)));

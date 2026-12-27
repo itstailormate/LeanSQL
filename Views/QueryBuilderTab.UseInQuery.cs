@@ -28,8 +28,6 @@ public partial class QueryBuilderTab
     /// <summary>The block on the canvas.</summary>
     public QueryBlock OpenBlock => _block;
 
-    public bool IsRunning => Results.IsRunning;
-
     private void UseInQuery_Click(object sender, RoutedEventArgs e) => UseInQueryRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Shows a merged query, and a bar to take the addition out.</summary>

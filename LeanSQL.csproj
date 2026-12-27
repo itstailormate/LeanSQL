@@ -10,9 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LeanSQL</RootNamespace>
     <AssemblyName>LeanSQL</AssemblyName>
-    <Version>1.19.21</Version>
-    <!-- WPF still marks Application.ThemeMode (the built-in Fluent dark theme) as experimental. -->
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <Version>1.19.22</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- Do not look inside Tests\ when you build the app. Its bin and obj folders contain thousands of files. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>
@@ -40,12 +38,6 @@
   <!-- The test project is in Tests\. It builds separately (use dotnet test in that folder). -->
   <ItemGroup>
     <InternalsVisibleTo Include="LeanSQL.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="Tests\**" />
-    <None Remove="Tests\**" />
-    <Page Remove="Tests\**" />
   </ItemGroup>
 
   <ItemGroup>

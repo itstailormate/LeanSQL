@@ -27,7 +27,7 @@ public sealed class TableBox : Border
     private readonly Dictionary<string, (Border Row, CheckBox Check, Border Badge)> _rowFor = new();
     private string _columnSignature = "";
     private readonly TextBlock _aliasText = new();
-    private Border? _header;
+    private readonly Border _header;
     private readonly Button _compactButton;
     private Point? _dragOffset;
     private Point _pressPoint;
@@ -99,9 +99,9 @@ public sealed class TableBox : Border
         _scroller.PreviewDragOver += AutoScrollWhileDragging;
 
         var panel = new DockPanel();
-        var header = BuildHeader();
-        DockPanel.SetDock(header, Dock.Top);
-        panel.Children.Add(header);
+        _header = BuildHeader();
+        DockPanel.SetDock(_header, Dock.Top);
+        panel.Children.Add(_header);
         panel.Children.Add(_scroller);
         Child = panel;
         BuildRows();
@@ -109,7 +109,7 @@ public sealed class TableBox : Border
 
     // ───────────────────────────── header (move, menu) ─────────────────────────────
 
-    private FrameworkElement BuildHeader()
+    private Border BuildHeader()
     {
         var close = HeaderButton("✕", "Remove from the query");
         close.Click += (_, _) => RemoveRequested?.Invoke(this, EventArgs.Empty);
@@ -130,7 +130,7 @@ public sealed class TableBox : Border
         _aliasText.VerticalAlignment = VerticalAlignment.Center;
         _aliasText.SetResourceReference(TextBlock.ForegroundProperty, "Lean.AccentBrush");
 
-        var dock = new DockPanel { LastChildFill = true };
+        var dock = new DockPanel();
         foreach (var right in new UIElement[] { close, _compactButton, _aliasText })
         {
             DockPanel.SetDock(right, Dock.Right);
@@ -150,7 +150,6 @@ public sealed class TableBox : Border
             Child = dock,
             ContextMenu = BuildMenu()
         };
-        _header = header;
         header.SetResourceReference(BackgroundProperty, Table.Kind == SourceKind.Cte ? "Lean.CteBg" : "Lean.RaisedBg");
         header.SetResourceReference(BorderBrushProperty, "Lean.LineStrongBrush");
 
@@ -183,7 +182,6 @@ public sealed class TableBox : Border
             header.ReleaseMouseCapture();
         };
 
-        RefreshState();
         return header;
     }
 
@@ -387,7 +385,7 @@ public sealed class TableBox : Border
             Visibility = Visibility.Collapsed
         };
 
-        var dock = new DockPanel { LastChildFill = true };
+        var dock = new DockPanel();
         DockPanel.SetDock(check, Dock.Left);
         DockPanel.SetDock(type, Dock.Right);
         DockPanel.SetDock(badge, Dock.Right);
@@ -496,7 +494,7 @@ public sealed class TableBox : Border
     public void RefreshState()
     {
         _aliasText.Text = Table.Alias;
-        if (_header != null) _header.ToolTip = HeaderToolTip();
+        _header.ToolTip = HeaderToolTip();
         var grouped = _block.IsGrouped;
         foreach (var (column, (row, check, badge)) in _rowFor)
         {

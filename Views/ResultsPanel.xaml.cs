@@ -48,7 +48,7 @@ public partial class ResultsPanel : UserControl, IDisposable
         _statsView = new ClientStatsView(_queryId);
         SetUpPerformance();
         ShowShortcuts();
-        _events.OnShortcutsChanged(OnShortcutsChanged);
+        _events.OnShortcutsChanged((_, _) => ShowShortcuts());
         _settleTimer.Tick += (_, _) =>
         {
             _settleTimer.Stop();
@@ -362,8 +362,6 @@ public partial class ResultsPanel : UserControl, IDisposable
     }
 
     // ───────────────────────────── shortcuts and close ─────────────────────────────
-
-    private void OnShortcutsChanged(object? sender, EventArgs e) => ShowShortcuts();
 
     private void ShowShortcuts() => CopyWithHeadersButton.ToolTip =
         KeyBindings.Tip("Copies the selected cells (or the whole result) with column names; shortcut in the grid", AppCommand.CopyWithHeaders);

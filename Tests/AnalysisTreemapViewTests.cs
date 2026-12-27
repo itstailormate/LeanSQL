@@ -11,7 +11,7 @@ namespace LeanSQL.Tests;
 /// </summary>
 public class AnalysisTreemapViewTests
 {
-    private static DatabasePicture Picture() => new("srv", "db",
+    private static DatabasePicture Picture() => new(
     [
         new AnalysedTable(1, "dbo", "Big", "Big", 10, 0, 6000, [new AnalysedColumn(1, "Id", "int", 4, false, true)]),
         new AnalysedTable(2, "dbo", "Small", "Small", 10, 0, 2000, [new AnalysedColumn(1, "Id", "int", 4, false, true)]),

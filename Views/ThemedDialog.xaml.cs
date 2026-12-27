@@ -25,16 +25,15 @@ public partial class ThemedDialog : Window
         Message.Text = message;
         Message.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
 
-        var (glyph, background, foreground) = kind switch
+        var (glyph, background) = kind switch
         {
-            DialogKind.Error => ("!", "Lean.ErrorBrush", "Lean.OnAccentBrush"),
-            DialogKind.Warning => ("!", "Lean.BusyBrush", "Lean.OnAccentBrush"),
-            DialogKind.Info => ("i", "Lean.AccentBrush", "Lean.OnAccentBrush"),
-            _ => ("?", "Lean.AccentBrush", "Lean.OnAccentBrush")
+            DialogKind.Error => ("!", "Lean.ErrorBrush"),
+            DialogKind.Warning => ("!", "Lean.BusyBrush"),
+            DialogKind.Info => ("i", "Lean.AccentBrush"),
+            _ => ("?", "Lean.AccentBrush")
         };
         BadgeGlyph.Text = glyph;
         Badge.SetResourceReference(Border.BackgroundProperty, background);
-        BadgeGlyph.SetResourceReference(TextBlock.ForegroundProperty, foreground);
     }
 
     /// <summary>The buttons go from left to right. The primary button is last (right) and answers Enter.</summary>

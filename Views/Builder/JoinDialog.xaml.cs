@@ -1,20 +1,19 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
 using LeanSQL.Builder;
 using LeanSQL.Services;
 using Condition = LeanSQL.Builder.Condition; // not System.Windows.Condition
 
 namespace LeanSQL.Views.Builder;
 
-public enum JoinDialogResult { Cancel, Apply, Remove }
+/// <summary>What the user selected in the JOIN dialog or in the CASE dialog.</summary>
+public enum EditResult { Cancel, Apply, Remove }
 
 /// <summary>Edits one join: its type and its conditions. It operates on a copy. The caller applies it.</summary>
 public partial class JoinDialog : Window
 {
     private readonly Query _query;
     private readonly Join _join;
-    private JoinDialogResult _result = JoinDialogResult.Cancel;
+    private EditResult _result = EditResult.Cancel;
 
     private JoinDialog(Query query, Join join, bool canRemove)
     {
@@ -40,11 +39,10 @@ public partial class JoinDialog : Window
     }
 
     /// <summary>Shows the dialog. On Apply, <paramref name="join"/> contains the edited join.</summary>
-    public static JoinDialogResult Show(Window? owner, Query query, Join join, bool canRemove)
+    public static EditResult Show(Window? owner, Query query, Join join, bool canRemove)
     {
         var dlg = new JoinDialog(query, join, canRemove);
-        if (owner is { IsVisible: true }) dlg.Owner = owner;
-        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dlg.Owner = owner;
         dlg.ShowDialog();
         return dlg._result;
     }
@@ -137,13 +135,13 @@ public partial class JoinDialog : Window
             ErrorText.Visibility = Visibility.Visible;
             return;
         }
-        _result = JoinDialogResult.Apply;
+        _result = EditResult.Apply;
         Close();
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        _result = JoinDialogResult.Remove;
+        _result = EditResult.Remove;
         Close();
     }
 }

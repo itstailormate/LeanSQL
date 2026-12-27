@@ -85,8 +85,7 @@ public sealed class AppSettings
     public Dictionary<string, List<string>>? KeyBindings { get; set; }
 
     /// <summary>
-    /// Database analysis: the schemas that are left out, by "server|database" (refer to Analysis.LeaveOut.Key). If
-    /// missing, the defaults apply.
+    /// Database analysis: the schemas that are left out, by "server|database" (refer to Analysis.LeaveOut.Key).
     /// </summary>
     public Dictionary<string, List<string>>? AnalysisLeaveOut { get; set; }
 

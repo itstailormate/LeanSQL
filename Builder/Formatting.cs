@@ -111,7 +111,7 @@ public static class Formatting
         _ => UnitName(step.Unit)
     };
 
-    public static string UnitName(TimeUnit unit) => unit.ToString().ToUpperInvariant();
+    private static string UnitName(TimeUnit unit) => unit.ToString().ToUpperInvariant();
 
     /// <summary>The time steps that the dropdown shows.</summary>
     public static IReadOnlyList<(TimeUnit Unit, string Text)> Units { get; } = new (TimeUnit, string)[]

@@ -42,7 +42,8 @@ public class TypedValueTests
     [Fact]
     public void An_in_list_can_contain_a_function_call()
     {
-        var table = new BuilderTable { Name = "Orders", Alias = "o", Columns = new BuilderColumn[] { new() { Name = "Id", Type = "int" } } };
+        var columns = SourceColumns.All(new BuilderColumn[] { new() { Name = "Id", Type = "int" } });
+        var table = new BuilderTable { Name = "Orders", Alias = "o", OwnColumns = columns };
         var condition = new ColumnCondition { Left = new ColumnRef(table, "Id"), Op = CompareOp.In, Value = "=ISNULL(o.A, o.B), 2" };
         Assert.Equal("o.Id IN (ISNULL(o.A, o.B), 2)", SqlGenerator.ConditionText(new Query(), condition));
     }
