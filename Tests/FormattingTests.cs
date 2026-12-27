@@ -1,15 +1,13 @@
-using System.Text.RegularExpressions;
 using LeanSQL.Builder;
-using LeanSQL.Builder.Import;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
+using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
 
 /// <summary>Formatting steps: the SQL that they write, and how the import maps SQL back into them.</summary>
 public class FormattingTests
 {
-    private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
-
     [Theory]
     [InlineData(TimeUnit.Year, "DATEPART(YEAR, x)")]
     [InlineData(TimeUnit.Week, "DATEPART(ISO_WEEK, x)")]
@@ -45,32 +43,15 @@ public class FormattingTests
 
     // ───────────────────────────── import ─────────────────────────────
 
-    private static readonly Dictionary<string, IReadOnlyList<BuilderColumn>> Catalog = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
-        ["dbo.Orders"] = new BuilderColumn[]
-        {
-            new() { Name = "Id", Type = "int", IsPrimaryKey = true }, new() { Name = "Total", Type = "decimal(18,2)" },
-            new() { Name = "Created", Type = "datetime2" }, new() { Name = "Tags", Type = "nvarchar(200)" }
-        },
-        ["dbo.Customers"] = new BuilderColumn[] { new() { Name = "Id", Type = "int", IsPrimaryKey = true }, new() { Name = "Name", Type = "nvarchar(50)" } }
-    };
+        ["dbo.Orders"] = new[] { Col("Id", key: true), Col("Total", "decimal(18,2)"), Col("Created", "datetime2"), Col("Tags", "nvarchar(200)") },
+        ["dbo.Customers"] = new[] { Col("Id", key: true), Col("Name", "nvarchar(50)") }
+    });
 
-    private static Task<IReadOnlyList<BuilderColumn>?> Columns(string database, string schema, string table) =>
-        Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null);
-
-    /// <summary>
-    /// Imports the SQL, checks the generated SQL, imports it again without a change, and returns the first output
-    /// column.
-    /// </summary>
-    private static async Task<OutputColumn> RoundTrip(string select, string expected)
-    {
-        var result = await SqlImport.ImportAsync(select, "Shop", Columns);
-        var generated = SqlGenerator.Generate(result.Query);
-        Assert.Equal(Flat(expected), Flat(generated));
-        var again = await SqlImport.ImportAsync(generated, "Shop", Columns);
-        Assert.Equal(generated, SqlGenerator.Generate(again.Query));
-        return result.Query.Parts[0].Outputs[0];
-    }
+    /// <summary>The round trip of <see cref="ImportCheck.RoundTrip"/>. Returns the first output column.</summary>
+    private static async Task<OutputColumn> RoundTrip(string select, string expected) =>
+        (await Check.RoundTrip(select, expected)).Query.Parts[0].Outputs[0];
 
     [Fact]
     public async Task Convert_with_style_becomes_a_step()
@@ -127,10 +108,8 @@ public class FormattingTests
     [Fact]
     public async Task Formatting_inside_an_aggregate_and_in_the_group_by()
     {
-        var result = await SqlImport.ImportAsync(
-            "SELECT YEAR(o.Created) AS Y, SUM(COALESCE(o.Total, 0)) AS Revenue FROM dbo.Orders o GROUP BY YEAR(o.Created)",
-            "Shop", Columns);
-        var generated = SqlGenerator.Generate(result.Query);
+        var (result, generated) = await Check.Import(
+            "SELECT YEAR(o.Created) AS Y, SUM(COALESCE(o.Total, 0)) AS Revenue FROM dbo.Orders o GROUP BY YEAR(o.Created)");
         Assert.Equal(Flat("""
             SELECT DATEPART(YEAR, o.Created) AS Y, SUM(COALESCE(o.Total, 0)) AS Revenue
             FROM dbo.Orders AS o
@@ -144,34 +123,31 @@ public class FormattingTests
     [Fact]
     public async Task A_join_comparing_columns_with_collate_stays_a_column_condition()
     {
-        var result = await SqlImport.ImportAsync(
-            "SELECT o.Id FROM dbo.Orders o LEFT JOIN dbo.Customers c ON o.Tags = c.Name COLLATE SQL_Latin1_General_CP1_CI_AS",
-            "Shop", Columns);
-        var generated = SqlGenerator.Generate(result.Query);
+        var (result, generated) = await Check.Import(
+            "SELECT o.Id FROM dbo.Orders o LEFT JOIN dbo.Customers c ON o.Tags = c.Name COLLATE SQL_Latin1_General_CP1_CI_AS");
         Assert.Contains("ON o.Tags = c.Name COLLATE SQL_Latin1_General_CP1_CI_AS", Flat(generated));
         var join = Assert.Single(result.Query.Parts[0].Joins);
         var condition = Assert.IsType<ColumnCondition>(Assert.Single(join.Conditions));
         Assert.Equal("o", join.First.Alias);
         Assert.Equal("Name", condition.RightColumn?.Column);
         Assert.Equal("SQL_Latin1_General_CP1_CI_AS", condition.Collation);
-        var again = await SqlImport.ImportAsync(generated, "Shop", Columns);
-        Assert.Equal(generated, SqlGenerator.Generate(again.Query));
+        Assert.Equal(generated, (await Check.Import(generated)).Sql);
     }
 
     [Fact]
     public async Task Moving_a_query_to_another_database_keeps_two_part_names()
     {
-        var result = await SqlImport.ImportAsync("SELECT o.Id FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.Id", "Shop", Columns);
-        result.Query.MoveTo("Shop-fi");
-        Assert.Equal("Shop-fi", result.Query.Database);
-        Assert.DoesNotContain("Shop.", SqlGenerator.Generate(result.Query)); // no three-part names: all tables moved together
+        var query = await Check.Open("SELECT o.Id FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.Id");
+        query.MoveTo("Shop-fi");
+        Assert.Equal("Shop-fi", query.Database);
+        Assert.DoesNotContain("Shop.", SqlGenerator.Generate(query)); // no three-part names: all tables moved together
     }
 
     [Fact]
     public void An_empty_sql_condition_keeps_the_sql_valid()
     {
         var q = new Query();
-        var t = new BuilderTable { Database = "Shop", Schema = "dbo", Name = "Orders", Alias = "o", OwnColumns = SourceColumns.All(Catalog["dbo.Orders"]) };
+        var t = new BuilderTable { Database = "Shop", Schema = "dbo", Name = "Orders", Alias = "o", OwnColumns = All(Col("Id")) };
         q.Parts[0].Tables.Add(t);
         q.Parts[0].Filters.Add(new SqlCondition { Sql = "  " });
         Assert.Contains("WHERE 1 = 1", Flat(SqlGenerator.Generate(q)));

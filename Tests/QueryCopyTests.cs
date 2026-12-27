@@ -1,5 +1,6 @@
 using LeanSQL.Builder;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
@@ -7,8 +8,6 @@ namespace LeanSQL.Tests;
 /// <summary>A copy of a query is the same query, but it shares nothing with the original. One block can become its own query.</summary>
 public class QueryCopyTests
 {
-    private static BuilderColumn Col(string name, string type = "int") => new() { Name = name, Type = type };
-
     private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
         ["dbo.Orders"] = new[] { Col("Id"), Col("CustomerId"), Col("Total", "decimal(18,2)"), Col("Tags", "nvarchar(200)") },
@@ -18,7 +17,7 @@ public class QueryCopyTests
     private const string Orders = "SELECT o.Id FROM dbo.Orders AS o";
     private const string Joined = "FROM dbo.Orders AS o LEFT JOIN dbo.Customers AS c ON c.Id = o.CustomerId AND c.Id > 1";
 
-    private static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
+    private static Task<Query> Open(string sql) => Check.Open(sql);
 
     /// <summary>The SQL with the positions of the boxes.</summary>
     private static string Full(Query q) => SqlGenerator.Generate(q, signed: true, layout: true);

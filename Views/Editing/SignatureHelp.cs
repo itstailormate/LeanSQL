@@ -139,10 +139,7 @@ public sealed class SignatureHelp
         else Reposition(_hint);
     }
 
-    /// <summary>
-    /// An open popup moves only when an offset changes. Thus, change one offset a little to make the popup set its
-    /// position again.
-    /// </summary>
+    /// <summary>An open popup moves only when an offset changes. Thus, change one offset a little to make the popup set its position again.</summary>
     private static void Reposition(Popup popup)
     {
         var offset = popup.HorizontalOffset;

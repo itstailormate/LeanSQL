@@ -4,7 +4,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// Runs one block of a query alone: a CTE, a subselect, or a part of a UNION. All rules read the SQL of the block. Thus, they are
-/// the same for the pickers and for SQL that the user typed. Pure.
+/// the same for the pickers and for SQL that the user typed.
 /// </summary>
 public static class Isolation
 {
@@ -21,9 +21,7 @@ public static class Isolation
         return $"{SqlGenerator.VariablesText(q)}{SqlGenerator.WithText(q, ctes)}{body};";
     }
 
-    /// <summary>
-    /// True if a run of the query, or of one of its blocks alone, still has this SQL. The positions of the boxes have no effect.
-    /// </summary>
+    /// <summary>True if a run of the query, or of one of its blocks alone, still has this SQL. The positions of the boxes have no effect.</summary>
     public static bool StillGives(Query q, string sql) => !q.IsEmpty &&
         (SqlGenerator.Generate(q, signed: true) == CanvasLayout.Without(sql) ||
          q.AllBlocks().Any(b => WhyNot(q, b) == null && Sql(q, b) == sql));

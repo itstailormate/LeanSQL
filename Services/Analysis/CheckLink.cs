@@ -8,9 +8,9 @@ public sealed record CheckLinkResult(int Sampled, int Found)
 }
 
 /// <summary>
-/// Check this link. The check takes the first <see cref="SampleSize"/> non-NULL values of the child column of a guessed
-/// link, and counts how many are
-/// in the parent key. It uses the first values, not distinct values, because DISTINCT can cause a full scan of a large fact table.
+/// Check this link. The check takes the first <see cref="SampleSize"/> non-NULL values of the child column of a guessed link, and
+/// counts how many are in the parent key. It uses the first values, not distinct values, because DISTINCT can cause a full scan of
+/// a large fact table.
 /// </summary>
 public static class CheckLink
 {
@@ -26,10 +26,9 @@ public static class CheckLink
         var col = Metadata.Quote(childColumn.Name);
         var key = Metadata.Quote(parent.Column(link.ParentColumn)!.Name);
         // You cannot compare two text columns with different collations directly (error 468). Compare the two in the
-        // collation of the database.
-        // Use OUTER APPLY + TOP (1). SQL Server does not accept an aggregate over EXISTS (error 130). Also, if a
-        // parent key occurs more than one time
-        // (history tables with a key on EndDate + ID), the check must count each value only one time.
+        // collation of the database. Use OUTER APPLY + TOP (1). SQL Server does not accept an aggregate over EXISTS
+        // (error 130). Also, if a parent key occurs more than one time (history tables with a key on EndDate + ID), the
+        // check must count each value only one time.
         var collate = TextTypes.Contains(childColumn.DataType) ? " COLLATE DATABASE_DEFAULT" : "";
         return $"""
             WITH v AS (

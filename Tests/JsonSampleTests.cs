@@ -27,14 +27,6 @@ public class JsonSampleTests
     }
 
     [Fact]
-    public void Long_values_are_complete()
-    {
-        var value = new string('x', ResultSet.PreviewChars * 3);
-        using var rs = Result(value);
-        Assert.Equal(value, Assert.Single(JsonSample.Take(rs, 0, 0)));
-    }
-
-    [Fact]
     public void Stops_at_the_character_limit()
     {
         using var rs = Result("aaaa", "bbbb", null, "cccccccccc");

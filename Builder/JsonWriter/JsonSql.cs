@@ -2,16 +2,14 @@ using System.Text;
 
 namespace LeanSQL.Builder.JsonWriter;
 
-/// <summary>The parts of the SQL that <see cref="OpenJsonSql"/> and <see cref="ExtractSql"/> have in common. Pure.</summary>
+/// <summary>The parts of the SQL that <see cref="OpenJsonSql"/> and <see cref="ExtractSql"/> have in common.</summary>
 internal static class JsonSql
 {
     private const int ColumnsPerLine = 4;
 
     public const string NothingSelected = "-- Tick at least one column.";
 
-    /// <summary>
-    /// Writes the start of the SQL: the variables, and the query of the user as a CTE. Returns the name of the CTE.
-    /// </summary>
+    /// <summary>Writes the start of the SQL: the variables, and the query of the user as a CTE. Returns the name of the CTE.</summary>
     public static string Begin(StringBuilder sql, SourceQuery source)
     {
         var src = UniqueName.Take("src", "", source.TakenNames.ToHashSet(StringComparer.OrdinalIgnoreCase));

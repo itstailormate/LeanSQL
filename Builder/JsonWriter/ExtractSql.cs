@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// Writes the SQL of an <see cref="ExtractQuery"/>: the query of the user as a CTE, and one JSON_VALUE (or JSON_QUERY) for
-/// each field. It does not change the choices. Pure.
+/// each field. It does not change the choices.
 /// </summary>
 public static class ExtractSql
 {

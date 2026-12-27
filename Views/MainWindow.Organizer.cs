@@ -100,9 +100,8 @@ public partial class MainWindow : IOrganizerHost
 
     /// <summary>
     /// Puts the tables into Visual Query, for each connected server (refer to <see cref="AddToVisualQueryAsync"/>). If no
-    /// server is connected and all tables are on one server, the method offers to connect it first. If not, it asks,
-    /// and then it does not include
-    /// the tables on servers that are not connected.
+    /// server is connected and all tables are on one server, the method offers to connect it first. If not, it asks, and
+    /// then it does not include the tables on servers that are not connected.
     /// </summary>
     void IOrganizerHost.OpenInVisualQuery(string what, IReadOnlyList<OrganizerTable> tables) => Surface(OpenInVisualQueryAsync(what, tables));
 

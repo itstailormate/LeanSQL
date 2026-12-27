@@ -8,8 +8,8 @@ namespace LeanSQL.Views.Builder;
 
 /// <summary>
 /// One editable condition on the screen. Edits go directly into the <see cref="Condition"/>. The
-/// row tells the screen which parts to show. Thus, a change never needs a new build of the list. (Before, a new build
-/// made the dropdowns again while they opened.) The type of the row selects its template in XAML.
+/// row tells the screen which parts to show. Thus, a change never needs a new build of the list, which would close an open
+/// dropdown. The type of the row selects its template in XAML.
 /// </summary>
 public abstract class ConditionRow : INotifyPropertyChanged
 {
@@ -26,7 +26,7 @@ public abstract class ConditionRow : INotifyPropertyChanged
     /// <summary>The first condition shows its keyword (ON, WHEN). The later conditions show AND / OR.</summary>
     public bool IsFirst { get; init; }
 
-    /// <summary>AND / OR before this condition. A click changes it (a dropdown was too wide for the space).</summary>
+    /// <summary>AND / OR before this condition. A click changes it.</summary>
     public string Connector
     {
         get => Model.Connector;

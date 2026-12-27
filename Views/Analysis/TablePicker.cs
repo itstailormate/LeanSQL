@@ -7,12 +7,10 @@ using LeanSQL.Views.Editing;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// Selects the centre table of the schema map from typed text. It is a themed text box (the same as the filter box)
-/// that shows the current table, and a
-/// popup list in the autocomplete style with the tables whose name contains the typed text (<see cref="Matches"/>).
+/// Selects the centre table of the schema map from typed text. It is a themed text box (the same as the filter box) that shows the
+/// current table, and a popup list in the autocomplete style with the tables whose name contains the typed text (<see cref="Matches"/>).
 /// Up / Down move the selection. Enter or a click selects a table. Esc, or a move out of the box, puts the current table back. The clear
-/// (×) button of the box empties it for a new search.
-/// <see cref="Show"/> sets the visible table and does not raise <see cref="Picked"/>.
+/// (×) button of the box empties it for a new search. <see cref="Show"/> sets the visible table and does not raise <see cref="Picked"/>.
 /// </summary>
 internal sealed class TablePicker : Grid
 {
@@ -89,7 +87,7 @@ internal sealed class TablePicker : Grid
     /// <summary>
     /// The tables whose name contains <paramref name="text"/> (in upper or lower case). First come the names where the
     /// text starts the table part (after the
-    /// schema), then the other names, each group in alphabetical sequence. A maximum of <paramref name="max"/>. Pure.
+    /// schema), then the other names, each group in alphabetical sequence. A maximum of <paramref name="max"/>.
     /// </summary>
     public static IReadOnlyList<Choice> Matches(IEnumerable<Choice> choices, string text, int max = MaxShown)
     {

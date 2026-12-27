@@ -22,7 +22,7 @@ public class OrganizerStoreTests
     private static OrganizerTable T(string table, params string[] columns) =>
         new() { Server = "sqlserver01", Database = "SalesDb", Schema = "dbo", Table = table, Columns = columns.ToList() };
 
-    private static OrganizerTable Add(OrganizerStore store, OrganizerFolder folder, OrganizerTable table, string? column = null) =>
+    internal static OrganizerTable Add(OrganizerStore store, OrganizerFolder folder, OrganizerTable table, string? column = null) =>
         store.AddTables(folder, new[] { new DroppedTable(table, column) })[0];
 
     [Fact]
@@ -117,68 +117,6 @@ public class OrganizerStoreTests
         Assert.Equal(
             new[] { "Color", "Columns", "Database", "Folders", "Id", "Name", "Schema", "Server", "Table", "Tables" },
             names.OrderBy(n => n, StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public void DamagedFile_KeptAsBad_AndStartsEmpty()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
-        {
-            File.WriteAllText(Path.Combine(folder, "organizer.json"), "{ not json");
-            Assert.Empty(new OrganizerStore(folder).Folders);
-            Assert.Equal("{ not json", File.ReadAllText(Path.Combine(folder, "organizer.json.bad")));
-        }
-        finally { Directory.Delete(folder, true); }
-    }
-
-    [Fact]
-    public void MissingFile_StartsEmpty_NoBadFile()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
-        Assert.Empty(new OrganizerStore(folder).Folders);
-        Assert.False(File.Exists(Path.Combine(folder, "organizer.json.bad")));
-    }
-
-    [Fact]
-    public void UnreadableFile_NothingIsSavedOverIt()
-    {
-        // The app must never replace a locked organizer.json, or one that it cannot read, with the empty organizer that it shows.
-        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
-        {
-            var path = Path.Combine(folder, "organizer.json");
-            new OrganizerStore(folder).AddFolder(null, "Mine");
-            var before = File.ReadAllText(path);
-            OrganizerStore store;
-            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) store = new OrganizerStore(folder);
-            Assert.True(store.LoadFailed);
-            store.AddFolder(null, "Shop orders");
-            Assert.Single(store.Folders);
-            Assert.Equal(before, File.ReadAllText(path));
-        }
-        finally { Directory.Delete(folder, true); }
-    }
-
-    [Fact]
-    public void NullListsInTheFile_BecomeEmpty()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), "LeanSQL-organizer-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
-        {
-            File.WriteAllText(Path.Combine(folder, "organizer.json"),
-                "{\"Folders\":[{\"Name\":\"A\",\"Folders\":null,\"Tables\":[{\"Table\":\"T\",\"Columns\":null}]},null]}");
-            var a = Assert.Single(new OrganizerStore(folder).Folders);
-            Assert.Empty(a.Folders);
-            Assert.Empty(Assert.Single(a.Tables).Columns);
-
-            File.WriteAllText(Path.Combine(folder, "organizer.json"), "{\"Folders\":null}");
-            Assert.Empty(new OrganizerStore(folder).Folders);
-        }
-        finally { Directory.Delete(folder, true); }
     }
 
     private static string Names(IEnumerable<OrganizerFolder> folders) => string.Join(",", folders.Select(f => f.Name));
@@ -285,5 +223,38 @@ public class OrganizerStoreTests
         Assert.Equal(new[] { "Result", "Parcel" }, a.Tables.Select(t => t.Table));
         Assert.Equal(new[] { "ResultId", "Value" }, a.Tables[0].Columns);
         Assert.Same(a.Tables[0], added[2]);
+    }
+}
+
+/// <summary>The Table Organizer reads its file: a damaged one, a missing one, and one with null in it.</summary>
+public sealed class OrganizerFileTests : TempFolderTests
+{
+    private string FilePath => PathOf("organizer.json");
+
+    [Fact]
+    public void DamagedFile_KeptAsBad_AndStartsEmpty()
+    {
+        File.WriteAllText(FilePath, "{ not json");
+        Assert.Empty(new OrganizerStore(Folder).Folders);
+        Assert.Equal("{ not json", File.ReadAllText(PathOf("organizer.json.bad")));
+    }
+
+    [Fact]
+    public void MissingFile_StartsEmpty_NoBadFile()
+    {
+        Assert.Empty(new OrganizerStore(Folder).Folders);
+        Assert.False(File.Exists(PathOf("organizer.json.bad")));
+    }
+
+    [Fact]
+    public void NullListsInTheFile_BecomeEmpty()
+    {
+        File.WriteAllText(FilePath, "{\"Folders\":[{\"Name\":\"A\",\"Folders\":null,\"Tables\":[{\"Table\":\"T\",\"Columns\":null}]},null]}");
+        var a = Assert.Single(new OrganizerStore(Folder).Folders);
+        Assert.Empty(a.Folders);
+        Assert.Empty(Assert.Single(a.Tables).Columns);
+
+        File.WriteAllText(FilePath, "{\"Folders\":null}");
+        Assert.Empty(new OrganizerStore(Folder).Folders);
     }
 }

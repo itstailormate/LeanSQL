@@ -99,9 +99,7 @@ public sealed class UnionUse : MergeUse
                          "not with the full result.");
     }
 
-    /// <summary>
-    /// ORDER BY of a UNION can only use the columns of the result. A sort by a column that shows stays, and the other ones go.
-    /// </summary>
+    /// <summary>ORDER BY of a UNION can only use the columns of the result. A sort by a column that shows stays, and the other ones go.</summary>
     private void SortByResult(MergeDraft draft)
     {
         var (first, sorts) = (draft.Block, draft.Merged.OrderBy);

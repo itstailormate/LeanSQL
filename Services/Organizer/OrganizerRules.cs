@@ -108,10 +108,7 @@ public static class OrganizerRules
         return (open, leftOut);
     }
 
-    /// <summary>
-    /// A table, or a column of a table, from the Servers view as an organizer item. Null for all other items (also
-    /// views).
-    /// </summary>
+    /// <summary>A table, or a column of a table, from the Servers view as an organizer item. Null for all other items (also views).</summary>
     public static DroppedTable? FromExplorer(ExplorerNode node)
     {
         if (node.Database is not { } db) return null;

@@ -25,10 +25,7 @@ public enum RunMode
     Preview
 }
 
-/// <summary>
-/// A run mode, as the ▾ menu of Execute shows it: its command (name and shortcuts) and a line that tells what the mode
-/// adds.
-/// </summary>
+/// <summary>A run mode, as the ▾ menu of Execute shows it: its command (name and shortcuts) and a line that tells what the mode adds.</summary>
 public sealed record RunChoice(RunMode Mode, AppCommand Command, string? Detail);
 
 public static class RunModes
@@ -50,7 +47,7 @@ public static class RunModes
     /// <summary>True if the run returns execution plans.</summary>
     public static bool WantsPlan(this RunMode mode) => mode is RunMode.Analyzer or RunMode.Detailed or RunMode.EstimatedPlan;
 
-    /// <summary>True if the app shows the client statistics of the run. The app collects them for all runs, for the history.</summary>
+    /// <summary>True if the app shows the client statistics of the run.</summary>
     public static bool ShowsStatistics(this RunMode mode) => mode is RunMode.Analyzer or RunMode.Detailed;
 
     /// <summary>False for an estimated plan: the script does not run. Thus, the results of the last run stay on the screen.</summary>

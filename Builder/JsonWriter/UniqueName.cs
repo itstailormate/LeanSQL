@@ -1,6 +1,6 @@
 namespace LeanSQL.Builder.JsonWriter;
 
-/// <summary>Column names that are different from each other. Upper and lower case count as the same. Pure.</summary>
+/// <summary>Column names that are different from each other. Upper and lower case count as the same.</summary>
 internal static class UniqueName
 {
     private const int MaxLength = 128; // the limit of SQL Server for a name

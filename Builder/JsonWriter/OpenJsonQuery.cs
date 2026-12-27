@@ -2,7 +2,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 public sealed record QueryLevel(ArrayLevel Level, IReadOnlyList<KeyColumn> Keys);
 
-/// <summary>A query that reads the items of an array as rows. <see cref="OpenJsonSql"/> makes the SQL. Pure.</summary>
+/// <summary>A query that reads the items of an array as rows. <see cref="OpenJsonSql"/> makes the SQL.</summary>
 public sealed class OpenJsonQuery : JsonQuery
 {
     /// <summary>From the outer array to the selected array.</summary>

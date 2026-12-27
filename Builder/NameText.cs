@@ -1,6 +1,6 @@
 namespace LeanSQL.Builder;
 
-/// <summary>The rules for names in SQL: aliases, columns, CTEs, variables and databases. Pure.</summary>
+/// <summary>The rules for names in SQL: aliases, columns, CTEs, variables and databases.</summary>
 internal static class NameText
 {
     /// <summary>True if SQL Server reads the two names as one. Upper case and lower case are the same.</summary>

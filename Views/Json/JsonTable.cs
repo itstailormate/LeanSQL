@@ -7,7 +7,7 @@ namespace LeanSQL.Views.Json;
 /// <summary>
 /// An array of objects as a table: one row for each item. Nested objects become columns with their path, for example
 /// "question.code". Nested arrays stay JSON in one cell. <see cref="Paths"/> are the SQL JSON paths of the columns. The table is for a
-/// look at the data: it has the first items and columns, and the start of a long value. <see cref="Note"/> tells what is missing. Pure.
+/// look at the data: it has the first items and columns, and the start of a long value. <see cref="Note"/> tells what is missing.
 /// </summary>
 public sealed record JsonTable(IReadOnlyList<string> Columns, IReadOnlyList<string> Paths, IReadOnlyList<string?[]> Rows, string Note)
 {

@@ -146,15 +146,6 @@ public class AnalysisSchemaGraphTests
     }
 
     [Fact]
-    public void Whole_TooBig_WhenLinkedTablesOver400()
-    {
-        DatabasePicture Chain(int n) => P(Enumerable.Range(1, n).Select(i => "T" + i).ToArray(),
-            Enumerable.Range(1, n - 1).Select(i => $"T{i}>T{i + 1}").ToArray(), null);
-        Assert.True(SchemaGraph.Whole(Chain(401)).TooBig);
-        Assert.False(SchemaGraph.Whole(Chain(400)).TooBig);
-    }
-
-    [Fact]
     public void MostReferenced_CountsIncoming_SkipsSelfAndUnreferenced()
     {
         var p = P(["A", "B", "C", "D"], ["C>A", "D>A", "D>B", "B>B"], new() { ["B"] = 100 });

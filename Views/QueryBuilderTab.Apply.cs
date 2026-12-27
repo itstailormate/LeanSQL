@@ -6,9 +6,7 @@ using LeanSQL.Views.Builder;
 
 namespace LeanSQL.Views;
 
-/// <summary>
-/// CROSS APPLY and OUTER APPLY on the canvas: add and edit a call, and use a subselect as an APPLY or as a joined source.
-/// </summary>
+/// <summary>CROSS APPLY and OUTER APPLY on the canvas: add and edit a call, and use a subselect as an APPLY or as a joined source.</summary>
 public partial class QueryBuilderTab
 {
     /// <summary>"+ Apply": a new function call in the block on the canvas.</summary>

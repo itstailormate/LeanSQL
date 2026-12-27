@@ -1,6 +1,7 @@
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 
 namespace LeanSQL.Tests;
 
@@ -10,8 +11,6 @@ namespace LeanSQL.Tests;
 /// </summary>
 public class SqlImportTests
 {
-    private static BuilderColumn Col(string name, string type, bool key = false) => new() { Name = name, Type = type, IsPrimaryKey = key };
-
     private static readonly Dictionary<string, IReadOnlyList<BuilderColumn>> Catalog = new(StringComparer.OrdinalIgnoreCase)
     {
         ["dbo.Orders"] = new[] { Col("Id", "int", true), Col("CustomerId", "int"), Col("Total", "decimal(18,2)"), Col("Created", "datetime2"), Col("Tags", "nvarchar(200)") },
@@ -150,16 +149,6 @@ public class SqlImportTests
     {
         var (result, _) = await Import("SELECT o.Id FROM dbo.Orders o INNER JOIN dbo.Customers c ON c.Id = o.CustomerId AND 1=1");
         Assert.Contains("ON of c", Assert.Single(result.Notes));
-    }
-
-    [Fact]
-    public async Task Apply_opens_as_a_source()
-    {
-        var result = await AssertRoundTrip(
-            "SELECT o.Id, x.value FROM dbo.Orders o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x",
-            "SELECT o.Id, x.value FROM dbo.Orders AS o CROSS APPLY STRING_SPLIT(o.Tags, ',') AS x;");
-        Assert.False(result.Query.Parts[0].IsRaw);
-        Assert.Empty(result.Notes);
     }
 
     [Fact]

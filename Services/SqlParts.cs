@@ -1,6 +1,6 @@
 namespace LeanSQL.Services;
 
-/// <summary>Reads SQL as text, also while the user still types it: each text in quotes, name and comment is one part. Pure.</summary>
+/// <summary>Reads SQL as text, also while the user still types it: each text in quotes, name and comment is one part.</summary>
 internal static class SqlParts
 {
     /// <summary>

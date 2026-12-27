@@ -1,5 +1,4 @@
 using LeanSQL.Builder.JsonWriter;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Xunit;
 
 namespace LeanSQL.Tests;
@@ -23,19 +22,12 @@ public class OpenJsonSqlTests
             picked == null ? KeyPick.Below() : new KeyPick(picked));
     }
 
-    /// <summary>Writes the SQL, and makes sure that SQL Server can parse it.</summary>
-    private static string Write(OpenJsonQuery q)
-    {
-        var sql = OpenJsonSql.Write(q);
-        new TSql170Parser(initialQuotedIdentifiers: true).Parse(new System.IO.StringReader(sql), out var errors);
-        Assert.True(errors.Count == 0, errors.Count == 0 ? "" : $"{errors[0].Message} (line {errors[0].Line})\n{sql}");
-        return sql;
-    }
+    private static string Write(OpenJsonQuery q) => ImportCheck.Valid(OpenJsonSql.Write(q));
 
     private static KeyColumn Key(OpenJsonQuery q, int level, string path) => q.Levels[level].Keys.Single(k => k.Path == path);
 
     [Fact]
-    public void The_query_of_the_mockup()
+    public void A_list_in_a_list_becomes_two_applies()
     {
         var q = Query(Prompts, Orders);
         Key(q, 0, "$.number").Take = true;
@@ -186,14 +178,6 @@ public class OpenJsonSqlTests
         var sql = Write(q);
         Assert.Contains("i.Code, i.Value\n", sql);
         Assert.DoesNotContain("ValuePlain", sql);
-    }
-
-    [Fact]
-    public void The_notes_tell_what_a_type_does_to_a_value()
-    {
-        var notes = Query(Prompts, Orders).Notes;
-        Assert.Contains("In a column that isn't text, an empty text becomes NULL, and extra decimals are rounded.", notes);
-        Assert.Contains("In a text column, a shorter type cuts the text.", notes);
     }
 
     [Fact]

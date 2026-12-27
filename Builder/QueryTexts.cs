@@ -15,7 +15,7 @@ internal sealed record QueryText(string Place, TextKind Kind, SqlShape Shape, Qu
 
 /// <summary>
 /// All typed texts of a query, but not the statements of the setup SQL. The variables and the names of tables use the same list. Thus,
-/// none of them can forget a location. Pure.
+/// none of them can forget a location.
 /// </summary>
 internal static class QueryTexts
 {

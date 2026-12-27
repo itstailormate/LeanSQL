@@ -1,25 +1,22 @@
-using System.Text.RegularExpressions;
 using System.Windows;
 using LeanSQL.Builder;
-using LeanSQL.Builder.Import;
 using LeanSQL.Views.Builder;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
+using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
 
 /// <summary>The three types of conditions (column, subquery, SQL), and the filter row that changes one type into another.</summary>
 public class ConditionTests
 {
-    private static readonly Dictionary<string, IReadOnlyList<BuilderColumn>> Catalog = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
-        ["dbo.Orders"] = new BuilderColumn[] { new() { Name = "Id", Type = "int" }, new() { Name = "CustomerId", Type = "int" } },
-        ["dbo.Customers"] = new BuilderColumn[] { new() { Name = "Id", Type = "int" }, new() { Name = "Name", Type = "nvarchar(50)" } }
-    };
+        ["dbo.Orders"] = new[] { Col("Id"), Col("CustomerId") },
+        ["dbo.Customers"] = new[] { Col("Id"), Col("Name", "nvarchar(50)") }
+    });
 
-    private static async Task<Query> Import(string sql) => (await SqlImport.ImportAsync(sql, "Shop", (_, schema, table) =>
-        Task.FromResult(Catalog.TryGetValue($"{schema}.{table}", out var columns) ? columns : null))).Query;
-
-    private static string Flat(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
+    private static Task<Query> Import(string sql) => Check.Open(sql);
 
     // ───────────────────────────── model ─────────────────────────────
 

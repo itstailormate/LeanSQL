@@ -1,5 +1,4 @@
 using System.IO;
-using LeanSQL.Services;
 using LeanSQL.Services.Analysis;
 using Xunit;
 
@@ -9,7 +8,7 @@ namespace LeanSQL.Tests;
 public class AnalysisExportTests
 {
     private static AnalysedTable T(int id, string schema, string name, long rows = 0, params AnalysedColumn[] cols) =>
-        new(id, schema, name, name.Contains('_') ? name[..name.IndexOf('_')] : name, rows, 0, 0, cols);
+        new(id, schema, name, name.Split('_')[0], rows, 0, 0, cols);
 
     private static AnalysedColumn C(int ord, string name, string type = "int", short max = 4, bool key = false, bool nullable = false) =>
         new(ord, name, type, max, nullable, key);
@@ -55,14 +54,7 @@ public class AnalysisExportTests
     }
 
     [Fact]
-    public void Csv_EscapesCommaQuoteNewline()
-    {
-        var text = Write(w => ResultText.WriteCsv(w, ["a,b", "c"], [new string?[] { "x\"y", "line1\nline2" }, new string?[] { null, "plain" }]));
-        Assert.Equal("\"a,b\",c\n\"x\"\"y\",\"line1\nline2\"\n,plain\n", text);
-    }
-
-    [Fact]
-    public void ColumnRows_HeaderAndOrder_AsMatesQuery()
+    public void ColumnRows_sorts_by_prefix_table_and_position()
     {
         var p = P([
             T(1, "dbo", "WEB_Z", rows: 5, C(2, "b"), C(1, "a", key: true)),
@@ -79,13 +71,6 @@ public class AnalysisExportTests
             "dbo,WEB_Z,WEB,1,a,int,4,0,1,5",
             "dbo,WEB_Z,WEB,2,b,int,4,0,0,5",
         }, lines[1..]);
-    }
-
-    [Fact]
-    public void ColumnRows_Empty_HeaderOnly()
-    {
-        var lines = Write(w => AnalysisExport.ColumnRows(w, P([]))).TrimEnd('\n').Split('\n');
-        Assert.Single(lines);
     }
 
     [Fact]

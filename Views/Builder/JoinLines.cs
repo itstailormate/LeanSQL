@@ -39,7 +39,6 @@ public sealed class JoinLines
     /// <param name="Arrow">An arrow head at the second end, in place of a dot.</param>
     private sealed record Look(string? Label, bool Solid, bool Arrow, string ToolTip);
 
-    /// <summary>Removes all drawn lines.</summary>
     public void Clear()
     {
         foreach (var visual in _visuals) _surface.Children.Remove(visual);

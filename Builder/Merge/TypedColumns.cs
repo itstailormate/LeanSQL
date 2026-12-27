@@ -5,7 +5,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Keeps the meaning of typed SQL when its block gets one more source. The canvas always writes the alias before a column, but typed SQL can
-/// be without it: LEN(Name). If the new source also has a Name, SQL Server gives an error, or reads the incorrect one. Pure.
+/// be without it: LEN(Name). If the new source also has a Name, SQL Server gives an error, or reads the incorrect one.
 /// </summary>
 internal static class TypedColumns
 {

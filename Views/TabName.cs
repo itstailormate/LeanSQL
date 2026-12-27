@@ -1,6 +1,6 @@
 namespace LeanSQL.Views;
 
-/// <summary>The numbers of the automatic names. No two tabs of one run of the app have the same number. Pure.</summary>
+/// <summary>The numbers of the automatic names. No two tabs of one run of the app have the same number.</summary>
 internal sealed class TabNumbers
 {
     private readonly HashSet<int> _used = new();
@@ -16,7 +16,7 @@ internal sealed class TabNumbers
 
 /// <summary>
 /// The name on a tab: the name that the user gave, or the automatic one ("Query 2", "orders.sql"). A new name changes only the tab, never a
-/// file. Pure.
+/// file.
 /// </summary>
 internal sealed class TabName(Func<string> automatic)
 {

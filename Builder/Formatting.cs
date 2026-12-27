@@ -87,10 +87,7 @@ public static class Formatting
         _ => $"DATEFROMPARTS(YEAR({x}), 12, 31)"
     };
 
-    /// <summary>
-    /// The type of a column after its steps. A block that reads the column uses this type to put values in quotes
-    /// correctly.
-    /// </summary>
+    /// <summary>The type of a column after its steps. A block that reads the column uses this type to put values in quotes correctly.</summary>
     public static string ResultType(IEnumerable<FormatStep> steps, string type) =>
         steps.Aggregate(type, (current, step) => step.Kind switch
         {

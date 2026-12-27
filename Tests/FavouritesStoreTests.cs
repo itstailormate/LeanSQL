@@ -7,23 +7,16 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>Favourites: a change never removes the favourites of another window or of a file that the app cannot read. No test touches real data.</summary>
-public sealed class FavouritesStoreTests : IDisposable
+public sealed class FavouritesStoreTests : TempFolderTests
 {
     private const string FileName = "favourites.json";
 
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
     private readonly Dictionary<Guid, string> _passwords = new();
 
-    public FavouritesStoreTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() => Directory.Delete(_folder, true);
-
-    private string FilePath => Path.Combine(_folder, FileName);
-
-    /// <summary>A different program uses the file.</summary>
-    private FileStream LockFile() => new(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    private string FilePath => PathOf(FileName);
 
     /// <summary>One window of LeanSQL.</summary>
-    private FavouritesStore Window() => new(_folder, (id, _, password) => _passwords[id] = password, id => _passwords.Remove(id));
+    private FavouritesStore Window() => new(Folder, (id, _, password) => _passwords[id] = password, id => _passwords.Remove(id));
 
     private static ConnectionProfile Favourite(string name) =>
         new() { Name = name, Server = "sqlserver01", Auth = AuthKind.SqlLogin, UserName = "reader", RememberPassword = true };
@@ -72,7 +65,7 @@ public sealed class FavouritesStoreTests : IDisposable
         var one = Favourite("one");
         var store = Window();
         store.Upsert(one, "a");
-        using (LockFile())
+        using (Lock(FilePath))
         {
             Assert.Throws<IOException>(() => store.Upsert(Favourite("two"), "b"));
             var changed = one.Clone();
@@ -90,7 +83,7 @@ public sealed class FavouritesStoreTests : IDisposable
     {
         Window().Upsert(Favourite("one"), "a");
         FavouritesStore store;
-        using (LockFile()) store = Window(); // the main window must open
+        using (Lock(FilePath)) store = Window(); // the main window must open
         Assert.Empty(store.Items);
         store.Upsert(Favourite("two"), "b");
         Assert.Equal("one,two", Names(Window()));
@@ -114,7 +107,7 @@ public sealed class FavouritesStoreTests : IDisposable
     {
         var one = Favourite("one");
         Window().Upsert(one, "a");
-        var store = new FavouritesStore(_folder, (_, _, _) => throw new Win32Exception(5), _ => { });
+        var store = new FavouritesStore(Folder, (_, _, _) => throw new Win32Exception(5), _ => { });
         var changed = one.Clone();
         changed.Name = "new name";
         Assert.Throws<Win32Exception>(() => store.Upsert(changed, "b"));
@@ -141,13 +134,13 @@ public sealed class FavouritesStoreTests : IDisposable
         store.Upsert(Favourite("one"), "a");
         store.Clear();
         Assert.Empty(store.Items);
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
     }
 
     [Fact]
     public void Without_a_file_there_are_no_favourites_and_no_copy()
     {
         Assert.Empty(Window().Items);
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
     }
 }

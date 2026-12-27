@@ -1,6 +1,8 @@
+using System.IO;
 using System.Text.RegularExpressions;
 using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Xunit;
 
 namespace LeanSQL.Tests;
@@ -17,6 +19,8 @@ internal sealed class ImportCheck(IReadOnlyDictionary<string, IReadOnlyList<Buil
         return (result, SqlGenerator.Generate(result.Query));
     }
 
+    public async Task<Query> Open(string sql) => (await Import(sql)).Result.Query;
+
     /// <summary>The generated SQL is <paramref name="expected"/>, and a new import of it changes nothing.</summary>
     public async Task<ImportResult> RoundTrip(string sql, string expected)
     {
@@ -25,6 +29,14 @@ internal sealed class ImportCheck(IReadOnlyDictionary<string, IReadOnlyList<Buil
         var (_, again) = await Import(generated);
         Assert.Equal(generated, again);
         return result;
+    }
+
+    /// <summary>Returns <paramref name="sql"/>, and makes sure that SQL Server can parse it.</summary>
+    public static string Valid(string sql)
+    {
+        new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(sql), out var errors);
+        Assert.True(errors.Count == 0, errors.Count == 0 ? "" : $"{errors[0].Message} (line {errors[0].Line})\n{sql}");
+        return sql;
     }
 
     /// <summary>The SQL with one space in place of all spaces and line ends.</summary>

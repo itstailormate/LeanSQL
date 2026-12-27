@@ -11,7 +11,7 @@ public class AnalysisOverviewTests
 
     private static AnalysedTable T(int id, string name, long rows = 10, long usedKb = 8, string schema = "dbo",
         params AnalysedColumn[] cols) =>
-        new(id, schema, name, OverviewStatsTestHelp.Prefix(name), rows, usedKb * 2, usedKb, cols.Length == 0 ? [C(1)] : cols);
+        new(id, schema, name, name.Split('_')[0], rows, usedKb * 2, usedKb, cols.Length == 0 ? [C(1)] : cols);
 
     private static DatabasePicture P(params AnalysedTable[] tables) => new(tables, [], []);
 
@@ -142,9 +142,4 @@ public class AnalysisOverviewTests
         Assert.Equal("xml", OverviewStats.TypeText(C(1, type: "xml", max: -1)));
         Assert.Equal("int", OverviewStats.TypeText(C(1)));
     }
-}
-
-internal static class OverviewStatsTestHelp
-{
-    public static string Prefix(string name) { var i = name.IndexOf('_'); return i < 0 ? name : name[..i]; }
 }

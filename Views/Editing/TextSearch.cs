@@ -1,6 +1,6 @@
 namespace LeanSQL.Views.Editing;
 
-/// <summary>Finds a text in a script, or in a part of it. Pure.</summary>
+/// <summary>Finds a text in a script, or in a part of it.</summary>
 public static class TextSearch
 {
     /// <summary>

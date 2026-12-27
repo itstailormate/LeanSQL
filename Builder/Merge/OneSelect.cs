@@ -6,7 +6,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Makes one SELECT of a query. A CTE or a subselect on the canvas is one SELECT without an ORDER BY, and each of its columns has its own
-/// name. A query with more parts, or with an ORDER BY that selects the rows, becomes SQL text. Pure.
+/// name. A query with more parts, or with an ORDER BY that selects the rows, becomes SQL text.
 /// </summary>
 internal static partial class OneSelect
 {

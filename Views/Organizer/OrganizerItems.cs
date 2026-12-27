@@ -69,8 +69,8 @@ public sealed class FolderItem : OrganizerItem
 
     /// <summary>
     /// Open if the user opened it, or while a filter match is in it. (The app keeps the state by folder ID. Thus, the
-    /// tree stays open the same way when the app builds it again after an
-    /// edit.) If the user closes it, it closes for the two cases.
+    /// tree stays open the same way when the app builds it again after an edit.) If the user closes it, it closes for
+    /// the two cases.
     /// </summary>
     public override bool IsExpanded
     {

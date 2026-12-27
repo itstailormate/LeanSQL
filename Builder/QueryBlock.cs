@@ -50,9 +50,7 @@ public sealed class QueryBlock
 
     public bool IsRaw => RawSql != null;
 
-    /// <summary>
-    /// True if <see cref="ResultColumns"/> is the full list. SELECT * has all the columns only if each of its sources has them.
-    /// </summary>
+    /// <summary>True if <see cref="ResultColumns"/> is the full list. SELECT * has all the columns only if each of its sources has them.</summary>
     public bool HasAllColumns =>
         ColumnList != null || (IsRaw ? RawColumns != null : Outputs.Count > 0 || Tables.All(t => t.HasAllColumns));
 
@@ -120,7 +118,6 @@ public sealed class QueryBlock
     public BuilderTable AddTable(string database, string schema, string name, SourceColumns columns, double x, double y) =>
         Add(new BuilderTable { Database = database, Schema = schema, Name = name, Alias = UniqueAlias(name), OwnColumns = columns, X = x, Y = y });
 
-    /// <summary>Adds a CTE or a subquery as a source.</summary>
     public BuilderTable AddSource(QueryBlock block, double x, double y) =>
         Add(new BuilderTable { Block = block, Alias = UniqueAlias(block.Name ?? "q"), X = x, Y = y });
 
@@ -131,7 +128,6 @@ public sealed class QueryBlock
         return AddSource(block, x, y);
     }
 
-    /// <summary>Adds a function call with APPLY.</summary>
     public BuilderTable AddApply(ApplyKind kind, SourceCall call, SourceColumns columns, double x, double y)
     {
         var table = new BuilderTable { Alias = UniqueAlias(call.Name.Split('.')[^1]), Apply = kind, X = x, Y = y };
@@ -162,9 +158,7 @@ public sealed class QueryBlock
         return table;
     }
 
-    /// <summary>
-    /// Removes a source and all items that refer to it. The calls that read from it also go. Returns those calls.
-    /// </summary>
+    /// <summary>Removes a source and all items that refer to it. The calls that read from it also go. Returns those calls.</summary>
     public IReadOnlyList<BuilderTable> RemoveTable(BuilderTable table)
     {
         var calls = Tables.Where(t => t.ReadsFrom(table)).ToList();

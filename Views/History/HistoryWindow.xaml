@@ -85,7 +85,6 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- Filter -->
         <Border DockPanel.Dock="Top" Padding="14,10" Background="{DynamicResource Lean.PanelBg}" BorderThickness="0,0,0,1"
                 BorderBrush="{DynamicResource Lean.LineBrush}">
             <DockPanel LastChildFill="False">
@@ -109,7 +108,6 @@
             </DockPanel>
         </Border>
 
-        <!-- Footer -->
         <Border DockPanel.Dock="Bottom" Padding="14,9" Background="{DynamicResource Lean.FooterBg}" BorderThickness="0,1,0,0"
                 BorderBrush="{DynamicResource Lean.LineBrush}">
             <TextBlock Text="Double-click a run to go to its tab, or to open its SQL in a new one." Style="{StaticResource Quiet}" />
@@ -122,7 +120,6 @@
                 <RowDefinition x:Name="SqlRow" Height="*" MinHeight="160" />
             </Grid.RowDefinitions>
 
-            <!-- The runs -->
             <DataGrid x:Name="RunGrid" Style="{StaticResource ResultGrid}" HeadersVisibility="Column" RowHeaderWidth="0" FontFamily="Segoe UI"
                       SelectionUnit="FullRow" SelectionMode="Single" RowHeight="30" MaxColumnWidth="4000" GridLinesVisibility="Horizontal"
                       CellStyle="{StaticResource RunCell}" RowStyle="{StaticResource RunRow}"

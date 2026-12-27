@@ -8,7 +8,6 @@ namespace LeanSQL.Views;
 
 public partial class AboutWindow : Window
 {
-    /// <summary>The GitHub repository.</summary>
     private const string SourceUrl = "https://github.com/itstailormate/LeanSQL";
 
     public AboutWindow()

@@ -11,9 +11,7 @@ public static class ResultText
 
     public const string NullText = "NULL";
 
-    /// <summary>
-    /// Rows for the clipboard. A value that Excel would split into more cells goes in quotes, and Excel shows it without them.
-    /// </summary>
+    /// <summary>Rows for the clipboard. A value that Excel would split into more cells goes in quotes, and Excel shows it without them.</summary>
     /// <param name="columns">The column indexes to include, in the output sequence.</param>
     /// <param name="include">An optional filter for each cell (the position of the row in <paramref name="rows"/>, the
     /// column). Excluded cells are empty in the output.</param>

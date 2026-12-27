@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// What a query for a value of the JSON viewer must read: a list or an object. Each kind makes its own query.
-/// <see cref="Pick"/> are the keys that start selected. Pure.
+/// <see cref="Pick"/> are the keys that start selected.
 /// </summary>
 public abstract record JsonTarget(KeyPick Pick)
 {

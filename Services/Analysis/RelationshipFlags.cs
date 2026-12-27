@@ -1,6 +1,6 @@
 namespace LeanSQL.Services.Analysis;
 
-/// <summary>The text that the side panel of the schema map shows about a foreign key. Pure.</summary>
+/// <summary>The text that the side panel of the schema map shows about a foreign key.</summary>
 public static class RelationshipFlags
 {
     /// <summary>True if an index on the child table starts with exactly the columns of the foreign key, in sequence.</summary>

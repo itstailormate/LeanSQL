@@ -16,9 +16,7 @@ public static class Documentation
 
     private static readonly string FilePath = Path.Combine(DataLocation.Current.DocumentationFolder, "Documentation.html");
 
-    /// <summary>
-    /// The full HTML in a theme of the app. The switch in the page changes the theme only for the open browser tab.
-    /// </summary>
+    /// <summary>The full HTML in a theme of the app. The switch in the page changes the theme only for the open browser tab.</summary>
     /// <param name="section">The id of the section where it opens. Null: the first page.</param>
     public static string Html(ThemeKind theme, string? section = null)
     {

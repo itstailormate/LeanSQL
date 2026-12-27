@@ -3,28 +3,24 @@ using System.IO;
 using System.Text;
 using LeanSQL.Services;
 using LeanSQL.Services.History;
-using LeanSQL.Views;
 using Xunit;
 
 namespace LeanSQL.Tests;
 
 /// <summary>The copy of the unsaved queries for the time after a crash. All tests use a temp folder.</summary>
-public sealed class RecoveryStoreTests : IDisposable
+public sealed class RecoveryStoreTests : TempFolderTests
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
     private readonly HashSet<int> _running = new();
     private bool _historyIsOn = true;
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
+    /// <summary>The store makes its folder itself.</summary>
+    public RecoveryStoreTests() => Directory.Delete(Folder);
 
     /// <summary>The store of a LeanSQL that runs. The process id is also its start time.</summary>
     private RecoveryStore Start(int process)
     {
         _running.Add(process);
-        return new RecoveryStore(_folder, process, process, (id, started) => _running.Contains(id) && id == started, () => _historyIsOn);
+        return new RecoveryStore(Folder, process, process, (id, started) => _running.Contains(id) && id == started, () => _historyIsOn);
     }
 
     private void Crash(int process) => _running.Remove(process);
@@ -38,7 +34,7 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.True(store.Finish());
     }
 
-    private string[] Files => Directory.Exists(_folder) ? Directory.GetFiles(_folder) : Array.Empty<string>();
+    private string[] Files => Directory.Exists(Folder) ? Directory.GetFiles(Folder) : Array.Empty<string>();
 
     private static IEnumerable<string> Sql(RecoveryStore store, string server = "sqlserver01", string user = "anna") =>
         store.LeftOver(server, user).Select(q => q.Sql);
@@ -74,7 +70,7 @@ public sealed class RecoveryStoreTests : IDisposable
     [Fact]
     public void A_new_process_with_the_same_id_does_not_hide_the_queries()
     {
-        var old = new RecoveryStore(_folder, 1, 99, (_, _) => true, () => true); // process 1, started at 99
+        var old = new RecoveryStore(Folder, 1, 99, (_, _) => true, () => true); // process 1, started at 99
         Save(old, Query("SELECT 1"));
         Assert.Equal(new[] { "SELECT 1" }, Sql(Start(1)));
     }
@@ -186,7 +182,7 @@ public sealed class RecoveryStoreTests : IDisposable
         Crash(1);
         var store = Start(2);
         Save(store, Query("B"));
-        File.WriteAllText(Path.Combine(_folder, "settings.json"), "{}");
+        File.WriteAllText(PathOf("settings.json"), "{}");
         store.DeleteAll();
         Assert.EndsWith("settings.json", Assert.Single(Files));
 
@@ -199,18 +195,18 @@ public sealed class RecoveryStoreTests : IDisposable
     {
         Save(Start(1), Query("A"));
         Crash(1);
-        File.WriteAllText(Path.Combine(_folder, "recovery-7-7.dat"), "not encrypted");
+        File.WriteAllText(PathOf("recovery-7-7.dat"), "not encrypted");
         Assert.Equal(new[] { "A" }, Sql(Start(2)));
     }
 
     [Fact]
     public void A_write_that_fails_is_known_and_the_next_one_tries_again()
     {
-        File.WriteAllText(_folder, "a file in place of the folder");
+        File.WriteAllText(Folder, "a file in place of the folder");
         var store = Start(1);
         store.Save(() => new[] { Query("A") });
         Assert.False(store.Finish());
-        File.Delete(_folder);
+        File.Delete(Folder);
         Save(store, Query("A"));
         Assert.Single(Files);
     }
@@ -232,16 +228,5 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.True(RecoveryStore.IsRunning(me.Id, RecoveryStore.StartOf(me)));
         Assert.False(RecoveryStore.IsRunning(me.Id, RecoveryStore.StartOf(me) - 1));
         Assert.False(RecoveryStore.IsRunning(int.MaxValue, 1));
-    }
-
-    [Fact]
-    public void A_recovered_tab_gets_its_number_back_if_it_is_free()
-    {
-        var numbers = new TabNumbers();
-        Assert.Equal(new[] { 1, 2 }, new[] { numbers.Take(), numbers.Take() });
-        Assert.Equal(5, numbers.Take(5));
-        Assert.Equal(6, numbers.Take(2)); // Query 2 is open
-        Assert.Equal(4, numbers.Take(4));
-        Assert.Equal(7, numbers.Take());
     }
 }

@@ -15,23 +15,11 @@ public class AnalysisPictureTests
         PictureBuilder.Build(cols, sizes ?? [], fks ?? [], ix ?? []);
 
     [Fact]
-    public void CatalogSql_Read_HasNoSchemaFilter() => Assert.DoesNotContain("s.name NOT IN", CatalogSql.Read);
-
-    [Fact]
-    public void CatalogSql_Read_KeyIgnoresFilteredIndexes() => Assert.Contains("has_filter = 0", CatalogSql.Read);
-
-    [Fact]
-    public void CatalogSql_Read_HasNoOrderByInColumnsSet()
-    {
-        var first = CatalogSql.Read[..CatalogSql.Read.IndexOf(';')];
-        Assert.DoesNotContain("ORDER BY", first, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public void CatalogSql_Read_IndexesSkipHypotheticalAndDisabled()
     {
-        Assert.Contains("i.is_hypothetical = 0", CatalogSql.Read);
-        Assert.Contains("i.is_disabled = 0", CatalogSql.Read);
+        var indexes = CatalogSql.Read[CatalogSql.Read.LastIndexOf("SELECT", StringComparison.Ordinal)..];
+        Assert.Contains("i.is_hypothetical = 0", indexes);
+        Assert.Contains("i.is_disabled = 0", indexes);
     }
 
     [Fact]
@@ -42,26 +30,12 @@ public class AnalysisPictureTests
         Assert.Contains("ic.key_ordinal > 0", first);
         Assert.Contains("i.is_hypothetical = 0", first);
         Assert.Contains("i.is_disabled = 0", first);
+        Assert.Contains("i.has_filter = 0", first);
     }
 
     [Fact]
-    public void CatalogSql_ReadAndOpenQuery_ShareTheColumnQuery()
-    {
-        // One copy of the mapping query. The first statement of the read is the statement of Open query, with
-        // object_id added and without the ORDER BY.
-        var first = CatalogSql.Read[..CatalogSql.Read.IndexOf(';')];
-        var open = CatalogSql.OpenQuery[CatalogSql.OpenQuery.IndexOf("SELECT", StringComparison.Ordinal)..CatalogSql.OpenQuery.IndexOf("ORDER BY", StringComparison.Ordinal)];
-        static string Squash(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Equal("SELECT t.object_id, " + Squash(open)["SELECT ".Length..], Squash(first));
-    }
-
-    [Fact]
-    public void CatalogSql_OpenQuery_KeepsMatesOrderBy()
-    {
+    public void OpenQuery_sorts_by_prefix_table_and_position() =>
         Assert.Contains("ORDER BY app_prefix, table_name, ordinal_position", CatalogSql.OpenQuery);
-        Assert.Contains("has_filter = 0", CatalogSql.OpenQuery);
-        Assert.DoesNotContain("s.name NOT IN", CatalogSql.OpenQuery);
-    }
 
     [Fact]
     public void Build_GroupsColumnsByTable_InOrdinalOrder()

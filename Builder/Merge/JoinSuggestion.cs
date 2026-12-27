@@ -1,6 +1,6 @@
 namespace LeanSQL.Builder.Merge;
 
-/// <summary>Finds the columns that join a query to a block or filter it, and tells if a join can repeat rows. Pure.</summary>
+/// <summary>Finds the columns that join a query to a block or filter it, and tells if a join can repeat rows.</summary>
 internal static class JoinSuggestion
 {
     /// <summary>
@@ -30,9 +30,7 @@ internal static class JoinSuggestion
             .Select(m => (Pair: new JoinPair(m.Column.Name, m.Target!), Score: Score(m.Column, m.Target!)))
             .ToList();
 
-    /// <summary>
-    /// True if the query certainly has no more than one row for the same values of the columns. False if the app cannot know it.
-    /// </summary>
+    /// <summary>True if the query certainly has no more than one row for the same values of the columns. False if the app cannot know it.</summary>
     public static bool IsUnique(QueryBlock main, IEnumerable<string> columns)
     {
         if (main.IsRaw) return false;

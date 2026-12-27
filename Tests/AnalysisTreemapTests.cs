@@ -37,7 +37,7 @@ public class AnalysisTreemapTests
         double[] weights = [6, 6, 4, 3, 2, 2, 1];
         var rects = Lay(6, 4, weights);
         Assert.Equal(weights.Length, rects.Count);
-        foreach (var r in rects) Assert.Equal(24 * weights[r.Item] / 24, r.W * r.H, 6);
+        foreach (var r in rects) Assert.Equal(weights[r.Item], r.W * r.H, 6);
     }
 
     [Fact]

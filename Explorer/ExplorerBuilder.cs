@@ -82,10 +82,7 @@ public static class ExplorerBuilder
         };
     }
 
-    /// <summary>
-    /// A table. The app loads its columns when the user expands it. The Table Organizer also uses it, but keeps only
-    /// the names.
-    /// </summary>
+    /// <summary>A table. The app loads its columns when the user expands it. The Table Organizer also uses it, but keeps only the names.</summary>
     public static ExplorerNode TableNode(ServerSession s, string db, string schema, string name) =>
         WithColumns(NodeKind.Table, s, db, schema, name);
 

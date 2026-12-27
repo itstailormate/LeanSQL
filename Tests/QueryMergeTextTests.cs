@@ -2,7 +2,8 @@ using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using LeanSQL.Builder.Merge;
 using Xunit;
-using static LeanSQL.Tests.ImportCheck;
+using static LeanSQL.Tests.ApplySamples;
+using static LeanSQL.Tests.QueryMergeTests;
 
 namespace LeanSQL.Tests;
 
@@ -12,8 +13,6 @@ namespace LeanSQL.Tests;
 /// </summary>
 public class QueryMergeTextTests
 {
-    private static BuilderColumn Col(string name, string type = "int", bool key = false) => new() { Name = name, Type = type, IsPrimaryKey = key };
-
     private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
         ["dbo.Orders"] = new[] { Col("Id", key: true), Col("CustomerId"), Col("Tags", "nvarchar(20)") },
@@ -23,7 +22,7 @@ public class QueryMergeTextTests
     private const string Orders = "SELECT o.CustomerId FROM dbo.Orders AS o";
     private const string All = "SELECT c.CustomerId, c.Name FROM dbo.Customers AS c";
 
-    private static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
+    private static Task<Query> Open(string sql) => Check.Open(sql);
 
     /// <summary>The merged query. If <paramref name="database"/> is set, the added query runs in that database.</summary>
     private static async Task<MergeResult> Merge(string from, string to = All, string? database = null, bool isCte = true)
@@ -31,7 +30,7 @@ public class QueryMergeTextTests
         var query = await Open(from);
         if (database != null) query.MoveTo(database);
         var before = SqlGenerator.Generate(query);
-        var merge = QueryMergeTests.Prepare(query, await Open(to));
+        var merge = Prepare(query, await Open(to));
         var use = isCte ? merge.Cte : merge.Subselect;
         var target = merge.Targets[^1];
         var result = use.Apply(new SourceChoices(target, "Late", JoinKind.Left, use.SuggestedPairs(target), Array.Empty<string>()));
@@ -40,13 +39,11 @@ public class QueryMergeTextTests
         return result;
     }
 
-    private static string Sql(MergeResult result) => Flat(SqlGenerator.Generate(result.Query));
-
     private static async Task<string?> WhyNot(string from, string to, string? database = null)
     {
         var query = await Open(from);
         if (database != null) query.MoveTo(database);
-        return QueryMergeTests.Refusal(query, await Open(to));
+        return Refusal(query, await Open(to));
     }
 
     // ───────────────────────────── queries that become SQL text ─────────────────────────────

@@ -14,7 +14,7 @@ internal sealed record NameRules(IReadOnlyDictionary<string, string> Ctes, strin
 
 /// <summary>
 /// Changes the names of CTEs, tables and functions in the SQL that the user typed. It uses the positions from the T-SQL parser. Thus,
-/// comments, texts in quotes and other names stay. A text that cannot contain one of the names is not parsed. Pure.
+/// comments, texts in quotes and other names stay. A text that cannot contain one of the names is not parsed.
 /// </summary>
 internal static class SqlNames
 {

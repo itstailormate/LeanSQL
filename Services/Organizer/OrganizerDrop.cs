@@ -17,7 +17,6 @@ public static class DropZones
 /// <summary>A row of the organizer: a folder, or (with <paramref name="Table"/>) one of the tables of that folder.</summary>
 public sealed record DropRow(OrganizerFolder Folder, OrganizerTable? Table);
 
-/// <summary>The item that the user drags.</summary>
 public abstract record DragSource
 {
     private DragSource() { }
@@ -31,7 +30,6 @@ public abstract record DragSource
     public sealed record ServersDrag(DroppedTable Dropped) : DragSource;
 }
 
-/// <summary>The result of a drop.</summary>
 public abstract record DropAction
 {
     private DropAction() { }

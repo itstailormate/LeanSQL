@@ -26,7 +26,7 @@ public sealed record LevelKeys(ArrayLevel Level, IReadOnlyList<KeySample> Keys);
 
 /// <summary>
 /// The keys of the items at each level, from the outer array to the selected array. <see cref="HasBadJson"/> is true if
-/// a text is not JSON for SQL Server. <see cref="Rows"/> is the number of texts. Pure.
+/// a text is not JSON for SQL Server. <see cref="Rows"/> is the number of texts.
 /// </summary>
 public sealed record ArrayKeys(IReadOnlyList<LevelKeys> Levels, bool HasBadJson, int Rows)
 {

@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Uses a query in a different one, as a CTE, a subselect, a filter or a UNION part. The merge operates on copies. Thus, the two queries
-/// never change, and the SQL that the window shows is the SQL that the user gets. Pure.
+/// never change, and the SQL that the window shows is the SQL that the user gets.
 /// </summary>
 public sealed class QueryMerge
 {

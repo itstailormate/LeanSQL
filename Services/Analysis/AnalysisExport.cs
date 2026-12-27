@@ -15,10 +15,7 @@ public static class AnalysisExport
     private static string N(long v) => v.ToString(Inv);
     private static string B(bool v) => v ? "1" : "0";
 
-    /// <summary>
-    /// One row for each column. The columns and their sequence are the same as in the column query
-    /// (CatalogSql.OpenQuery).
-    /// </summary>
+    /// <summary>One row for each column. The columns and their sequence are the same as in the column query (CatalogSql.OpenQuery).</summary>
     public static void ColumnRows(TextWriter w, DatabasePicture p)
     {
         string[] headers = ["table_schema", "table_name", "app_prefix", "ordinal_position", "column_name", "data_type", "max_length",

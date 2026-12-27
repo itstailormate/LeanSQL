@@ -3,7 +3,7 @@ using LeanSQL.Services.Plans;
 
 namespace LeanSQL.Views;
 
-/// <summary>All items in a tab of the main window: a query editor or a table analysis.</summary>
+/// <summary>The contents of a tab in the main window.</summary>
 public interface IDocumentTab : IDisposable
 {
     ServerSession Session { get; }
@@ -33,10 +33,7 @@ public interface ISavableTab
     bool Save(bool saveAs);
 }
 
-/// <summary>
-/// The state of the last run of a tab. It shows around the Execute buttons (dashed yellow, then green or red for some
-/// seconds).
-/// </summary>
+/// <summary>The state of the last run of a tab. It shows around the Execute buttons (dashed yellow, then green or red for some seconds).</summary>
 public enum RunState { Idle, Running, Succeeded, Failed }
 
 /// <summary>

@@ -2,7 +2,6 @@ using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using LeanSQL.Builder.Merge;
 using Xunit;
-using static LeanSQL.Tests.ImportCheck;
 using static LeanSQL.Tests.QueryMergeTests;
 
 namespace LeanSQL.Tests;
@@ -20,8 +19,6 @@ public class QueryMergeUnionTests
         SqlImport.Parse(SqlGenerator.Generate(result.Query)); // throws if it is not valid
         return result;
     }
-
-    private static string Sql(MergeResult result) => Flat(SqlGenerator.Generate(result.Query));
 
     private static async Task<string?> WhyNot(string from, string to, int target = 0)
     {

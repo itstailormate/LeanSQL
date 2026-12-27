@@ -15,7 +15,7 @@ public class EditorHelpTests
     {
         var sources = CompletionSource.Sources("SELECT * FROM dbo.Orders o JOIN Shop.dbo.OrderItems AS oi ON oi.OrderId = o.Id WHERE 1 = 1");
         Assert.Equal("Orders", sources["o"].Table);
-        Assert.Equal("dbo.OrderItems".Split('.')[1], sources["oi"].Table);
+        Assert.Equal("OrderItems", sources["oi"].Table);
         Assert.Equal("Shop.dbo.OrderItems", sources["oi"].FullName);
         Assert.False(sources.ContainsKey("WHERE"));
     }

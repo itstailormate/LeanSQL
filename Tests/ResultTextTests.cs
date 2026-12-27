@@ -1,9 +1,10 @@
+using System.IO;
 using LeanSQL.Services;
 using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The text of a result for the clipboard, and the rows that a copy or an export of the full result takes.</summary>
+/// <summary>The text of a result for the clipboard, its CSV, and the rows that a copy or an export of the full result takes.</summary>
 public class ResultTextTests
 {
     private static ResultSet Result(string[] columns, params string?[][] rows)
@@ -36,6 +37,20 @@ public class ResultTextTests
     [InlineData(" \"after a space\"")]
     public void Other_values_stay_as_they_are(string value) =>
         Assert.Equal($"{value}\tNULL\r\n", Copy(Result(["note", "n"], [value, null])));
+
+    [Theory]
+    [InlineData(0, "0 rows")]
+    [InlineData(1, "1 row")]
+    [InlineData(2, "2 rows")]
+    public void One_row_is_not_rows(long count, string text) => Assert.Equal(text, ResultText.RowCount(count));
+
+    [Fact]
+    public void Csv_puts_commas_quotes_and_line_breaks_in_quotes()
+    {
+        using var w = new StringWriter { NewLine = "\n" };
+        ResultText.WriteCsv(w, ["a,b", "c"], [new string?[] { "x\"y", "line1\nline2" }, new string?[] { null, "plain" }]);
+        Assert.Equal("\"a,b\",c\n\"x\"\"y\",\"line1\nline2\"\n,plain\n", w.ToString());
+    }
 
     [Fact]
     public void A_column_name_with_a_tab_goes_in_quotes() =>

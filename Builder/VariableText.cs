@@ -6,7 +6,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// Finds and renames variables in SQL text. It uses the tokens of the T-SQL parser. Thus, text in quotes, comments and longer
-/// names do not confuse it. Pure.
+/// names do not confuse it.
 /// </summary>
 internal static class VariableText
 {

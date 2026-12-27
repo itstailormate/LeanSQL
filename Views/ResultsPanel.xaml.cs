@@ -13,14 +13,11 @@ namespace LeanSQL.Views;
 /// <summary>
 /// Runs SQL and shows the results: one tab for each result set (rows come in while the query runs),
 /// and Messages, with Copy with headers and Export CSV. It owns the course and the state of a run. The connection is in
-/// <see cref="RunConnection"/>, and the grids are in <see cref="ResultGridTabs"/>. Query tabs and the query builder use it.
+/// <see cref="RunConnection"/>, and the grids are in <see cref="ResultGridTabs"/>.
 /// </summary>
 public partial class ResultsPanel : UserControl, IDisposable
 {
-    /// <summary>
-    /// The UI time for each tick to move received rows into grids. Thus, the window stays responsive at all download
-    /// speeds.
-    /// </summary>
+    /// <summary>The UI time for each tick to move received rows into grids. Thus, the window stays responsive at all download speeds.</summary>
     private static readonly TimeSpan PumpBudget = TimeSpan.FromMilliseconds(40);
 
     private readonly DispatcherTimer _runTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
@@ -86,10 +83,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     /// <summary>A run ended with results or errors (not if the user cancelled it).</summary>
     public event EventHandler? RunFinished;
 
-    /// <summary>
-    /// There is new data to see (a result set, or the messages of a completed run). If the host hid the panel, it shows
-    /// it.
-    /// </summary>
+    /// <summary>There is new data to see (a result set, or the messages of a completed run). If the host hid the panel, it shows it.</summary>
     public event EventHandler? ContentArrived;
 
     /// <summary>
@@ -312,7 +306,6 @@ public partial class ResultsPanel : UserControl, IDisposable
         ContentArrived?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Removes the result tabs and releases their data (also the temp files).</summary>
     private void ClearResults()
     {
         _grids.Clear();

@@ -5,8 +5,8 @@ namespace LeanSQL.Services;
 
 /// <summary>
 /// The only place that uses the T-SQL parser of Microsoft (ScriptDom). The parser, and all code that reads its tree, go one level deeper
-/// for each UNION, OR, bracket or call in a call. .NET cannot catch a stack that is full: it ends the app. Thus, the work with a tree is
-/// done on a large stack. A tree can leave that stack only if <see cref="IsTooDeep"/> is false.
+/// for each UNION, OR, bracket or call in a call. Thus, the work with a tree is done on a large stack (refer to
+/// <see cref="LargeStack"/>). A tree can leave that stack only if <see cref="IsTooDeep"/> is false.
 /// </summary>
 public static class ScriptParser
 {

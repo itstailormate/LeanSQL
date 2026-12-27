@@ -53,7 +53,7 @@ public sealed class QueryOption(string heading, string off, string on)
 /// <summary>
 /// The choices of the user in the JSON writer, and the texts that the window shows. There are two kinds:
 /// <see cref="OpenJsonQuery"/> reads the items of an array as rows, and <see cref="ExtractQuery"/> reads the fields of an
-/// object as columns. Pure.
+/// object as columns.
 /// </summary>
 public abstract class JsonQuery
 {
@@ -78,7 +78,6 @@ public abstract class JsonQuery
     /// <summary>The keys, in the sequence of the window. The first list is the selected array or object.</summary>
     public abstract IReadOnlyList<KeyList> Lists { get; }
 
-    /// <summary>The notes of this kind of query.</summary>
     protected abstract IEnumerable<string> OwnNotes { get; }
 
     /// <summary>The title of the window. <paramref name="column"/> is the name of the JSON column.</summary>

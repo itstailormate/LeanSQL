@@ -2,7 +2,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
 
-/// <summary>Reads DECLARE and SET statements into the variables of a query. Pure.</summary>
+/// <summary>Reads DECLARE and SET statements into the variables of a query.</summary>
 internal static class VariableImport
 {
     /// <summary>

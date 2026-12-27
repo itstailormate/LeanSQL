@@ -13,10 +13,10 @@ public sealed record MapRequest(MapMode Mode, int? Centre, int Steps, MapColumns
     GuessLinksIn GuessIn = GuessLinksIn.Both);
 
 /// <summary>
-/// The content of the map, calculated in one step without side effects (not on the UI thread): the mode and centre that
-/// the map uses, the layout, the
-/// scene to draw, and a note if a large database opened in Around a table in place of Whole (§10 of the design). If guessed
-/// links show, they count as links: they bring tables in (Around a table), and they group and place tables (the two modes).
+/// The content of the map, calculated in one step without side effects (not on the UI thread): the mode and centre that the
+/// map uses, the layout, the scene to draw, and a note if a large database opened in Around a table in place of Whole. If
+/// guessed links show, they count as links: they bring tables in (Around a table), and they group and place tables (the two
+/// modes).
 /// </summary>
 public sealed record MapPlan(MapMode Mode, int? Centre, SchemaLayout Layout, MapScene Scene, string? Note)
 {

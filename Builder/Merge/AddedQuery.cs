@@ -3,7 +3,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// A query that is ready for its place in a different one. All that does not depend on the selections of the user is done: the variables,
-/// the names of the CTEs, the names of the databases, and the ORDER BY. The two original queries never change. Pure.
+/// the names of the CTEs, the names of the databases, and the ORDER BY. The two original queries never change.
 /// </summary>
 /// <param name="Query">The added query. Its first part is the SELECT to use, also if the original had more parts.</param>
 /// <param name="Variables">The variables of the merged query: those of the target, and the added ones.</param>

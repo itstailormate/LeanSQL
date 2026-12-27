@@ -225,10 +225,7 @@ public sealed class Query
 
     public bool IsEmpty => AllBlocks().All(b => b.Tables.Count == 0 && !b.IsRaw);
 
-    /// <summary>
-    /// You can sort by a source column (not an output column) only if there is one part, with no grouping and no
-    /// DISTINCT.
-    /// </summary>
+    /// <summary>You can sort by a source column (not an output column) only if there is one part, with no grouping and no DISTINCT.</summary>
     public bool AllowsColumnSort => Parts.Count == 1 && !Parts[0].IsGrouped && !Parts[0].Distinct;
 
     /// <summary>Removes the sort items whose column is not there or is not permitted. Returns them.</summary>

@@ -16,7 +16,7 @@ public sealed record SelectItem(string? Name, bool IsStar, string? Qualifier);
 /// <summary>
 /// Finds the CTEs and FROM subselects in a script, for autocomplete. It uses the text (it matches brackets, and
 /// skips strings and comments). Thus, it operates while the outer query is only partly typed. It parses only each
-/// body. If a body does not parse, it has no columns. Pure.
+/// body. If a body does not parse, it has no columns.
 /// </summary>
 public static partial class DerivedTables
 {

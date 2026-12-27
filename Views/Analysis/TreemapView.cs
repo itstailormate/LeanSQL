@@ -89,8 +89,8 @@ internal sealed class TreemapView : FrameworkElement
 
     /// <summary>
     /// The cells of the picture: groups squarified by used size. A group with sufficient space gets a name strip along
-    /// its top (a click on it
-    /// filters to the group), and its tables are squarified below the strip. Thus, no table hides the strip. Pure.
+    /// its top (a click on it filters to the group), and its tables are squarified below the strip. Thus, no table
+    /// hides the strip.
     /// </summary>
     internal static List<Cell> Cells(DatabasePicture picture, GroupBy groupBy, Size size)
     {
@@ -171,7 +171,6 @@ internal sealed class TreemapView : FrameworkElement
         {
             MaxTextWidth = r.Width - 8, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis,
         };
-        // Group labels use the top-left corner of the first table. Keep table labels at the bottom-left.
         dc.DrawText(ft, new Point(r.X + 4, r.Bottom - ft.Height - 3));
     }
 

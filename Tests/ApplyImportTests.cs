@@ -258,7 +258,7 @@ public class ApplyImportTests
         Assert.NotEmpty(result.Notes);
     }
 
-    // ───────────────────────────── found by the review: the meaning must not change ─────────────────────────────
+    // ───────────────────────────── the meaning must not change ─────────────────────────────
 
     [Theory]
     [InlineData("WITH a AS (SELECT * FROM dbo.Orders o CROSS APPLY dbo.Unknown(o.Id) f) SELECT a.* FROM a",

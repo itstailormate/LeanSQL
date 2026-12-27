@@ -78,7 +78,6 @@ public sealed record MissingIndex(double Impact, string Database, string Schema,
 /// <summary>An item in a plan that is worth a look. It points to the related operator.</summary>
 public sealed record PlanFinding(string Text, PlanOperator? Operator, bool Serious);
 
-/// <summary>The plan of one statement.</summary>
 public sealed class PlanStatement
 {
     public required string Text { get; init; }

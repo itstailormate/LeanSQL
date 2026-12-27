@@ -7,17 +7,14 @@ public sealed record ColumnRow(int ObjectId, string Schema, string Table, string
 /// <summary>Set 2: the pages of each table (8 KB each).</summary>
 public sealed record SizeRow(int ObjectId, long? ReservedPages, long? UsedPages);
 
-/// <summary>
-/// Set 3: one row for each foreign key column pair. The actions are the same as in sys.foreign_keys (0 = no action, 1 =
-/// cascade).
-/// </summary>
+/// <summary>Set 3: one row for each foreign key column pair. The actions are the same as in sys.foreign_keys (0 = no action, 1 = cascade).</summary>
 public sealed record FkRow(string Name, int ChildId, int ParentId, int Ordinal, int ChildColumn, int ParentColumn,
     bool NotTrusted, bool Disabled, byte DeleteAction, byte UpdateAction);
 
 /// <summary>Set 4: one row for each index key column.</summary>
 public sealed record IndexColumnRow(int ObjectId, int IndexId, int KeyOrdinal, int ColumnId, bool IsPrimaryKey);
 
-/// <summary>Changes the rows of the catalog read into a <see cref="DatabasePicture"/>. Pure.</summary>
+/// <summary>Changes the rows of the catalog read into a <see cref="DatabasePicture"/>.</summary>
 public static class PictureBuilder
 {
     private const long PageKb = 8;

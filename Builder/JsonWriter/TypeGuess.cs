@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace LeanSQL.Builder.JsonWriter;
 
-/// <summary>The SQL type of a key, from its values. The user can change it. Pure.</summary>
+/// <summary>The SQL type of a key, from its values. The user can change it.</summary>
 public static partial class TypeGuess
 {
     /// <summary>A key that stays JSON: a nested list or an empty object.</summary>

@@ -4,14 +4,12 @@ namespace LeanSQL.Services.Analysis;
 public sealed record GuessedLink(int ChildId, int ChildColumn, int ParentId, int ParentColumn, int Score, string Reason);
 
 /// <summary>
-/// Guesses links from column names to tables with a key on one column (§9 of the design; date and time key columns are not used).
-/// The scores: the name of the key itself (95), or for a bare ID key, the table name + Id / _Id (90). Singular/plural
-/// form −5. The table name
+/// Guesses links from column names to tables with a key on one column (date and time key columns are not used). The scores: the
+/// name of the key itself (95), or for a bare ID key, the table name + Id / _Id (90). Singular/plural form −5. The table name
 /// without its app prefix −10. Same schema +5. Child column with an index +5. More than one matching table −25. The maximum is 100.
-/// There is never a link for: a type mismatch, a column with a real foreign key, a column that is the single-column primary
-/// key of its own table, a pair that a real foreign key already joins (in one of the two directions), the own table of
-/// the column, generic names.
-/// The method returns only scores of <see cref="DrawFrom"/> or more. Pure.
+/// There is never a link for: a type mismatch, a column with a real foreign key, a column that is the single-column primary key of
+/// its own table, a pair that a real foreign key already joins (in one of the two directions), the own table of the column, generic
+/// names. The method returns only scores of <see cref="DrawFrom"/> or more.
 /// </summary>
 public static class LinkGuesser
 {

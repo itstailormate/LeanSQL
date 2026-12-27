@@ -5,7 +5,8 @@ namespace LeanSQL.Tests;
 /// <summary>Sources and calls for the APPLY tests.</summary>
 internal static class ApplySamples
 {
-    public static BuilderColumn Col(string name, string type = "int") => new() { Name = name, Type = type };
+    public static BuilderColumn Col(string name, string type = "int", bool key = false) =>
+        new() { Name = name, Type = type, IsPrimaryKey = key };
 
     public static SourceColumns All(params BuilderColumn[] columns) => SourceColumns.All(columns);
 

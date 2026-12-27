@@ -25,40 +25,20 @@ public class JsonTargetTests
         return path == "$" ? place : $"{place} | {path}"; // $ is all keys
     }
 
-    [Fact]
-    public void Target_array() => Assert.Equal("list: $.orders", Describe(At("orders"), JsonValueKind.Array));
-
-    [Fact]
-    public void Target_object() => Assert.Equal("object: $.shop.payment", Describe(At("shop", "payment"), JsonValueKind.Object));
-
-    [Fact]
-    public void Target_root_object() => Assert.Equal("object: $", Describe(At(), JsonValueKind.Object));
-
-    [Fact]
-    public void Target_field() => Assert.Equal("object: $.shop.payment | $.price", Describe(At("shop", "payment", "price"), JsonValueKind.Number));
-
-    [Fact]
-    public void Target_null_field() => Assert.Equal("object: $.payment | $.cards", Describe(At("payment", "cards"), JsonValueKind.Null));
-
-    [Fact]
-    public void Target_field_of_the_root() => Assert.Equal("object: $ | $.id", Describe(At("id"), JsonValueKind.Number));
-
-    [Fact]
-    public void Target_item_of_a_list() => Assert.Equal("list: $.orders", Describe(At("orders", null), JsonValueKind.Object));
-
-    [Fact]
-    public void Target_object_in_a_list() =>
-        Assert.Equal("list: $.orders | $.customer", Describe(At("orders", null, "customer"), JsonValueKind.Object));
-
-    [Fact]
-    public void Target_field_in_the_inner_list() =>
-        Assert.Equal("list: $.orders $.prompts | $.a.b", Describe(At("orders", null, "prompts", null, "a", "b"), JsonValueKind.String));
-
-    [Fact]
-    public void Target_plain_item() => Assert.Equal("list: $.ids", Describe(At("ids", null), JsonValueKind.Number));
-
-    [Fact]
-    public void Target_list_in_a_list() => Assert.Equal("list: $.a $", Describe(At("a", null, null), JsonValueKind.Object));
+    [Theory]
+    [InlineData(JsonValueKind.Array, "list: $.orders", "orders")]
+    [InlineData(JsonValueKind.Object, "object: $.shop.payment", "shop", "payment")]
+    [InlineData(JsonValueKind.Object, "object: $")]
+    [InlineData(JsonValueKind.Number, "object: $.shop.payment | $.price", "shop", "payment", "price")]
+    [InlineData(JsonValueKind.Null, "object: $.payment | $.cards", "payment", "cards")]
+    [InlineData(JsonValueKind.Number, "object: $ | $.id", "id")]
+    [InlineData(JsonValueKind.Object, "list: $.orders", "orders", null)] // null: an item of the list
+    [InlineData(JsonValueKind.Object, "list: $.orders | $.customer", "orders", null, "customer")]
+    [InlineData(JsonValueKind.String, "list: $.orders $.prompts | $.a.b", "orders", null, "prompts", null, "a", "b")]
+    [InlineData(JsonValueKind.Number, "list: $.ids", "ids", null)]
+    [InlineData(JsonValueKind.Object, "list: $.a $", "a", null, null)]
+    [InlineData(JsonValueKind.Number, "nothing")]
+    public void The_target_of_a_place(JsonValueKind kind, string expected, params string?[] segments) => Assert.Equal(expected, Describe(segments, kind));
 
     [Fact]
     public void Each_target_makes_its_kind_of_query()
@@ -81,7 +61,4 @@ public class JsonTargetTests
         Assert.True(JsonTarget.For(At("orders"), JsonValueKind.Array)!.UsesOpenJson);
         Assert.False(JsonTarget.For(At(), JsonValueKind.Object)!.UsesOpenJson);
     }
-
-    [Fact]
-    public void Target_root_value() => Assert.Equal("nothing", Describe(At(), JsonValueKind.Number));
 }

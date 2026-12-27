@@ -11,7 +11,7 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// The Overview tab (§8 of the design): tiles, data volume treemap, largest tables, breakdown, column types, findings, and the
+/// The Overview tab: tiles, data volume treemap, largest tables, breakdown, column types, findings, and the
 /// tables list with the columns of the selected table. A click on a group, type or finding filters the list. No new query runs.
 /// </summary>
 internal sealed class OverviewView : Grid

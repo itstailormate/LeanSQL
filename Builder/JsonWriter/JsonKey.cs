@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// One key of the items of an array, with the keys of the objects in it. The tree keeps the columns of one object
-/// together, also if a later item has more keys. The root has no name and no parent. Pure.
+/// together, also if a later item has more keys. The root has no name and no parent.
 /// </summary>
 internal sealed class JsonKey(string name, JsonKey? parent)
 {

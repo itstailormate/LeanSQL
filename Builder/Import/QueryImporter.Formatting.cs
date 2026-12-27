@@ -9,9 +9,9 @@ internal sealed partial class QueryImporter
 {
     /// <summary>
     /// Removes the formatting wrappers from an expression, starting with the outermost wrapper. The wrappers are: x
-    /// COLLATE c, CONVERT / TRY_CONVERT,
-    /// CAST / TRY_CAST, COALESCE(x, …), DATEPART(unit, x), YEAR / MONTH / DAY(x), EOMONTH(x), and the
-    /// SO… / EO… forms that the builder writes. Returns the steps (innermost first) and the expression in them.
+    /// COLLATE c, CONVERT / TRY_CONVERT, CAST / TRY_CAST, COALESCE(x, …), DATEPART(unit, x), YEAR / MONTH / DAY(x),
+    /// EOMONTH(x), and the SO… / EO… forms that the builder writes. Returns the steps (innermost first) and the
+    /// expression in them.
     /// </summary>
     private (List<FormatStep> Steps, ScalarExpression Core) Unwrap(ScalarExpression e)
     {
@@ -98,10 +98,7 @@ internal sealed partial class QueryImporter
         TimeUnit.SoWeek, TimeUnit.EoWeek, TimeUnit.SoMonth, TimeUnit.SoQuarter, TimeUnit.EoQuarter, TimeUnit.SoYear, TimeUnit.EoYear
     }.Select(unit => (unit, FormOf(unit))).ToList();
 
-    /// <summary>
-    /// The SO… / EO… forms that the builder writes (for example DATEFROMPARTS(YEAR(x), MONTH(x), 1)). The match uses
-    /// their text.
-    /// </summary>
+    /// <summary>The SO… / EO… forms that the builder writes (for example DATEFROMPARTS(YEAR(x), MONTH(x), 1)). The match uses their text.</summary>
     private (TimeUnit?, ScalarExpression?) TimePattern(ScalarExpression e)
     {
         if (e is not FunctionCall) return (null, null);

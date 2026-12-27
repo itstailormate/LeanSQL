@@ -2,7 +2,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
 
-/// <summary>The SELECT that gives a query its column names. Pure.</summary>
+/// <summary>The SELECT that gives a query its column names.</summary>
 internal static class SelectColumns
 {
     /// <summary>The first SELECT of a UNION, EXCEPT or INTERSECT, or the SELECT itself. The result has its column names.</summary>

@@ -9,10 +9,7 @@ public enum DialogKind { Question, Info, Warning, Error }
 /// <summary>The button that closed a <see cref="ThemedDialog"/>. A close of the window counts as Cancel.</summary>
 public enum DialogChoice { Primary, Secondary, Cancel }
 
-/// <summary>
-/// The LeanSQL replacement for MessageBox: the same palette as the other parts of the app, with buttons in plain
-/// English.
-/// </summary>
+/// <summary>The LeanSQL replacement for MessageBox: the same palette as the other parts of the app, with buttons in plain English.</summary>
 public partial class ThemedDialog : Window
 {
     private DialogChoice _choice = DialogChoice.Cancel;

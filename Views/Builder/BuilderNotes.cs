@@ -3,7 +3,7 @@ using LeanSQL.Builder.Import;
 
 namespace LeanSQL.Views.Builder;
 
-/// <summary>The texts of the hint on the canvas after a change. Each text is null if there is nothing to tell. Pure.</summary>
+/// <summary>The texts of the hint on the canvas after a change. Each text is null if there is nothing to tell.</summary>
 internal static class BuilderNotes
 {
     /// <summary>The notes that have a text, in one line.</summary>

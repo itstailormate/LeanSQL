@@ -35,9 +35,7 @@ public sealed record AnalysedForeignKey(string Name, int ChildId, int ParentId, 
     public bool IsSelf => ChildId == ParentId;
 }
 
-/// <summary>
-/// All data that the database analysis window has, from one catalog read. It is read-only. Leave out makes a smaller copy.
-/// </summary>
+/// <summary>All data that the database analysis window has, from one catalog read. It is read-only. Leave out makes a smaller copy.</summary>
 public sealed class DatabasePicture(IReadOnlyList<AnalysedTable> tables, IReadOnlyList<AnalysedForeignKey> foreignKeys,
     IReadOnlyList<AnalysedIndex> indexes)
 {

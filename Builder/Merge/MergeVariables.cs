@@ -2,7 +2,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Puts the variables of one query into a different one. Equal variables are shared. A different variable with the same name gets a new
-/// name at each location that uses it. Pure.
+/// name at each location that uses it.
 /// </summary>
 internal sealed class MergeVariables
 {

@@ -1,13 +1,8 @@
 namespace LeanSQL.Services.Analysis;
 
 /// <summary>
-/// The one catalog read of the database analysis window (four result sets), and the text that Open query shows. The two come from
-/// one copy of the column query (one row for each column). The window version has three changes. It has no schema
-/// filter (Leave out does that in the window).
-/// Filtered unique indexes are not keys. It adds object_id to join the other sets. A key column is a key column
-/// of a live index. INCLUDE columns, partitioning columns, disabled indexes and hypothetical (Tuning Advisor) indexes
-/// are not keys. The read has no ORDER BY
-/// (the window sorts the data). Open query keeps its ORDER BY.
+/// The catalog read of the Database Analyzer, and the text of Open query. The two use one copy of the column query.
+/// A key column is a key column of an index that is live and has no filter. An included column is not a key.
 /// </summary>
 public static class CatalogSql
 {
@@ -76,10 +71,7 @@ public static class CatalogSql
           AND ic.key_ordinal > 0 AND ic.is_included_column = 0;
         """;
 
-    /// <summary>
-    /// The column query in the form for a person: it keeps its ORDER BY, has no schema filter, and does not count
-    /// filtered unique indexes.
-    /// </summary>
+    /// <summary>The column query for a person: sorted, without a schema filter.</summary>
     public const string OpenQuery = $"""
         -- Database Analyzer: one row per column (the window leaves out schemas itself; add a filter here if you want one)
         SELECT

@@ -5,7 +5,6 @@ namespace LeanSQL.Services;
 /// <summary>The server level (logins, server roles) or the database level (users, database roles).</summary>
 public enum SecurityScope { Server, Database }
 
-/// <summary>A login, user or role.</summary>
 public sealed record PrincipalInfo(string Name, string Type, bool IsRole, bool IsFixedRole, bool IsDisabled, DateTime? Created, string? Default);
 
 /// <summary>

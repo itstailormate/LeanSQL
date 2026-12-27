@@ -7,7 +7,7 @@ internal static class StartDatabase
 {
     /// <summary>
     /// The database of the active tab, then the database selected in the explorer. Each one counts only if it is of the same
-    /// <paramref name="session"/>: a different server can have a database with the same name. Null: the default database of the login. Pure.
+    /// <paramref name="session"/>: a different server can have a database with the same name. Null: the default database of the login.
     /// </summary>
     /// <param name="tab">The active tab. Its database is null if it does not count, for example an empty Visual Query.</param>
     /// <param name="selected">The selected item of the explorer.</param>
@@ -17,7 +17,7 @@ internal static class StartDatabase
     private static string? Of(ServerSession session, (ServerSession Session, string? Database)? place) =>
         place is { } p && p.Session == session ? p.Database : null;
 
-    /// <summary>The user connected again to a server that is already connected. Null: no new query opens. Pure.</summary>
+    /// <summary>The user connected again to a server that is already connected. Null: no new query opens.</summary>
     /// <param name="openTab">False if the caller opens its own tab (Table Organizer, history).</param>
     /// <param name="requested">The database that the user asked for. Empty if there is none.</param>
     /// <param name="connected">The database of the open connection.</param>

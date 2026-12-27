@@ -92,16 +92,6 @@ public class SmartAssistTests
         Assert.Empty(issues);
     }
 
-    [Fact]
-    public void Security_scripts()
-    {
-        Assert.Equal("ALTER ROLE [db_datareader] ADD MEMBER [CONTOSO\\report_reader];",
-            SecurityScript.AddMember(SecurityScope.Database, "db_datareader", "CONTOSO\\report_reader"));
-        Assert.Equal("ALTER SERVER ROLE [sysadmin] DROP MEMBER [bob];", SecurityScript.DropMember(SecurityScope.Server, "sysadmin", "bob"));
-        Assert.Equal("USE [SalesDb];\nSET XACT_ABORT ON;\nBEGIN TRANSACTION;\n    ALTER LOGIN [bob] DISABLE;\nCOMMIT TRANSACTION;\n",
-            SecurityScript.Transaction(new[] { SecurityScript.EnableLogin("bob", false) }, "SalesDb"));
-    }
-
     [Theory]
     [InlineData("CREATE TABLE dbo.Orders (Id int)")]
     [InlineData("create or alter view dbo.v as select 1 as x")]

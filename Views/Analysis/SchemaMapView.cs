@@ -11,7 +11,7 @@ using LeanSQL.Services.Analysis;
 namespace LeanSQL.Views.Analysis;
 
 /// <summary>
-/// The Schema map tab (§9 of the design): read-only boxes and lines from real foreign keys, in Whole database or Around a table mode
+/// The Schema map tab: read-only boxes and lines from real foreign keys, in Whole database or Around a table mode
 /// (the steps count separately in each direction), with optional guessed links. One <see cref="MapRequest"/> tells what to draw.
 /// <see cref="MapPlan"/> calculates it, not on the UI thread (the tab shows only the latest request). The side panel is
 /// <see cref="MapSidePanel"/>.
@@ -38,9 +38,8 @@ internal sealed class SchemaMapView : Grid
     private string _filter = "";
     private int _version;
 
-    // The app calculates this one time for each picture and same-prefix setting, at the first use (they do not depend
-    // on mode or centre). It is a Lazy.
-    // Thus, a background thread can read it safely.
+    // The app calculates this one time for each picture and same-prefix setting, at the first use (they do not depend on mode or centre).
+    // It is a Lazy: a background thread can read it safely.
     private (DatabasePicture Picture, bool SamePrefix, Lazy<IReadOnlyList<GuessedLink>> Links)? _guessCache;
 
     public SchemaMapView(AnalysisWindow host)
@@ -52,7 +51,6 @@ internal sealed class SchemaMapView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 300 });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
 
-        // Toolbar
         var bar = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 7, 10, 7) };
         _modeGroup = new SegmentGroup(["Whole database", "Around a table"], 0, i =>
         {
@@ -96,7 +94,6 @@ internal sealed class SchemaMapView : Grid
         _centreBox.ToolTip = "The table to centre the map on: type part of its name to search";
         _centreBox.Picked += (_, id) => { if (id != _request.Centre) Centre(id); };
 
-        // Map
         _canvas.LayoutTransform = _zoom;
         _scroller = new ScrollViewer
         {
@@ -127,7 +124,6 @@ internal sealed class SchemaMapView : Grid
         _canvas.BoxMenu = BoxMenu;
         _canvas.GuessMenu = GuessMenu;
 
-        // Side panel
         _side.OptionsChanged += (_, _) => _ = RecomputeAsync();
         _side.SelectRequested += (_, id) => Select(id);
         _side.CentreRequested += (_, id) => Centre(id);

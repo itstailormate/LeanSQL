@@ -212,10 +212,7 @@ public static class SmartAssistCheck
         public List<NamedTableReference> Tables { get; } = new();
         public List<(ColumnReferenceExpression Column, List<Scope> Scopes)> Columns { get; } = new();
 
-        /// <summary>
-        /// The CTEs and tables that the script creates (CREATE TABLE, SELECT INTO). They are not in the catalog at this
-        /// time.
-        /// </summary>
+        /// <summary>The CTEs and tables that the script creates (CREATE TABLE, SELECT INTO). They are not in the catalog at this time.</summary>
         public HashSet<string> LocalNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public override void Visit(CommonTableExpression node) => LocalNames.Add(node.ExpressionName.Value);

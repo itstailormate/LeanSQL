@@ -46,7 +46,6 @@ public sealed class PlanView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
 
-        // Summary bar
         var bar = new DockPanel();
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(actions, Dock.Right);
@@ -72,7 +71,6 @@ public sealed class PlanView : Grid
         SetColumnSpan(_banners, 2);
         Children.Add(_banners);
 
-        // Plan canvas
         _canvas.LayoutTransform = _zoom;
         _scroller = new ScrollViewer
         {
@@ -92,7 +90,6 @@ public sealed class PlanView : Grid
         SetRow(_scroller, 2);
         Children.Add(_scroller);
 
-        // Details
         var side = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _details };
         var sideHost = new Border { BorderThickness = new Thickness(1, 0, 0, 0), Child = side };
         sideHost.SetResourceReference(Border.BackgroundProperty, "Lean.PanelBg");
@@ -180,10 +177,7 @@ public sealed class PlanView : Grid
 
     // ───────────────────────────── drawing ─────────────────────────────
 
-    /// <summary>
-    /// Draws the plan: the boxes at the positions from <see cref="PlanLayout"/>, and arrows from each input to its
-    /// parent.
-    /// </summary>
+    /// <summary>Draws the plan: the boxes at the positions from <see cref="PlanLayout"/>, and arrows from each input to its parent.</summary>
     private void Draw(PlanStatement plan)
     {
         _canvas.Children.Clear();

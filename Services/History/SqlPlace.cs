@@ -4,7 +4,7 @@ namespace LeanSQL.Services.History;
 
 /// <summary>
 /// Finds the SQL of a run in the text of its tab, but only if the statement did not change. "DELETE FROM dbo.Orders" is not in
-/// "DELETE FROM dbo.Orders WHERE Id = 5": if the app selected the first part, F5 would run a different statement than the user sees. Pure.
+/// "DELETE FROM dbo.Orders WHERE Id = 5": if the app selected the first part, F5 would run a different statement than the user sees.
 /// </summary>
 public static class SqlPlace
 {

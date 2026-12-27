@@ -15,7 +15,7 @@ public sealed record ArrayLevel(IReadOnlyList<string> Members)
     public string Name => Members.Count > 0 ? Members[^1] : "Item";
 }
 
-/// <summary>SQL JSON paths. Pure.</summary>
+/// <summary>SQL JSON paths.</summary>
 public static partial class JsonPaths
 {
     /// <summary>.name, or ."odd name" if it is not a plain identifier (the path syntax of SQL Server).</summary>

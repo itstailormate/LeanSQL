@@ -11,7 +11,7 @@ public enum RunOutcome
     Running
 }
 
-/// <summary>One run in the history: what ran, where, and how it ended. It never contains results. Pure.</summary>
+/// <summary>One run in the history: what ran, where, and how it ended. It never contains results.</summary>
 public sealed record RunRecord
 {
     /// <summary>The history does not keep longer SQL. Ten long scripts would make each save slow.</summary>

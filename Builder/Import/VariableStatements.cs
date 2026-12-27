@@ -2,10 +2,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.Import;
 
-/// <summary>
-/// The rules about the statements that declare and set variables. The JSON writers and Open in Visual Query use the same rules.
-/// Pure.
-/// </summary>
+/// <summary>The rules about the statements that declare and set variables. The JSON writers and Open in Visual Query use the same rules.</summary>
 internal static class VariableStatements
 {
     public const string DependsOnEarlier =

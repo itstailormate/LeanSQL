@@ -3,7 +3,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The links that the schema map guesses from column names (§9 of the design).</summary>
+/// <summary>The links that the schema map guesses from column names.</summary>
 public class AnalysisLinkGuesserTests
 {
     private sealed class Db
@@ -21,7 +21,7 @@ public class AnalysisLinkGuesserTests
                 var parts = c.Split(':');
                 return new AnalysedColumn(i + 1, parts[0], parts.Length > 1 ? parts[1] : "int", 4, false, i < keyColumns);
             }).ToList();
-            _tables.Add(new AnalysedTable(id, schema, name, name.Contains('_') ? name[..name.IndexOf('_')] : name, 0, 0, 0, cols));
+            _tables.Add(new AnalysedTable(id, schema, name, name.Split('_')[0], 0, 0, 0, cols));
             if (keyColumns > 0) _indexes.Add(new AnalysedIndex(id, Enumerable.Range(1, keyColumns).ToList(), true));
             return this;
         }

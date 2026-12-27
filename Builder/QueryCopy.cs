@@ -2,7 +2,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// Copies a query, or one block with the items that it needs. The copy has its own blocks and sources. Thus, a change in one of
-/// the two queries never changes the other one. Pure.
+/// the two queries never changes the other one.
 /// </summary>
 public sealed class QueryCopy
 {
@@ -17,7 +17,6 @@ public sealed class QueryCopy
         _takenNames = to.AllBlocks().Where(b => b.Role == BlockRole.Subquery).Select(b => b.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>The copy.</summary>
     public Query Query { get; }
 
     /// <summary>The block of the copy for a block of the original.</summary>

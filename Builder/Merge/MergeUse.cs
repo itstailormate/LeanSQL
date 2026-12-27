@@ -12,7 +12,7 @@ public sealed record MergeResult(Query Query, QueryBlock Block, BuilderTable Box
 
 /// <summary>
 /// One way to use a query in a different one. Each use has its own selections, thus its own Apply. The window needs only the members here
-/// to offer a use. Pure.
+/// to offer a use.
 /// </summary>
 public abstract class MergeUse
 {

@@ -86,9 +86,7 @@ public sealed class RunHistory(EncryptedFile<RunRecord> file, Func<int> limit)
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    /// Deletes all saved runs. The runs in progress stay: the file gets them when they end.
-    /// </summary>
+    /// <summary>Deletes all saved runs. The runs in progress stay: the file gets them when they end.</summary>
     /// <exception cref="System.IO.IOException">The app cannot delete the file. Then nothing changes.</exception>
     public void Clear()
     {

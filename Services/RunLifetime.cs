@@ -25,10 +25,7 @@ public sealed class RunLifetime
         catch (AggregateException) { /* a cancel callback failed (for example, the command was gone). The token is cancelled, although the callback failed. */ }
     }
 
-    /// <summary>
-    /// The run is complete. The method removes the token source before it disposes it. Thus, a late Cancel finds
-    /// nothing.
-    /// </summary>
+    /// <summary>The run is complete. The method removes the token source before it disposes it. Thus, a late Cancel finds nothing.</summary>
     public void End()
     {
         var cts = _cts;

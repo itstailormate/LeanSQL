@@ -71,10 +71,7 @@ public partial class OrganizerPanel : UserControl
         }
     }
 
-    /// <summary>
-    /// Builds the rows again from the store, and puts back the state of the view (open folders, states, selections,
-    /// filter).
-    /// </summary>
+    /// <summary>Builds the rows again from the store, and puts back the state of the view (open folders, states, selections, filter).</summary>
     private void Rebuild()
     {
         if (_store == null) return;

@@ -50,9 +50,9 @@ public sealed record ProfileResult(long RowsScanned, IReadOnlyList<ColumnDetail>
 public sealed record TopValue(string? Value, long Count, double Percent);
 
 /// <summary>
-/// Facts about one table. They come from the catalog (immediately, with no table scan) and, if the user asks, from
-/// the data (profiling). Row counts and sizes come from sys.partitions and
-/// sys.allocation_units. These need no special permissions.
+/// Facts about one table. They come from the catalog (immediately, with no table scan) and, if the user asks, from the
+/// data (profiling). Row counts and sizes come from sys.partitions and sys.allocation_units. These need no special
+/// permissions.
 /// </summary>
 public static class TableAnalysis
 {
@@ -289,9 +289,7 @@ public static class TableAnalysis
         return sampleRows == null ? $"{name} AS s" : $"(SELECT TOP (@sample) * FROM {name}{(hint ? " WITH (INDEX(0))" : "")}) AS s";
     }
 
-    /// <summary>
-    /// Reads a sample with the hint. Some tables refuse it, for example memory-optimized tables: then one more try without it.
-    /// </summary>
+    /// <summary>Reads a sample with the hint. Some tables refuse it, for example memory-optimized tables: then one more try without it.</summary>
     /// <param name="canRetry">False after a cancel or a lost connection. The query must not start again.</param>
     internal static async Task<T> WithHintAsync<T>(int? sampleRows, Func<bool, Task<T>> read, Func<bool> canRetry)
     {

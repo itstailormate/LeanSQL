@@ -192,10 +192,7 @@ public static class KeyBindings
 
     private static string KeyLabel(Key key) => new Shortcut(key, ModifierKeys.None).ToString();
 
-    /// <summary>
-    /// Saves the shortcuts set in Settings (only the shortcuts that are different from the built-in shortcuts) and
-    /// applies them.
-    /// </summary>
+    /// <summary>Saves the shortcuts set in Settings (only the shortcuts that are different from the built-in shortcuts) and applies them.</summary>
     public static void Apply(IReadOnlyDictionary<AppCommand, IReadOnlyList<Shortcut>> shortcuts)
     {
         var overrides = new Dictionary<string, List<string>>();

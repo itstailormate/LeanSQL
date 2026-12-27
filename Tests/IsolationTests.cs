@@ -1,5 +1,6 @@
 using LeanSQL.Builder;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
@@ -7,8 +8,6 @@ namespace LeanSQL.Tests;
 /// <summary>One block of a query alone: what runs, and which blocks cannot run.</summary>
 public class IsolationTests
 {
-    private static BuilderColumn Col(string name, string type = "int") => new() { Name = name, Type = type };
-
     private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)
     {
         ["dbo.Orders"] = new[] { Col("Id"), Col("CustomerId"), Col("Tags", "nvarchar(200)") },
@@ -17,7 +16,7 @@ public class IsolationTests
 
     private const string Orders = "SELECT o.Id FROM dbo.Orders AS o";
 
-    private static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
+    private static Task<Query> Open(string sql) => Check.Open(sql);
 
     private static string Alone(Query q, QueryBlock block)
     {

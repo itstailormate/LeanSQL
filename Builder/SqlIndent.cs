@@ -3,7 +3,7 @@ using LeanSQL.Services;
 
 namespace LeanSQL.Builder;
 
-/// <summary>Moves SQL to the right, for its place in brackets. Pure.</summary>
+/// <summary>Moves SQL to the right, for its place in brackets.</summary>
 internal static class SqlIndent
 {
     private const string Indent = "    ";

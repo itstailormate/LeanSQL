@@ -18,10 +18,10 @@ namespace LeanSQL.Views;
 public sealed record QueryRequest(string Sql, string? Database);
 
 /// <summary>
-/// The visual query builder. The <see cref="Query"/> is the only source of data. The strip shows the CTEs and the
-/// parts of the result as chips. The canvas draws the selected block
-/// (sources, joins), and the right panel shows its columns, WHERE, HAVING and ORDER BY. The flow view
-/// shows the full statement step by step. The app draws all items on the screen again from the model.
+/// The visual query builder. The <see cref="Query"/> is the only source of data. The strip shows the CTEs and the parts
+/// of the result as chips. The canvas draws the selected block (sources, joins), and the right panel shows its columns,
+/// WHERE, HAVING and ORDER BY. The flow view shows the full statement step by step. The app draws all items on the
+/// screen again from the model.
 /// </summary>
 public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 {
@@ -60,10 +60,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     public string HeaderToolTip => _query.Database is { } db ? $"{Session.Server} · {db}" : Session.Server;
 
     // Runs here (Execute, previews): the results panel below the SQL does the work.
-    /// <summary>
-    /// The database of the query (the database of its first table). If there is no table, the database of the last
-    /// results.
-    /// </summary>
+    /// <summary>The database of the query (the database of its first table). If there is no table, the database of the last results.</summary>
     public string Database => _query.Database ?? Results.Database;
     public ResultsPanel Results => ResultsArea.Results;
 
@@ -744,7 +741,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>Runs the full query (F5 / ▶ Execute). The results show below the SQL.</summary>
     public Task ExecuteAsync(RunMode mode = RunMode.Normal) => RunHereAsync(UserSql(), mode);
 
-    /// <summary>The query has no tables yet.</summary>
     public bool IsEmpty => _query.IsEmpty;
 
     /// <summary>The generated SQL is read-only, so a key changes nothing there. If its pane is folded, the first control gets the focus.</summary>
@@ -767,10 +763,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// <summary>The SQL of the last run, as the user sees it.</summary>
     private string _ranSql = "";
 
-    /// <summary>
-    /// Runs in the database of the query (the database of the first table). Thus, the SQL has the meaning that the
-    /// canvas shows.
-    /// </summary>
+    /// <summary>Runs in the database of the query (the database of the first table). Thus, the SQL has the meaning that the canvas shows.</summary>
     private Task RunHereAsync(string sql, RunMode mode = RunMode.Normal, RunAlone? alone = null)
     {
         if (_query.IsEmpty || Results.IsRunning) return Task.CompletedTask;
@@ -785,7 +778,6 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void SqlHeading_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => _sqlPane.Toggle();
 
-    /// <summary>Ctrl+R: fold or unfold the results (if there are results).</summary>
     public void ToggleResults() => ResultsArea.Toggle();
 
     // The right panel folds to a thin strip at the edge of the window.

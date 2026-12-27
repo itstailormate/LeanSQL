@@ -5,7 +5,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// The values that the user types in the builder, as SQL. "=expr" is SQL, text in quotes stays as typed, NULL is NULL.
-/// The name of a declared variable is that variable. All other text is a number or becomes a text literal. Pure.
+/// The name of a declared variable is that variable. All other text is a number or becomes a text literal.
 /// </summary>
 public static class TypedValue
 {

@@ -12,9 +12,7 @@ public sealed record FunctionName(string? Database, string Schema, string Name);
 /// </summary>
 public sealed record ParsedCall(SourceCall Call, IReadOnlyList<BuilderColumn>? Columns, FunctionName? Function);
 
-/// <summary>
-/// Reads the right side of an APPLY as a <see cref="SourceCall"/>. The import and the APPLY dialog use it. Pure.
-/// </summary>
+/// <summary>Reads the right side of an APPLY as a <see cref="SourceCall"/>. The import and the APPLY dialog use it.</summary>
 internal static partial class CallReader
 {
     /// <summary>

@@ -9,10 +9,7 @@ namespace LeanSQL.Views;
 
 public partial class SettingsWindow : Window
 {
-    /// <summary>
-    /// The approximate memory for each row: 12 text columns of approximately 15 characters each (refer to the sizing
-    /// notes in the README).
-    /// </summary>
+    /// <summary>The approximate memory for each row: 12 text columns of approximately 15 characters each.</summary>
     private const double TypicalBytesPerRow = 800;
 
     public SettingsWindow(SavedData data)

@@ -10,9 +10,7 @@ using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;
 
-/// <summary>
-/// The user wants a query for a value of the JSON viewer. <see cref="Texts"/> are values of the JSON column (a copy).
-/// </summary>
+/// <summary>The user wants a query for a value of the JSON viewer. <see cref="Texts"/> are values of the JSON column (a copy).</summary>
 public sealed record JsonWriteRequest(ResultSource? Source, IReadOnlyList<string> Columns, int JsonColumn, IReadOnlyList<string?> Texts,
     JsonTarget Target);
 

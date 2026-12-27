@@ -1,19 +1,16 @@
 using LeanSQL.Services.Organizer;
 using Xunit;
 using static LeanSQL.Services.Organizer.DropAction;
+using static LeanSQL.Tests.OrganizerStoreTests;
 
 namespace LeanSQL.Tests;
 
 /// <summary>The target of a drag over the Table Organizer, and its result: the rules for the drop guides.</summary>
 public class OrganizerDropTests
 {
-    private int _saves;
-    private OrganizerStore NewStore() => new(new CountedOrganizerFile(new OrganizerFile(), () => _saves++));
+    private static OrganizerStore NewStore() => new(new CountedOrganizerFile(new OrganizerFile(), () => { }));
 
     private static OrganizerTable T(string table) => new() { Server = "sqlserver01", Database = "SalesDb", Schema = "dbo", Table = table };
-
-    private static OrganizerTable Add(OrganizerStore store, OrganizerFolder folder, OrganizerTable table, string? column = null) =>
-        store.AddTables(folder, new[] { new DroppedTable(table, column) })[0];
 
     // Shop › Billing › Deep;  Other;  Shop contains T1, T2;  Other contains U
     private (OrganizerStore Store, OrganizerFolder Shop, OrganizerFolder Billing, OrganizerFolder Deep, OrganizerFolder Other,

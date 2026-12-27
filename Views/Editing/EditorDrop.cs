@@ -33,10 +33,7 @@ public static class EditorDrop
         };
     }
 
-    /// <summary>
-    /// The text that a drop inserts: [schema].[table] for a table or view, [column] for a column. For other items,
-    /// nothing.
-    /// </summary>
+    /// <summary>The text that a drop inserts: [schema].[table] for a table or view, [column] for a column. For other items, nothing.</summary>
     public static string? TextFor(ExplorerNode node) => node.Kind switch
     {
         NodeKind.Table or NodeKind.View => node.QualifiedName,

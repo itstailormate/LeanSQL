@@ -8,9 +8,7 @@ public static class JsonSample
     /// <summary>The limit for all values together. Thus, a column with very long values does not fill the memory.</summary>
     public const long MaxChars = 20_000_000;
 
-    /// <summary>
-    /// The full values of the clicked row and then of the first rows. It is a copy: a new run can remove the result.
-    /// </summary>
+    /// <summary>The full values of the clicked row and then of the first rows. It is a copy: a new run can remove the result.</summary>
     public static IReadOnlyList<string?> Take(ResultSet rs, int column, int clickedRow, long maxChars = MaxChars)
     {
         var texts = new List<string?>();

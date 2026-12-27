@@ -79,7 +79,6 @@ public sealed class ResultGridTabs
         _items.Clear();
     }
 
-    /// <summary>True if <paramref name="grid"/> is in one of these tabs.</summary>
     public bool Contains(ResultGrid? grid) => grid != null && _items.Any(i => i.Grid == grid);
 
     private string Header(ResultSet rs, int number)

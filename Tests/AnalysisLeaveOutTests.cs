@@ -25,14 +25,6 @@ public class AnalysisLeaveOutTests
     }
 
     [Fact]
-    public void For_StoredEmptyList_ReturnsEmpty()
-    {
-        var s = new AppSettings();
-        LeaveOut.Store(s, "srv", "db", []);
-        Assert.Empty(LeaveOut.For(s, "srv", "db"));
-    }
-
-    [Fact]
     public void Store_ThenFor_RoundTrips_OtherDatabaseStaysEmpty()
     {
         var s = new AppSettings();

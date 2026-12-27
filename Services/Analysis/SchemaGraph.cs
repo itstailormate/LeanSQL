@@ -17,7 +17,7 @@ public sealed record SchemaLayout(IReadOnlyList<MapGroup> Groups, IReadOnlyList<
 
 /// <summary>
 /// The structure of the schema map from real foreign keys. It also includes guessed links if the Database Analyzer setting counts them.
-/// The map draws self-references as loops, but they do not link a table to other tables here. Pure.
+/// The map draws self-references as loops, but they do not link a table to other tables here.
 /// </summary>
 public static class SchemaGraph
 {
@@ -127,10 +127,7 @@ public static class SchemaGraph
         return new MapGroup(name, layers.Select(l => (IReadOnlyList<int>)l).ToList());
     }
 
-    /// <summary>
-    /// Removes the edges that close a cycle (DFS back edges). The visit sequence is the object ID, so the result is
-    /// stable.
-    /// </summary>
+    /// <summary>Removes the edges that close a cycle (DFS back edges). The visit sequence is the object ID, so the result is stable.</summary>
     private static List<(int Child, int Parent)> WithoutCycles(HashSet<int> members, List<(int Child, int Parent)> edges)
     {
         var next = edges.ToLookup(e => e.Child, e => e.Parent);
@@ -188,10 +185,7 @@ public static class SchemaGraph
             .ToList();
     }
 
-    /// <summary>
-    /// Two barycentre passes (left to right, then right to left). They decrease the line crossings between adjacent
-    /// layers.
-    /// </summary>
+    /// <summary>Two barycentre passes (left to right, then right to left). They decrease the line crossings between adjacent layers.</summary>
     private static void Order(List<List<int>> layers, List<(int Child, int Parent)> dag)
     {
         var neighbours = dag.SelectMany(e => new[] { (A: e.Child, B: e.Parent), (A: e.Parent, B: e.Child) })

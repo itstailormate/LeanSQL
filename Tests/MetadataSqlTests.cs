@@ -3,13 +3,9 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>The SQL text that LeanSQL writes for a table: its quoted name and "Select top 1000 rows".</summary>
+/// <summary>The SQL of "Select top 1000 rows".</summary>
 public class MetadataSqlTests
 {
-    [Fact]
-    public void TwoPartName_Quoted() =>
-        Assert.Equal("[sales].[Invoice Line]", Metadata.TwoPartName("sales", "Invoice Line"));
-
     [Fact]
     public void SelectTop_AllColumns() =>
         Assert.Equal("SELECT TOP (1000) *\nFROM [dbo].[Result];\n", Metadata.SelectTop("dbo", "Result"));

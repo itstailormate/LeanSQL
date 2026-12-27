@@ -188,8 +188,8 @@ public sealed class ResultGrid : DataGrid
 
     /// <summary>
     /// True if the value starts like an object or array, and the parse is successful. If the grid shows only the start
-    /// of a value, the value counts
-    /// if it starts correctly. (A read of each long value from the disk only to mark a header is slow.)
+    /// of a value, the value counts if it starts correctly. (A read of each long value from the disk only to mark a
+    /// header is slow.)
     /// </summary>
     public static bool LooksLikeJson(string? value)
     {

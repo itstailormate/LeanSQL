@@ -24,7 +24,7 @@ public sealed record RunError(int Number, int Level, int State, string? Procedur
     public RunError InSelection(int lineOffset) => ScriptLine is { } line ? this with { Line = Math.Max(line - lineOffset, 0) } : this;
 }
 
-/// <summary>The texts that a run adds to Messages. Pure.</summary>
+/// <summary>The texts that a run adds to Messages.</summary>
 public static partial class RunMessages
 {
     /// <summary>A run shows this number of results. A grid for each of hundreds of results stops the window.</summary>

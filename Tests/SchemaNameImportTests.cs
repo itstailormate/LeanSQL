@@ -1,5 +1,6 @@
 using LeanSQL.Builder;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 
 namespace LeanSQL.Tests;
 
@@ -9,8 +10,6 @@ namespace LeanSQL.Tests;
 /// </summary>
 public class SchemaNameImportTests
 {
-    private static BuilderColumn Col(string name, string type) => new() { Name = name, Type = type };
-
     private static readonly BuilderColumn[] Orders = { Col("Id", "int"), Col("Total", "decimal(18,2)") };
 
     private static readonly ImportCheck Check = new(new Dictionary<string, IReadOnlyList<BuilderColumn>>(StringComparer.OrdinalIgnoreCase)

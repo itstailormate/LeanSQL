@@ -62,9 +62,7 @@ public partial class MainWindow
         return ranHere && (run.Sql == null || run.Outcome == RunOutcome.Running);
     }
 
-    /// <summary>
-    /// Opens the SQL of a run in a new query tab, in the database where it ran, but does not run it.
-    /// </summary>
+    /// <summary>Opens the SQL of a run in a new query tab, in the database where it ran, but does not run it.</summary>
     private void OpenInNewQuery(RunRecord run)
     {
         BringToFront(); // first, because the question about the server belongs to this window

@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Each name in FROM must have the same meaning after the merge. A CTE gets a new name if the target already has that name. A table gets
-/// the name of its database if the target runs in a different one. If the app is not sure of all names, it refuses. Pure.
+/// the name of its database if the target runs in a different one. If the app is not sure of all names, it refuses.
 /// </summary>
 internal sealed class MergeNames
 {

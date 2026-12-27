@@ -6,15 +6,9 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>Delete saved data: the text of the last question, and the rules that protect other data. No test touches real data.</summary>
-public sealed class SavedDataTests : IDisposable
+public sealed class SavedDataTests : TempFolderTests
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
-
-    public SavedDataTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() => Directory.Delete(_folder, true);
-
-    private string OrganizerPath => Path.Combine(_folder, "organizer.json");
-    private FileStream LockOrganizer() => new(OrganizerPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    private string OrganizerPath => PathOf("organizer.json");
 
     [Theory]
     [InlineData(SavedDataPart.History, "10 runs of the history")]
@@ -59,36 +53,38 @@ public sealed class SavedDataTests : IDisposable
     [Fact]
     public void The_organizer_forgets_its_folders_and_does_not_write_them_again()
     {
-        var store = new OrganizerStore(_folder);
+        var store = new OrganizerStore(Folder);
         store.AddFolder(null, "Shop orders");
         store.Clear();
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
         Assert.Empty(store.Folders);
 
         store.AddFolder(null, "New");
-        Assert.Equal("New", Assert.Single(new OrganizerStore(_folder).Folders).Name);
+        Assert.Equal("New", Assert.Single(new OrganizerStore(Folder).Folders).Name);
     }
 
     [Fact]
     public void If_the_file_is_locked_the_organizer_keeps_its_folders()
     {
-        var store = new OrganizerStore(_folder);
+        var store = new OrganizerStore(Folder);
         store.AddFolder(null, "Shop orders");
-        using (LockOrganizer()) Assert.Throws<IOException>(store.Clear);
+        using (Lock(OrganizerPath)) Assert.Throws<IOException>(store.Clear);
         Assert.Single(store.Folders);
-        Assert.Single(new OrganizerStore(_folder).Folders);
+        Assert.Single(new OrganizerStore(Folder).Folders);
     }
 
     [Fact]
     public void After_a_delete_the_organizer_saves_again_also_if_it_could_not_read_the_file()
     {
-        new OrganizerStore(_folder).AddFolder(null, "Old");
+        new OrganizerStore(Folder).AddFolder(null, "Old");
         OrganizerStore store;
-        using (LockOrganizer()) store = new OrganizerStore(_folder);
+        using (Lock(OrganizerPath)) store = new OrganizerStore(Folder);
+        Assert.True(store.LoadFailed);
         store.AddFolder(null, "A");
-        Assert.Equal("Old", Assert.Single(new OrganizerStore(_folder).Folders).Name);
+        Assert.Single(store.Folders);
+        Assert.Equal("Old", Assert.Single(new OrganizerStore(Folder).Folders).Name);
         store.Clear();
         store.AddFolder(null, "B");
-        Assert.Equal("B", Assert.Single(new OrganizerStore(_folder).Folders).Name);
+        Assert.Equal("B", Assert.Single(new OrganizerStore(Folder).Folders).Name);
     }
 }

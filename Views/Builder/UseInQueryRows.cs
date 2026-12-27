@@ -21,7 +21,6 @@ public sealed record ListedQuery(string Title, Query Query, QueryBuilderTab? Tab
     }
 }
 
-/// <summary>A block of the target query.</summary>
 public sealed record TargetBlock(QueryBlock Block, string Label)
 {
     public override string ToString() => Label;

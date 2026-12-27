@@ -5,7 +5,7 @@ namespace LeanSQL.Builder.JsonWriter;
 /// <summary>
 /// The fields of one object, from all sampled rows. The keys start at the object. Their number of items is
 /// <see cref="Rows"/>, thus a row without the object counts as a row without a value. <see cref="HasBadJson"/> is true if a
-/// text is not JSON for SQL Server. Pure.
+/// text is not JSON for SQL Server.
 /// </summary>
 public sealed record ObjectKeys(IReadOnlyList<KeySample> Keys, bool HasBadJson, int Rows)
 {

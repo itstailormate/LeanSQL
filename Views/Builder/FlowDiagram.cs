@@ -13,8 +13,8 @@ public sealed record FlowStep(FlowStage Stage, QueryBlock? Block);
 
 /// <summary>
 /// Draws a <see cref="Query"/> as a flow, from left to right, in the sequence that SQL Server uses to evaluate it:
-/// CTEs, then for each UNION part a lane of sources → filter → grouping → columns, then
-/// combine, sort and the result. Click a card to select it. Double-click a card to edit its block.
+/// CTEs, then for each UNION part a lane of sources → filter → grouping → columns, then combine, sort and the result.
+/// Click a card to select it. Double-click a card to edit its block.
 /// </summary>
 public sealed class FlowDiagram
 {
@@ -411,7 +411,6 @@ public sealed class FlowDiagram
         _surface.Children.Add(lane);
     }
 
-    /// <summary>A curved arrow from <paramref name="a"/> to <paramref name="b"/>.</summary>
     private void Arrow(Point a, Point b, string brushKey = "Lean.SubtleTextBrush", bool dashed = false)
     {
         var horizontal = Math.Abs(b.X - a.X) >= Math.Abs(b.Y - a.Y);

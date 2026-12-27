@@ -50,9 +50,7 @@ public sealed class VariableList
 
     public List<QueryVariable> Items { get; } = new();
 
-    /// <summary>
-    /// DECLARE and SET statements that the import kept as written, because rows cannot show them. They come before the rows.
-    /// </summary>
+    /// <summary>DECLARE and SET statements that the import kept as written, because rows cannot show them. They come before the rows.</summary>
     public string Setup
     {
         get => _setup;
@@ -140,7 +138,7 @@ public sealed class VariableList
         sql.EndsWith(';') ? sql : sql[(sql.LastIndexOf('\n') + 1)..].Contains("--") ? sql + "\n;" : sql + ";";
 }
 
-/// <summary>The rules for the rows of the variables. Pure.</summary>
+/// <summary>The rules for the rows of the variables.</summary>
 public static partial class VariableRules
 {
     private const int MaxNameLength = 128;

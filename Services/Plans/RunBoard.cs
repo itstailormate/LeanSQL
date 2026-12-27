@@ -1,6 +1,5 @@
 namespace LeanSQL.Services.Plans;
 
-/// <summary>One Performance Analyzer run on the board.</summary>
 public sealed class BoardRun
 {
     public required int QueryId { get; init; }
@@ -11,10 +10,7 @@ public sealed class BoardRun
 
     public required string Sql { get; init; }
 
-    /// <summary>
-    /// <see cref="Sql"/> with less whitespace. The app calculates it one time and compares it often (each cell of each
-    /// redraw).
-    /// </summary>
+    /// <summary><see cref="Sql"/> with less whitespace. The app calculates it one time and compares it often (each cell of each redraw).</summary>
     public required string SqlKey { get; init; }
 
     /// <summary>The SQL is different from the previous run of the query on the board.</summary>
@@ -119,10 +115,7 @@ public static class RunBoard
 /// </summary>
 public static class BoardRules
 {
-    /// <summary>
-    /// The run that this run is compared with: the previous run of the query (the previous Detailed run for server
-    /// numbers).
-    /// </summary>
+    /// <summary>The run that this run is compared with: the previous run of the query (the previous Detailed run for server numbers).</summary>
     public static BoardRun? ComparedWith(BoardGroup group, BoardRun run, bool acrossSqlChanges, bool serverNumbers)
     {
         var index = -1;

@@ -8,7 +8,7 @@ public sealed record TreemapRect<T>(T Item, double X, double Y, double W, double
 /// Squarified treemap (Bruls, Huizing, van Wijk). The area of each rectangle is proportional to its weight. Each row goes along
 /// the shorter side. A row gets more items while the worst aspect ratio in the row does not increase. Items with a
 /// weight of 0 or less get no rectangle.
-/// Pure. The two-level picture (groups, then the tables in each group) is two calls.
+/// The two-level picture (groups, then the tables in each group) is two calls.
 /// </summary>
 public static class Treemap
 {

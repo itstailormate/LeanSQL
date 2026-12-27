@@ -6,9 +6,9 @@ using LeanSQL.Services.Plans;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// The results area that the two types of tab put below their editor or canvas. It folds to its heading
-/// (click it, or push Ctrl+R). Drag its top edge to change its size. It opens automatically when results come.
-/// The heading shows "RESULTS · Query completed · 1,234 rows · 0:01.2". Thus, a folded area still shows the result of the run.
+/// The results area below an editor or canvas. It folds to its heading (click it, or push Ctrl+R). Drag its top edge to change
+/// its size. It opens automatically when results come. The heading shows "RESULTS · Query completed · 1,234 rows · 0:01.2".
+/// Thus, a folded area still shows the result of the run.
 /// </summary>
 public partial class ResultsArea : UserControl
 {
@@ -52,7 +52,6 @@ public partial class ResultsArea : UserControl
         if (_pane is { IsShown: true }) _pane.Toggle();
     }
 
-    /// <summary>Results came: the area shows and is open.</summary>
     private void Open()
     {
         _pane?.SetShown(true);

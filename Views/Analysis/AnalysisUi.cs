@@ -6,9 +6,7 @@ using System.Windows.Media;
 
 namespace LeanSQL.Views.Analysis;
 
-/// <summary>
-/// Small parts that the views of the database analysis window share: themed text, buttons, clickable rows, numbers.
-/// </summary>
+/// <summary>Small parts that the views of the database analysis window share: themed text, buttons, clickable rows, numbers.</summary>
 internal static class AnalysisUi
 {
     public static TextBlock Text(string text, string brush = "Lean.TextBrush", double size = 13, FontWeight? weight = null)

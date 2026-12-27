@@ -30,7 +30,6 @@ public sealed class JsonNode : INotifyPropertyChanged
         _keepAlive = keepAlive;
     }
 
-    /// <summary>The root of a document.</summary>
     public static JsonNode Root(JsonElement element, Action<JsonDocument> keepAlive) =>
         new(element, null, null, null, false, keepAlive) { IsExpanded = true };
 
@@ -44,10 +43,7 @@ public sealed class JsonNode : INotifyPropertyChanged
     /// <summary>The keys from the root to this value. An array index is null.</summary>
     public IReadOnlyList<string?> Segments => Parent == null ? Array.Empty<string?>() : Parent.Segments.Append(Name).ToList();
 
-    /// <summary>
-    /// True if the value is in JSON that was stored as a string in a different JSON value. One SQL call cannot get to
-    /// its path.
-    /// </summary>
+    /// <summary>True if the value is in JSON that was stored as a string in a different JSON value. One SQL call cannot get to its path.</summary>
     public bool InsideString { get; }
 
     public JsonValueKind Kind => _element.ValueKind;

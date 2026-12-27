@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// Writes the SQL of an <see cref="OpenJsonQuery"/>: the query of the user as a CTE, then one APPLY OPENJSON for each array
-/// level. It does not change the choices. Pure.
+/// level. It does not change the choices.
 /// </summary>
 public static class OpenJsonSql
 {

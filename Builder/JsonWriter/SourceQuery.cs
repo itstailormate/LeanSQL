@@ -4,10 +4,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace LeanSQL.Builder.JsonWriter;
 
-/// <summary>
-/// The SELECT that gave a result, in the parts that a CTE around it needs. All texts are the text of the user, without a
-/// change. Pure.
-/// </summary>
+/// <summary>The SELECT that gave a result, in the parts that a CTE around it needs. All texts are the text of the user, without a change.</summary>
 /// <param name="Prologue">The statements that declare and set the variables of the query, or "".</param>
 /// <param name="Ctes">The text after the WITH of the query, or "".</param>
 /// <param name="Body">The SELECT, without WITH and OPTION, and without an ORDER BY that a CTE does not permit.</param>

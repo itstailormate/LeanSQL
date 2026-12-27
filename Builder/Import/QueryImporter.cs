@@ -309,10 +309,7 @@ internal sealed partial class QueryImporter
         }
     }
 
-    /// <summary>
-    /// An ORDER BY item as an output column (by position, name or expression). If permitted, it can also be a source
-    /// column.
-    /// </summary>
+    /// <summary>An ORDER BY item as an output column (by position, name or expression). If permitted, it can also be a source column.</summary>
     private (OutputColumn?, ColumnRef?) SortTarget(Scope scope, ScalarExpression e)
     {
         var outputs = scope.Block.Outputs;

@@ -1,6 +1,5 @@
 using LeanSQL.Builder;
 using LeanSQL.Builder.JsonWriter;
-using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Xunit;
 
 namespace LeanSQL.Tests;
@@ -20,19 +19,12 @@ public class ExtractSqlTests
             ObjectKeys.Read(other == null ? new[] { json } : new[] { json, other }, members), members, KeyPick.Below());
     }
 
-    /// <summary>Writes the SQL, and makes sure that SQL Server can parse it.</summary>
-    private static string Write(ExtractQuery q)
-    {
-        var sql = q.Write();
-        new TSql170Parser(initialQuotedIdentifiers: true).Parse(new System.IO.StringReader(sql), out var errors);
-        Assert.True(errors.Count == 0, errors.Count == 0 ? "" : $"{errors[0].Message} (line {errors[0].Line})\n{sql}");
-        return sql;
-    }
+    private static string Write(ExtractQuery q) => ImportCheck.Valid(q.Write());
 
     private static KeyColumn Field(ExtractQuery q, string path) => q.Fields.Single(f => f.Path == path);
 
     [Fact]
-    public void The_query_of_the_spec()
+    public void An_object_becomes_JSON_VALUE_columns()
     {
         var q = Query(Members, Payment);
         Field(q, "$.paymentMethods").Take = true;

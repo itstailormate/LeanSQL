@@ -4,7 +4,7 @@ namespace LeanSQL.Builder.JsonWriter;
 
 /// <summary>
 /// The JSON of the sampled rows. <see cref="Count"/> is the number of rows, also those without JSON.
-/// <see cref="HasBadJson"/> is true if a text is not JSON for SQL Server. Pure.
+/// <see cref="HasBadJson"/> is true if a text is not JSON for SQL Server.
 /// </summary>
 internal sealed record JsonRows(IReadOnlyList<JsonElement> Roots, bool HasBadJson, int Count)
 {

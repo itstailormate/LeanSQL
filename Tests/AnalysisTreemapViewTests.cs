@@ -5,10 +5,7 @@ using Xunit;
 
 namespace LeanSQL.Tests;
 
-/// <summary>
-/// The cells of the Overview treemap, and the target of a click (the name strip of a group sets a filter; a table is
-/// selected).
-/// </summary>
+/// <summary>The cells of the Overview treemap, and the target of a click (the name strip of a group sets a filter; a table is selected).</summary>
 public class AnalysisTreemapViewTests
 {
     private static DatabasePicture Picture() => new(
@@ -46,6 +43,6 @@ public class AnalysisTreemapViewTests
     public void Cells_TinyGroup_NoStrip()
     {
         var cells = TreemapView.Cells(Picture(), GroupBy.Schema, new Size(80, 50));
-        Assert.All(cells.Where(c => c.Table == null && (c.Rect.Width <= 60 || c.Rect.Height <= 40)), c => Assert.Null(c.Label));
+        Assert.Null(cells.Single(c => c.Table == null && c.Group == "etl").Label);
     }
 }

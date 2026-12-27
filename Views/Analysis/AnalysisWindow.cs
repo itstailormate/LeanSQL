@@ -10,16 +10,13 @@ namespace LeanSQL.Views.Analysis;
 
 public enum AnalysisTab { Overview, SchemaMap }
 
-/// <summary>
-/// The SQL that the window wants in a new query tab of the main window. If <see cref="Run"/> is true, the SQL runs
-/// immediately.
-/// </summary>
+/// <summary>The SQL that the window wants in a new query tab of the main window. If <see cref="Run"/> is true, the SQL runs immediately.</summary>
 public sealed record AnalysisQuery(string Sql, bool Run);
 
 /// <summary>
-/// The database analysis window (1.14): the Overview and the Schema map of one database, both from one catalog read.
-/// You can cancel the read
-/// at all times. Leave out (for each server and database, in the settings) removes items from all numbers and drawings.
+/// The database analysis window: the Overview and the Schema map of one database, both from one catalog read. You can
+/// cancel the read at all times. Leave out (for each server and database, in the settings) removes items from all
+/// numbers and drawings.
 /// </summary>
 public sealed class AnalysisWindow : Window
 {
@@ -71,7 +68,6 @@ public sealed class AnalysisWindow : Window
         _overview = new OverviewView(this);
         _map = new SchemaMapView(this);
 
-        // Toolbar
         _tabs = new SegmentGroup(["Overview", "Schema map"], (int)tab, i => SwitchTo((AnalysisTab)i));
         var name = AnalysisUi.Text(database, size: 14, weight: FontWeights.SemiBold);
         name.Margin = new Thickness(4, 0, 8, 0);

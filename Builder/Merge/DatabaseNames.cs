@@ -5,7 +5,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// Finds the names in a SQL that have a different meaning in a different database: names that do not tell their database, types, and
-/// functions that look in the current database. Pure.
+/// functions that look in the current database.
 /// </summary>
 internal sealed class DatabaseNames : TSqlFragmentVisitor
 {

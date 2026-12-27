@@ -11,10 +11,7 @@ public enum AuthKind
     EntraPassword
 }
 
-/// <summary>
-/// TLS for the connection: Optional (the server selects), Mandatory, or Strict (TDS 8, always validates the
-/// certificate).
-/// </summary>
+/// <summary>TLS for the connection: Optional (the server selects), Mandatory, or Strict (TDS 8, always validates the certificate).</summary>
 public enum EncryptMode
 {
     Optional,

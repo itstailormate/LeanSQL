@@ -30,7 +30,7 @@ public static class SqlFile
 
     /// <summary>
     /// The text of a file. The byte order mark gives the encoding. Without a mark, the file is UTF-8 if all its bytes are correct UTF-8.
-    /// If not, it is <paramref name="ansi"/>, and the result tells this. Pure.
+    /// If not, it is <paramref name="ansi"/>, and the result tells this.
     /// </summary>
     internal static (string Text, Encoding? CodePage) Decode(byte[] bytes, Encoding ansi)
     {

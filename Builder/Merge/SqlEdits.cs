@@ -5,7 +5,7 @@ namespace LeanSQL.Builder.Merge;
 /// <summary>A change in a SQL. The position is that of the original SQL.</summary>
 internal sealed record SqlEdit(int Offset, int Length, string Text);
 
-/// <summary>Changes the SQL in a typed text at positions that the parser gives. All other characters stay. Pure.</summary>
+/// <summary>Changes the SQL in a typed text at positions that the parser gives. All other characters stay.</summary>
 internal static class SqlEdits
 {
     /// <summary>Changes one text of the query.</summary>

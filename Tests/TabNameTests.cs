@@ -49,4 +49,15 @@ public class TabNameTests
     [InlineData("orders.SQL", "orders.SQL")]
     [InlineData("Late orders...", "Late orders.sql")]
     public void The_suggested_file_name_is_valid(string tab, string file) => Assert.Equal(file, SqlFile.NameFor(tab));
+
+    [Fact]
+    public void A_recovered_tab_gets_its_number_back_if_it_is_free()
+    {
+        var numbers = new TabNumbers();
+        Assert.Equal(new[] { 1, 2 }, new[] { numbers.Take(), numbers.Take() });
+        Assert.Equal(5, numbers.Take(5));
+        Assert.Equal(6, numbers.Take(2)); // Query 2 is open
+        Assert.Equal(4, numbers.Take(4));
+        Assert.Equal(7, numbers.Take());
+    }
 }

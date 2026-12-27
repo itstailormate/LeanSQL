@@ -5,37 +5,32 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>settings.json that the app cannot read: the history is off, and the file of the user stays safe. All files are in a temp folder.</summary>
-public sealed class AppSettingsTests : IDisposable
+public sealed class AppSettingsTests : TempFolderTests
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
-
-    public AppSettingsTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() => Directory.Delete(_folder, true);
-
-    private string FilePath => Path.Combine(_folder, "settings.json");
+    private string FilePath => PathOf("settings.json");
 
     private AppSettings LoadLocked()
     {
-        using var other = new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        return AppSettings.Load(_folder);
+        using var other = Lock(FilePath);
+        return AppSettings.Load(Folder);
     }
 
     [Fact]
     public void A_first_start_has_the_default_settings()
     {
-        var settings = AppSettings.Load(_folder);
+        var settings = AppSettings.Load(Folder);
         Assert.Equal((true, SettingsFile.Read), (settings.KeepHistory, settings.File));
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
     }
 
     [Fact]
     public void Settings_come_back_after_a_save()
     {
-        var settings = AppSettings.Load(_folder);
+        var settings = AppSettings.Load(Folder);
         settings.KeepHistory = false;
         settings.HistoryRuns = 25;
         settings.Save();
-        var again = AppSettings.Load(_folder);
+        var again = AppSettings.Load(Folder);
         Assert.Equal((false, 25, SettingsFile.Read), (again.KeepHistory, again.HistoryRuns, again.File));
     }
 
@@ -46,7 +41,7 @@ public sealed class AppSettingsTests : IDisposable
     public void A_damaged_file_switches_the_history_off(string text)
     {
         File.WriteAllText(FilePath, text);
-        var settings = AppSettings.Load(_folder);
+        var settings = AppSettings.Load(Folder);
         Assert.Equal((false, SettingsFile.Damaged), (settings.KeepHistory, settings.File));
         Assert.Equal(text, File.ReadAllText(FilePath + ".bad"));
     }
@@ -55,10 +50,10 @@ public sealed class AppSettingsTests : IDisposable
     public void After_a_damaged_file_the_settings_save_again()
     {
         File.WriteAllText(FilePath, "{");
-        var settings = AppSettings.Load(_folder);
+        var settings = AppSettings.Load(Folder);
         settings.HistoryRuns = 25;
         settings.Save();
-        Assert.Equal((25, SettingsFile.Read), (AppSettings.Load(_folder).HistoryRuns, AppSettings.Load(_folder).File));
+        Assert.Equal((25, SettingsFile.Read), (AppSettings.Load(Folder).HistoryRuns, AppSettings.Load(Folder).File));
     }
 
     [Fact]

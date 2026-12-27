@@ -2,7 +2,7 @@ namespace LeanSQL.Builder;
 
 /// <summary>
 /// The locations where a query uses a variable. The search and the rename read the same list of texts (<see cref="QueryTexts"/>). Thus, a
-/// variable that the app shows as not used is also not in the SQL. Pure.
+/// variable that the app shows as not used is also not in the SQL.
 /// </summary>
 public static class VariableUses
 {

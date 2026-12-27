@@ -6,9 +6,8 @@ using System.Windows.Media;
 namespace LeanSQL.Views;
 
 /// <summary>
-/// A pane below an editor or canvas (the SQL of Visual Query, the results area of the two tabs). It folds to its
-/// heading bar. If you drag its top edge, the pane changes its size, and the row above gives or gets the space. You can
-/// also hide the full pane (the Visual Query results, until the first run).
+/// A pane below an editor or canvas. It folds to its heading bar. If you drag its top edge, the pane changes its size,
+/// and the row above gives or gets the space. You can also hide the full pane.
 /// </summary>
 public sealed class FoldingPane
 {

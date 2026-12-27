@@ -73,7 +73,6 @@ internal sealed partial class QueryImporter
         _ => 1
     };
 
-    /// <summary>Adds one source to the block and to the scope.</summary>
     private BuilderTable Leaf(Scope scope, QuerySpecification spec, TableReference reference, int leafCount, ApplyKind apply = ApplyKind.None)
     {
         var (table, alias) = reference switch
@@ -269,10 +268,7 @@ internal sealed partial class QueryImporter
         return (new OutputColumn { Expression = Text(e) }, SqlKey(e));
     }
 
-    /// <summary>
-    /// COUNT / COUNT DISTINCT / SUM / AVG / MIN / MAX as a plain aggregate (no OVER, and no DISTINCT on the other
-    /// aggregates).
-    /// </summary>
+    /// <summary>COUNT / COUNT DISTINCT / SUM / AVG / MIN / MAX as a plain aggregate (no OVER, and no DISTINCT on the other aggregates).</summary>
     private static Aggregate? AggregateOf(FunctionCall call)
     {
         if (call.OverClause != null || call.CallTarget != null) return null;

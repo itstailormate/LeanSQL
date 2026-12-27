@@ -2,7 +2,7 @@ namespace LeanSQL.Builder.Merge;
 
 /// <summary>
 /// The merged query while a use builds it: a new copy of the target, the selected block in it, the name for the added query, and the
-/// notes. Thus, each change of a selection starts from the original again. Pure.
+/// notes. Thus, each change of a selection starts from the original again.
 /// </summary>
 internal sealed class MergeDraft
 {

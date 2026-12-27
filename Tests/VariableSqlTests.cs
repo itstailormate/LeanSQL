@@ -1,6 +1,5 @@
 using LeanSQL.Builder;
 using Xunit;
-using TSql170Parser = Microsoft.SqlServer.TransactSql.ScriptDom.TSql170Parser; // only this: ScriptDom also has a CaseExpression
 
 namespace LeanSQL.Tests;
 
@@ -28,14 +27,7 @@ public class VariableSqlTests
 
     private ColumnRef Column(string name) => new(_orders, name);
 
-    /// <summary>The SQL of the query. SQL Server must be able to parse it.</summary>
-    private string Sql()
-    {
-        var sql = SqlGenerator.Generate(_query);
-        new TSql170Parser(initialQuotedIdentifiers: true).Parse(new System.IO.StringReader(sql), out var errors);
-        Assert.True(errors.Count == 0, errors.Count == 0 ? "" : $"{errors[0].Message}\n{sql}");
-        return sql;
-    }
+    private string Sql() => ImportCheck.Valid(SqlGenerator.Generate(_query));
 
     private string Where(CompareOp op, string value, string column = "Country", string value2 = "")
     {
@@ -79,7 +71,7 @@ public class VariableSqlTests
     }
 
     [Fact]
-    public void Without_variables_the_sql_is_the_same_as_before() => Assert.Equal("SELECT *\nFROM dbo.Orders AS o;", Sql());
+    public void Without_variables_the_sql_has_no_DECLARE() => Assert.Equal("SELECT *\nFROM dbo.Orders AS o;", Sql());
 
     [Fact]
     public void A_declared_name_is_a_variable_in_each_comparison()

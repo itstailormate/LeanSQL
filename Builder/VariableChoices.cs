@@ -7,7 +7,7 @@ public sealed record VariableChoice(string Name, string Type);
 /// <param name="Start">The position of the @. The selected name replaces the text from here to the caret.</param>
 public sealed record VariableMatch(int Start, IReadOnlyList<VariableChoice> Choices);
 
-/// <summary>Finds the variables that agree with the text before the caret. Pure.</summary>
+/// <summary>Finds the variables that agree with the text before the caret.</summary>
 public static class VariableChoices
 {
     /// <summary>The variables of a query. For the value of a variable, only those above it.</summary>

@@ -2,6 +2,7 @@ using LeanSQL.Builder;
 using LeanSQL.Builder.Import;
 using LeanSQL.Builder.Merge;
 using Xunit;
+using static LeanSQL.Tests.ApplySamples;
 using static LeanSQL.Tests.ImportCheck;
 
 namespace LeanSQL.Tests;
@@ -9,8 +10,6 @@ namespace LeanSQL.Tests;
 /// <summary>A query is added to a different one as a CTE or a subselect. The two queries never change, and the result always parses.</summary>
 public class QueryMergeTests
 {
-    private static BuilderColumn Col(string name, string type = "int", bool key = false) => new() { Name = name, Type = type, IsPrimaryKey = key };
-
     private static readonly BuilderColumn[] Orders =
         { Col("Id", key: true), Col("CustomerId"), Col("Status"), Col("EndDate", "date"), Col("Tags", "nvarchar(20)") };
     internal static readonly BuilderColumn[] Customers =
@@ -27,7 +26,7 @@ public class QueryMergeTests
     private const string Late = "Late AS ( " + PerCustomer + " )";
     private const string Joined = "LEFT JOIN Late AS l ON l.CustomerId = c.CustomerId";
 
-    internal static async Task<Query> Open(string sql) => (await Check.Import(sql)).Result.Query;
+    internal static Task<Query> Open(string sql) => Check.Open(sql);
 
     internal static async Task<QueryMerge> Merge(string from, string to) => Prepare(await Open(from), await Open(to));
 
@@ -53,9 +52,9 @@ public class QueryMergeTests
         return result;
     }
 
-    private static string Sql(MergeResult result) => Flat(SqlGenerator.Generate(result.Query));
+    internal static string Sql(MergeResult result) => Flat(SqlGenerator.Generate(result.Query));
 
-    // ───────────────────────────── the example of the design ─────────────────────────────
+    // ───────────────────────────── one query in a different one ─────────────────────────────
 
     [Fact]
     public async Task A_query_becomes_a_joined_cte()

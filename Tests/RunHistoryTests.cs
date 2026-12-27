@@ -9,13 +9,8 @@ using Xunit;
 namespace LeanSQL.Tests;
 
 /// <summary>The history of the runs: what it keeps of a run, and its file. No test uses the real file of the user.</summary>
-public sealed class RunHistoryTests : IDisposable
+public sealed class RunHistoryTests : TempFolderTests
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"LeanSQL-test-{Guid.NewGuid():N}");
-
-    public RunHistoryTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() => Directory.Delete(_folder, true);
-
     private static readonly Guid Tab = Guid.NewGuid();
     private static readonly DateTime Noon = new(2026, 12, 24, 12, 0, 0);
 
@@ -114,8 +109,8 @@ public sealed class RunHistoryTests : IDisposable
     // ───────────────────────────── the file ─────────────────────────────
 
     private int _limit = 10;
-    private string FilePath => Path.Combine(_folder, RunHistory.FileName);
-    private RunHistory NewHistory() => new(new(RunHistory.FileName, _folder), () => _limit);
+    private string FilePath => PathOf(RunHistory.FileName);
+    private RunHistory NewHistory() => new(new(RunHistory.FileName, Folder), () => _limit);
 
     [Fact]
     public void The_newest_run_is_first_and_the_oldest_goes_away()
@@ -254,7 +249,7 @@ public sealed class RunHistoryTests : IDisposable
         history.End(Start("SELECT 1", second: 1));
         history.Start(Start("SELECT 2", second: 2));
         history.Clear();
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
         Assert.Equal("SELECT 2", Assert.Single(history.Read().Runs).Sql);
     }
 

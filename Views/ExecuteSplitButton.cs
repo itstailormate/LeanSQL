@@ -18,7 +18,6 @@ public sealed class ExecuteSplitButton : StackPanel
     private Subscriptions? _events;
     private bool _compact;
 
-    /// <summary>A run request, in this mode.</summary>
     public event EventHandler<RunMode>? Run;
 
     /// <summary>The tooltip text of the main part, which tells what Execute does here.</summary>

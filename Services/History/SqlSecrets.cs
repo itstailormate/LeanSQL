@@ -5,7 +5,7 @@ namespace LeanSQL.Services.History;
 /// <summary>
 /// Finds passwords and other secrets in SQL, so that the history does not keep that SQL. It reads the plain text and not the parsed
 /// script. Thus, it also finds a password in a comment, in dynamic SQL and in a script with a syntax error. If there is a doubt, it says
-/// yes: a run without its SQL is better than a password on the disk. It cannot find a password that has no usual name beside it. Pure.
+/// yes: a run without its SQL is better than a password on the disk. It cannot find a password that has no usual name beside it.
 /// </summary>
 public static class SqlSecrets
 {

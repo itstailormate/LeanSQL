@@ -1,6 +1,5 @@
 namespace LeanSQL.Builder;
 
-/// <summary>A column of a source on the builder canvas.</summary>
 public sealed class BuilderColumn
 {
     public required string Name { get; init; }
@@ -78,7 +77,6 @@ public sealed class BuilderTable
     /// <summary>The columns of a table or a function, and if the list is complete.</summary>
     public SourceColumns OwnColumns { init => _columns = value; }
 
-    /// <summary>The position on the canvas.</summary>
     public double X { get; set; }
     public double Y { get; set; }
 
@@ -100,9 +98,7 @@ public sealed class BuilderTable
     /// <summary>The column with this name in SQL, where upper case and lower case are the same.</summary>
     public BuilderColumn? FindColumn(string name) => Columns.FirstOrDefault(c => c.Name.IsSameName(name));
 
-    /// <summary>
-    /// True if this is a call, and it certainly does not have the column. This occurs after the user edited the call.
-    /// </summary>
+    /// <summary>True if this is a call, and it certainly does not have the column. This occurs after the user edited the call.</summary>
     public bool Lacks(string column) => Call != null && _columns.Complete && Column(column) == null;
 
     public bool Is(string database, string schema, string name) =>

@@ -422,7 +422,6 @@ public sealed class TableBox : Border
             DragDrop.DoDragDrop(row, new DataObject(typeof(ColumnRef), new ColumnRef(Table, column.Name)), DragDropEffects.Link);
         };
 
-        // Accept a column from a different table.
         row.DragOver += (_, e) =>
         {
             if (DraggedColumn(e) is not { } dragged) return; // not from this box: the canvas handles it
@@ -487,10 +486,7 @@ public sealed class TableBox : Border
         BorderThickness = new Thickness(Table.Kind == SourceKind.Subquery ? 1.5 : 1);
     }
 
-    /// <summary>
-    /// Makes the alias, checkboxes and row highlights agree with the model (no new build, so that clicks are not
-    /// interrupted).
-    /// </summary>
+    /// <summary>Makes the alias, checkboxes and row highlights agree with the model (no new build, so that clicks are not interrupted).</summary>
     public void RefreshState()
     {
         _aliasText.Text = Table.Alias;

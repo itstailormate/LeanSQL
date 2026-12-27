@@ -32,7 +32,7 @@ public sealed record OverviewFilter(string? Group, string? DataType, Finding? Fi
     public static OverviewFilter None { get; } = new(null, null, null, null);
 }
 
-/// <summary>All data that the Overview tab shows, calculated from a picture (after Leave out). Pure.</summary>
+/// <summary>All data that the Overview tab shows, calculated from a picture (after Leave out).</summary>
 public static class OverviewStats
 {
     public const int WideRowBytes = 8060;
@@ -126,10 +126,7 @@ public static class OverviewStats
     private static readonly HashSet<string> ByteLength = new(StringComparer.OrdinalIgnoreCase) { "varchar", "char", "varbinary", "binary" };
     private static readonly HashSet<string> CharLength = new(StringComparer.OrdinalIgnoreCase) { "nvarchar", "nchar" };
 
-    /// <summary>
-    /// The declared type: varchar(50), nvarchar(max), int. max_length is in bytes, thus nvarchar shows half of the
-    /// value.
-    /// </summary>
+    /// <summary>The declared type: varchar(50), nvarchar(max), int. max_length is in bytes, thus nvarchar shows half of the value.</summary>
     public static string TypeText(AnalysedColumn c) =>
         c.IsMax && (ByteLength.Contains(c.DataType) || CharLength.Contains(c.DataType)) ? $"{c.DataType}(max)"
         : ByteLength.Contains(c.DataType) ? $"{c.DataType}({c.MaxLength})"

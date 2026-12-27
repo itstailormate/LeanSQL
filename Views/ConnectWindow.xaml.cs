@@ -19,13 +19,10 @@ public partial class ConnectWindow : Window
     /// <summary>The connected server, if the dialog closes with OK.</summary>
     public ServerSession? Session { get; private set; }
 
-    /// <summary>
-    /// The server is already connected with that login. <see cref="Session"/> is the open session. The app did not open
-    /// a new one.
-    /// </summary>
+    /// <summary>The server is already connected with that login. <see cref="Session"/> is the open session. The app did not open a new one.</summary>
     public bool Reused { get; private set; }
 
-    /// <summary>The database of the favourite or the form. The open session of <see cref="Reused"/> can have a different one.</summary>
+    /// <summary>The database of the favourite or the form. It has a value only if <see cref="Reused"/> is true.</summary>
     public string RequestedDatabase { get; private set; } = "";
 
     private readonly IReadOnlyCollection<ServerSession> _open;

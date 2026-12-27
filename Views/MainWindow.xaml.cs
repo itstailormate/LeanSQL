@@ -85,8 +85,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Shows the connect dialog. If the connection is successful, it adds the server to the explorer and opens a query.
-    /// The app never connects
-    /// a server two times with the same login. It refreshes the open connection.
+    /// The app never connects a server two times with the same login. It refreshes the open connection.
     /// </summary>
     /// <param name="server">Fills in the dialog (and selects a matching favourite). It also means "do not open a query tab".</param>
     /// <returns>The new session or the session used again, or null if the user cancelled the dialog.</returns>

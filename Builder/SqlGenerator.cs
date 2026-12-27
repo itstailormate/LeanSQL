@@ -99,7 +99,6 @@ public static partial class SqlGenerator
 
     // ───────────────────────────── one SELECT ─────────────────────────────
 
-    /// <summary>The SELECT of one block.</summary>
     public static string Block(Query q, QueryBlock b)
     {
         if (b.RawSql != null) return b.RawSql.Trim().TrimEnd(';');
@@ -234,9 +233,7 @@ public static partial class SqlGenerator
         return string.Join("\n", parts);
     }
 
-    /// <summary>
-    /// You cannot group on a calculated column that is a literal ('History', 0, NULL) or a variable. It is also not necessary.
-    /// </summary>
+    /// <summary>You cannot group on a calculated column that is a literal ('History', 0, NULL) or a variable. It is also not necessary.</summary>
     internal static bool IsConstant(OutputColumn o)
     {
         if (!o.IsCalculated) return false;

@@ -39,17 +39,13 @@ public sealed class AppSettings
     /// <summary>Saves the runs in the history. If this is off, there are no new runs, but the saved runs stay until the user deletes them.</summary>
     public bool KeepHistory { get; set; } = true;
 
-    /// <summary>The number of runs that the history keeps.</summary>
     public int HistoryRuns
     {
         get => _historyRuns;
         set => _historyRuns = Math.Clamp(value, 1, MaxHistoryRuns);
     }
 
-    /// <summary>
-    /// The query builder writes a "-- LeanSQL layout:" line into its SQL. Thus, the boxes go back to their old
-    /// positions.
-    /// </summary>
+    /// <summary>The query builder writes a "-- LeanSQL layout:" line into its SQL. Thus, the boxes go back to their old positions.</summary>
     public bool BuilderLayoutComment { get; set; } = true;
 
     /// <summary>When a Windows notification tells that a query is complete.</summary>
@@ -72,21 +68,13 @@ public sealed class AppSettings
     /// </summary>
     public bool CompareAcrossSqlChanges { get; set; } = true;
 
-    /// <summary>
-    /// The filter box also filters the Table Organizer. If this is off, the filter box is hidden while the organizer
-    /// shows.
-    /// </summary>
+    /// <summary>The filter box also filters the Table Organizer. If this is off, the filter box is hidden while the organizer shows.</summary>
     public bool OrganizerFilter { get; set; } = true;
 
-    /// <summary>
-    /// The shortcuts set in Settings, by command name (only the shortcuts that are different from the built-in
-    /// shortcuts).
-    /// </summary>
+    /// <summary>The shortcuts set in Settings, by command name (only the shortcuts that are different from the built-in shortcuts).</summary>
     public Dictionary<string, List<string>>? KeyBindings { get; set; }
 
-    /// <summary>
-    /// Database analysis: the schemas that are left out, by "server|database" (refer to Analysis.LeaveOut.Key).
-    /// </summary>
+    /// <summary>Database analysis: the schemas that are left out, by "server|database" (refer to Analysis.LeaveOut.Key).</summary>
     public Dictionary<string, List<string>>? AnalysisLeaveOut { get; set; }
 
     /// <summary>Database Analyzer: guessed links on the schema map. This is also the switch on the map. It is off by default.</summary>
@@ -154,10 +142,8 @@ internal enum SettingsFile
     Locked
 }
 
-/// <summary>The schema map modes that show guessed links.</summary>
 public enum GuessLinksIn { AroundATable, WholeDatabase, Both }
 
-/// <summary>When to show "query finished" notifications.</summary>
 public enum NotifyMode
 {
     /// <summary>Only if LeanSQL is not in front, or if the tab of the query is not the visible tab.</summary>
