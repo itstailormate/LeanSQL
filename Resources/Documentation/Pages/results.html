@@ -38,6 +38,7 @@
 
 <h2 id="results-messages">Messages</h2>
 <p>The <b>Messages</b> tab shows the number of rows, the text of <code>PRINT</code>, and errors. Double-click an error to go to its line in the editor.</p>
+<p>While the script runs, the line above the results shows the last text of <code>PRINT</code> or <code>RAISERROR</code>. SQL Server keeps short texts back. To see a text immediately, use <code>RAISERROR('step 3', 0, 1) WITH NOWAIT</code>.</p>
 <p>Most errors do not stop a script. SQL Server continues with the next statement, and LeanSQL shows the later results too. If an error stops a result before its last row, the title of its tab shows “incomplete”.</p>
 <p>For an error in a stored procedure or a trigger, the message has the name of the procedure. The line is then a line of the procedure, thus a double-click does nothing.</p>
 

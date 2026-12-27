@@ -61,7 +61,7 @@ public sealed class ResultSet : IDisposable
     /// <summary>The server sent the last row (or the query stopped).</summary>
     public bool IsComplete => _complete;
 
-    /// <summary>The app could not write the rows after the memory limit to the disk. Thus, exports do not have them.</summary>
+    /// <summary>The disk is full or almost full: rows after the memory limit are not on it. Thus, exports do not have them.</summary>
     public bool OverflowFailed { get; private set; }
 
     /// <summary>An error or a cancel stopped the result, so that rows can be missing. Known when <see cref="IsComplete"/> is true.</summary>
@@ -115,11 +115,18 @@ public sealed class ResultSet : IDisposable
         }
     }
 
+    internal SpaceCheck Space { get; init; } = new(TempStore.FreeSpace);
+
     private void Spill(string?[] row)
     {
         if (OverflowFailed) return;
         try
         {
+            if (_overflow != null && Space.IsLow(_overflow.Length))
+            {
+                OverflowFailed = true;
+                return;
+            }
             _overflow ??= new TempStore();
             _overflow.Append(w =>
             {

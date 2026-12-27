@@ -44,12 +44,14 @@ public static class QueryRunner
     public const string CancelledText = "Query was cancelled by user.";
 
     /// <param name="onResultSet">The method calls this for each result set when the columns are known, before the rows come.</param>
+    /// <param name="onMessage">The method calls this for each text of PRINT and RAISERROR, when it comes.</param>
     public static QueryRunResult Run(SqlConnection conn, string script, int lineOffset, int maxRows,
-        IProgress<ResultSet> onResultSet, CancellationToken ct, RunMode mode = RunMode.Normal) =>
-        new ScriptRun(conn, lineOffset, maxRows, onResultSet, ct).Run(script, mode);
+        IProgress<ResultSet> onResultSet, IProgress<string> onMessage, CancellationToken ct, RunMode mode = RunMode.Normal) =>
+        new ScriptRun(conn, lineOffset, maxRows, onResultSet, onMessage, ct).Run(script, mode);
 
     /// <summary>One run. SQL Server can send an error at each moment, thus the run knows its batch and the result that it reads.</summary>
-    private sealed class ScriptRun(SqlConnection conn, int lineOffset, int maxRows, IProgress<ResultSet> onResultSet, CancellationToken ct)
+    private sealed class ScriptRun(SqlConnection conn, int lineOffset, int maxRows, IProgress<ResultSet> onResultSet,
+        IProgress<string> onMessage, CancellationToken ct)
     {
         private readonly QueryRunResult _result = new();
         private SqlBatch? _batch;    // null before the script and after it
@@ -106,6 +108,7 @@ public static class QueryRunner
                 if (err.Class <= 10)
                 {
                     _result.Messages.Add(new MessageLine(err.Message, false));
+                    if (RunMessages.IsFromScript(err.Number)) onMessage.Report(err.Message);
                     continue;
                 }
                 if (ct.IsCancellationRequested) continue; // the driver reports the cancel as an error
@@ -228,9 +231,7 @@ public static class QueryRunner
             if (rs.OverflowFailed)
             {
                 _result.HadErrors = true;
-                _result.Messages.Add(new MessageLine(
-                    $"Result set {number}: rows after the first {maxRows:N0} could not be written to the temp folder, " +
-                    "so Export CSV will be incomplete.", true));
+                _result.Messages.Add(RunMessages.NotAllSaved(number, maxRows));
             }
             else if (rs.Truncated)
             {

@@ -83,6 +83,30 @@ public class ResultTextTests
         rs.Dispose();
     }
 
+    /// <summary>The query goes on, but the rows after the limit no longer go to the disk.</summary>
+    [Theory]
+    [InlineData(SpaceCheck.Minimum - 1, true)]
+    [InlineData(SpaceCheck.Minimum, false)]
+    public void A_large_result_does_not_fill_the_disk(long free, bool stops)
+    {
+        using var rs = new ResultSet { Columns = ["n"], Space = new SpaceCheck(() => free, every: 1_000) };
+        foreach (var n in Enumerable.Range(0, 10)) rs.Add([n + new string('x', 399)], 1);
+        rs.Complete();
+        rs.Publish(int.MaxValue);
+        Assert.Equal((stops, 10L), (rs.OverflowFailed, rs.TotalRows));
+        Assert.Equal(stops ? "0123" : "0123456789", string.Concat(rs.AllRows().Select(r => r[0]![0]))); // 3 rows of 400 bytes are more than 1,000
+    }
+
+    [Fact]
+    public void The_free_space_counts_only_after_each_64_MB()
+    {
+        var looks = 0;
+        var check = new SpaceCheck(() => { looks++; return SpaceCheck.Minimum; });
+        const long mb = 1 << 20;
+        foreach (var written in new[] { 0, 63 * mb, 64 * mb, 65 * mb, 127 * mb, 128 * mb }) Assert.False(check.IsLow(written));
+        Assert.Equal(2, looks);
+    }
+
     [Fact]
     public void A_complete_result_needs_no_question() =>
         Assert.Null(ResultText.IncompleteQuestion(stopped: false, diskFull: false, "Export"));
@@ -90,8 +114,8 @@ public class ResultTextTests
     [Theory]
     [InlineData(true, false, "Export", "The query stopped before the last row. Export the rows that arrived?")]
     [InlineData(true, false, "Copy", "The query stopped before the last row. Copy the rows that arrived?")]
-    [InlineData(false, true, "Export", "The disk was full, so some rows are missing. Export the others?")]
-    [InlineData(true, true, "Export", "The disk was full, so some rows are missing. Export the others?")]
+    [InlineData(false, true, "Export", "The disk was full or almost full, so some rows are missing. Export the others?")]
+    [InlineData(true, true, "Export", "The disk was full or almost full, so some rows are missing. Export the others?")]
     public void An_incomplete_result_asks_and_says_why(bool stopped, bool diskFull, string action, string expected) =>
         Assert.Equal(expected, ResultText.IncompleteQuestion(stopped, diskFull, action));
 }

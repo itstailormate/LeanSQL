@@ -11,7 +11,7 @@ namespace LeanSQL.Services;
 internal sealed class TempStore : IDisposable
 {
     private readonly object _gate = new();
-    private readonly FileStream _file;
+    private readonly Stream _file;
     private readonly BinaryWriter _writer;
     private readonly BinaryReader _reader;
     private bool _atEnd = true; // do not seek on appends that follow each other, because a seek flushes the write buffer
@@ -31,13 +31,34 @@ internal sealed class TempStore : IDisposable
         }
     }
 
-    public TempStore()
+    public TempStore() : this(NewFile()) { }
+
+    /// <summary>For tests: a file that cannot be written.</summary>
+    internal TempStore(Stream file)
     {
-        Directory.CreateDirectory(Folder);
-        _file = new FileStream(Path.Combine(Folder, $"{Guid.NewGuid():N}.tmp"), FileMode.CreateNew,
-            FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+        _file = file;
         _writer = new BinaryWriter(_file, Encoding.UTF8, leaveOpen: true);
         _reader = new BinaryReader(_file, Encoding.UTF8, leaveOpen: true);
+    }
+
+    private static FileStream NewFile()
+    {
+        Directory.CreateDirectory(Folder);
+        return new FileStream(Path.Combine(Folder, $"{Guid.NewGuid():N}.tmp"), FileMode.CreateNew,
+            FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+    }
+
+    /// <summary>The size of the file in bytes.</summary>
+    public long Length
+    {
+        get { lock (_gate) return _file.Length; }
+    }
+
+    /// <summary>The free bytes of the disk with the files. If Windows does not tell it (a network folder), the disk counts as empty.</summary>
+    public static long FreeSpace()
+    {
+        try { return new DriveInfo(Path.GetFullPath(Folder)).AvailableFreeSpace; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return long.MaxValue; }
     }
 
     /// <summary>Writes one record. Returns the start position of the record. If a write fails, no partial record stays.</summary>
@@ -94,9 +115,30 @@ internal sealed class TempStore : IDisposable
     {
         lock (_gate)
         {
-            _reader.Dispose();
-            _writer.Dispose();
-            _file.Dispose();
+            // On a full disk, the last write fails, but the file is closed and gone. The tab must close too.
+            try { _file.Dispose(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* nobody reads the rows again */ }
         }
+    }
+}
+
+/// <summary>
+/// Stops a result before it fills the disk, because Windows and the other programs also need space. It looks at the disk only from time to
+/// time, thus a small result needs no free space.
+/// </summary>
+/// <param name="every">The number of bytes between two looks.</param>
+internal sealed class SpaceCheck(Func<long> freeBytes, long every = 64L << 20)
+{
+    /// <summary>2 GB.</summary>
+    public const long Minimum = 2L << 30;
+
+    private long _looked;
+
+    /// <param name="written">The size of the file of the result.</param>
+    public bool IsLow(long written)
+    {
+        if (written - _looked < every) return false;
+        _looked = written;
+        return freeBytes() < Minimum;
     }
 }

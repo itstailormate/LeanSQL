@@ -24,6 +24,25 @@ public sealed record RunError(int Number, int Level, int State, string? Procedur
     public RunError InSelection(int lineOffset) => ScriptLine is { } line ? this with { Line = Math.Max(line - lineOffset, 0) } : this;
 }
 
+/// <summary>
+/// The last text of PRINT or RAISERROR during a run. The panel reads it on its ticks: a script can send thousands of texts in a second.
+/// </summary>
+public sealed class LiveMessage : IProgress<string>
+{
+    private const int MaxLength = 100;
+
+    private volatile string? _text;
+
+    /// <summary>The text in one short line. Null if there is none yet.</summary>
+    public string? Text => _text;
+
+    public void Report(string value)
+    {
+        var line = string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length > 0) _text = line.Length > MaxLength ? line[..MaxLength] + "…" : line;
+    }
+}
+
 /// <summary>The texts that a run adds to Messages.</summary>
 public static partial class RunMessages
 {
@@ -51,6 +70,13 @@ public static partial class RunMessages
             : new RunError(number, level, state, null, line > 0 ? line + (batch?.StartLine ?? 0) + lineOffset : 0, text);
         return new MessageLine(error.Text, true, error);
     }
+
+    /// <summary>True for the texts that the script itself sends: PRINT is 0, and RAISERROR with a text is 50000.</summary>
+    public static bool IsFromScript(int number) => number is 0 or 50000;
+
+    public static MessageLine NotAllSaved(int result, int maxRows) => new(
+        $"Result set {result}: the disk with the temp folder is full or almost full, so not all rows after the first {maxRows:N0} are saved. " +
+        "Export CSV will be incomplete.", true);
 
     /// <summary>GO 0, or a number after GO that is too large.</summary>
     public static MessageLine Skipped(SqlBatch batch, int lineOffset)

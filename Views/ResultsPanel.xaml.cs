@@ -26,6 +26,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     private readonly RunLifetime _run = new();
     private DateTime _runStarted;
     private RunMode _runMode; // of the current run, or of the last run
+    private LiveMessage _live = new(); // of the current run
     private RunAlone? _alone; // the block of that run, if it did not run the full query
 
     /// <summary>The messages of the last run of a script. An estimated plan puts its messages below them.</summary>
@@ -115,7 +116,7 @@ public partial class ResultsPanel : UserControl, IDisposable
             BeginRun(mode, alone);
             BeginRecord(script, database);
             var onResultSet = new Progress<ResultSet>(AddResultTab); // created here, so that it reports on the UI thread
-            result = await Connection.RunAsync(script, lineOffset, database, mode, App.Settings.MaxRowsPerResult, onResultSet, ct);
+            result = await Connection.RunAsync(script, lineOffset, database, mode, App.Settings.MaxRowsPerResult, onResultSet, _live, ct);
         }
         catch (Exception ex)
         {
@@ -165,6 +166,7 @@ public partial class ResultsPanel : UserControl, IDisposable
     {
         _runMode = mode;
         _alone = alone;
+        _live = new LiveMessage();
         RunState = RunState.Running;
         _settleTimer.Stop();
         LastRunFailed = false;
@@ -201,7 +203,8 @@ public partial class ResultsPanel : UserControl, IDisposable
         {
             RunningGrids.Pump(PumpBudget);
             LastRowCount = RunningGrids.RowCount;
-            if (LastRowCount is > 0 and var rows)
+            if (_live.Text is { } message) StatusText = message;
+            else if (LastRowCount is > 0 and var rows)
                 StatusText = $"Receiving rows · {rows / Math.Max(elapsed.TotalSeconds, 0.001):N0} rows/s";
         }
         Raise();

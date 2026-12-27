@@ -33,13 +33,13 @@ public sealed class RunConnection : IDisposable
     /// connection closes, because its state is unknown.
     /// </summary>
     public async Task<QueryRunResult> RunAsync(string script, int lineOffset, string? database, RunMode mode, int maxRows,
-        IProgress<ResultSet> onResultSet, CancellationToken ct)
+        IProgress<ResultSet> onResultSet, IProgress<string> onMessage, CancellationToken ct)
     {
         try
         {
             if (database != null) await UseDatabaseAsync(database, ct);
             var conn = await OpenAsync(ct);
-            var result = await Task.Run(() => QueryRunner.Run(conn, script, lineOffset, maxRows, onResultSet, ct, mode));
+            var result = await Task.Run(() => QueryRunner.Run(conn, script, lineOffset, maxRows, onResultSet, onMessage, ct, mode));
 
             await Task.Run(() => CountTransactions(conn, script));
             if (conn.State == ConnectionState.Open) Database = conn.Database; // gets the changes of USE statements
@@ -116,5 +116,14 @@ public sealed class RunConnection : IDisposable
         _transactions.Reset();
     }
 
-    public void Dispose() => Close();
+    /// <summary>
+    /// The tab closes. During a run, the connection closes only after the server rolled back, and that can take minutes. Thus, this occurs
+    /// in the background. If the app ends before that, Windows closes the connection.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_conn is { } conn) _ = Task.Run(conn.Dispose);
+        _conn = null;
+        _transactions.Reset();
+    }
 }

@@ -12,6 +12,7 @@
 <tr><td>Query tab</td><td>LeanSQL does not show a transaction that a stored procedure leaves open.</td><td>Run <code>SELECT @@TRANCOUNT</code>. If the number is more than 0, run <code>COMMIT</code> or <code>ROLLBACK</code>.</td></tr>
 <tr><td>Query tab</td><td>In a tab with an open transaction, the next run cannot read <code>@@ROWCOUNT</code> of the last run.</td><td>Read <code>@@ROWCOUNT</code> in the same run.</td></tr>
 <tr><td>Results</td><td>The grid shows 100,000 rows for each result by default.</td><td>Use Export CSV, or change the <a href="#settings">setting</a>.</td></tr>
+<tr><td>Results</td><td>LeanSQL saves the rows after the limit of the grid only while the disk has 2 GB of free space or more.</td><td>Make space on the disk, or select fewer rows.</td></tr>
 <tr><td>Results</td><td>One run shows its first 100 results.</td><td>Combine the results with <code>UNION ALL</code>, or run a part of the script.</td></tr>
 <tr><td>Results</td><td>A copy to the clipboard has a maximum of 1,048,575 rows.</td><td>Use Export CSV.</td></tr>
 <tr><td>Results</td><td><code>geography</code>, <code>geometry</code> and <code>hierarchyid</code> show raw data.</td><td>Use <code>Column.ToString()</code> in the query.</td></tr>

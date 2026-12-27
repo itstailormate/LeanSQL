@@ -10,6 +10,36 @@ public class RunMessagesTests
         RunMessages.Error(8134, 16, 1, procedure, line, "Divide by zero.", new SqlBatch(sql, startLine, 1), lineOffset);
 
     [Theory]
+    [InlineData("step 3", "step 3")]
+    [InlineData("  step 3:\r\n\tindexes  ", "step 3: indexes")]
+    [InlineData("", "before")]
+    [InlineData(" \r\n", "before")]
+    public void A_text_of_the_script_shows_in_one_line_during_the_run(string text, string shown)
+    {
+        var live = new LiveMessage();
+        Assert.Null(live.Text);
+        live.Report("before");
+        live.Report(text);
+        Assert.Equal(shown, live.Text);
+    }
+
+    [Fact]
+    public void A_long_text_shows_only_its_start()
+    {
+        var live = new LiveMessage();
+        live.Report(new string('x', 5_000));
+        Assert.Equal(new string('x', 100) + "…", live.Text);
+    }
+
+    /// <summary>"Changed database context to …" is 5701, and the texts of STATISTICS IO are 3615. They say nothing about the progress.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(50000, true)]
+    [InlineData(5701, false)]
+    [InlineData(3615, false)]
+    public void Only_PRINT_and_RAISERROR_tell_the_progress(int number, bool shows) => Assert.Equal(shows, RunMessages.IsFromScript(number));
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     public void An_error_of_the_script_has_the_line_in_the_editor(string? procedure)

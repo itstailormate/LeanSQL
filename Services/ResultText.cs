@@ -35,7 +35,7 @@ public static class ResultText
     /// <param name="diskFull">Rows after the memory limit are lost (<see cref="ResultSet.OverflowFailed"/>).</param>
     /// <param name="action">"Export" or "Copy".</param>
     public static string? IncompleteQuestion(bool stopped, bool diskFull, string action) =>
-        diskFull ? $"The disk was full, so some rows are missing. {action} the others?"
+        diskFull ? $"The disk was full or almost full, so some rows are missing. {action} the others?"
         : stopped ? $"The query stopped before the last row. {action} the rows that arrived?"
         : null;
 
