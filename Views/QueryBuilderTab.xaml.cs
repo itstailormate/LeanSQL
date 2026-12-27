@@ -823,6 +823,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     // ───────────────────────────── saving ─────────────────────────────
 
     private SavedFile? _file;
+    private string? _savedSql; // the SQL in the file. Null before the first save.
 
     /// <summary>Saves the SQL of the builder (with its Created-with and layout lines) to a .sql file.</summary>
     public bool Save(bool saveAs)
@@ -834,8 +835,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             return false;
         }
 
-        if (SqlFile.Save(this, _file, Title, UserSql(), saveAs) is not { } saved) return false;
+        var sql = UserSql();
+        if (SqlFile.Save(this, _file, Title, sql, saveAs) is not { } saved) return false;
         _file = saved;
+        _savedSql = sql;
         return true;
     }
 
@@ -847,8 +850,10 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The diagram has no "changed" mark. Thus, each query with sources counts, the same as in <see cref="ConfirmClose"/>.</summary>
-    public bool HasUnsavedWork => !_query.IsEmpty || Results.IsRunning;
+    /// <summary>The diagram has no "changed" mark. Thus, each query with sources counts, if its SQL is not the SQL in the file.</summary>
+    private bool IsUnsaved => !_query.IsEmpty && UserSql() != _savedSql;
+
+    public bool HasUnsavedWork => IsUnsaved || Results.IsRunning;
 
     public bool ConfirmClose()
     {
@@ -857,7 +862,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
             !ThemedDialog.Confirm(owner, DialogKind.Warning, $"{Title} is still running",
                 "Closing it cancels the query.", "Cancel query and close", "Keep running"))
             return false;
-        return _query.IsEmpty ||
+        return !IsUnsaved ||
                ThemedDialog.ConfirmKeeping(owner, DialogKind.Question, $"Close {Title}?",
                    "The diagram isn't saved. Use “Open in new query” first if you want to keep the SQL.", "Close", "Keep open");
     }

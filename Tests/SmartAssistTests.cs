@@ -57,7 +57,25 @@ public class SmartAssistTests
     [InlineData("SELECT d.Name FROM dbo.Departments d WHERE EXISTS (SELECT 1 FROM dbo.Samples s WHERE s.DepartmentId = d.DepartmentId);")]
     [InlineData("SELECT q.x FROM (SELECT 1 AS x) q;")]                                               // subselect
     [InlineData("SELECT * FROM otherserver.db.dbo.Whatever;")]                                       // linked server
+    [InlineData("UPDATE s SET Status = 1 FROM dbo.Samples s;")]                                      // the target is an alias
+    [InlineData("DELETE s FROM dbo.Samples s JOIN dbo.Departments d ON d.DepartmentId = s.DepartmentId;")]
+    [InlineData("DELETE FROM s FROM (dbo.Samples s JOIN dbo.Departments d ON d.DepartmentId = s.DepartmentId);")]
+    [InlineData("UPDATE q SET Status = 1 FROM (SELECT TOP 5 * FROM dbo.Samples) q;")]
+    [InlineData("UPDATE dbo.Departments SET Name = (SELECT MAX(Barcode) FROM dbo.Samples WHERE Name = 'x');")] // a column of the target
+    [InlineData("MERGE dbo.Departments d USING dbo.Samples s ON 1 = 1 WHEN MATCHED THEN UPDATE SET Name = (SELECT MAX(Barcode) FROM dbo.Samples WHERE Name = 'x');")]
+    [InlineData("CREATE TRIGGER dbo.T ON dbo.Samples AFTER UPDATE AS SELECT i.SampleId FROM inserted i JOIN deleted d ON d.SampleId = i.SampleId;")]
+    [InlineData("CREATE OR ALTER TRIGGER dbo.T ON dbo.Samples AFTER UPDATE AS SELECT Anything FROM inserted;")]
+    [InlineData("CREATE VIEW dbo.NewView AS SELECT SampleId FROM dbo.Samples;\nGO\nSELECT SampleId FROM dbo.NewView;")]
+    [InlineData("CREATE OR ALTER VIEW dbo.NewView AS SELECT SampleId FROM dbo.Samples;\nGO\nSELECT SampleId FROM dbo.NewView;")]
+    [InlineData("CREATE SYNONYM dbo.NewName FOR dbo.Samples;\nSELECT * FROM dbo.NewName;")]
     public async Task Never_flagged(string sql) => Assert.Empty(await Check(sql));
+
+    [Theory]
+    [InlineData("UPDATE dbo.Sampels SET Status = 1;", "Sampels")]
+    [InlineData("UPDATE Sampels SET Status = 1 FROM dbo.Samples s;", "Sampels")] // not an alias
+    [InlineData("DELETE dbo.s FROM dbo.Samples s;", "s")]                          // an alias has no schema
+    [InlineData("SELECT * FROM inserted;", "inserted")]                            // not in a trigger
+    public async Task A_wrong_target_is_flagged(string sql, string name) => Assert.Equal(name, Assert.Single(await Check(sql)).Name);
 
     [Fact]
     public async Task Nothing_is_flagged_when_the_catalog_cant_be_read() =>

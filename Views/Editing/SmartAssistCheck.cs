@@ -15,8 +15,8 @@ public sealed record CheckOptions(bool Syntax, bool Names, IReadOnlySet<string> 
 /// <summary>
 /// The checks of SmartAssist. Syntax errors come from the parser. The app checks table and column names against the
 /// catalog, but only where the result is certain. It never marks these names: a CTE, a #temp table, a table variable, a
-/// table that the script created or
-/// filled (SELECT INTO) earlier, a linked server, or a database whose list it cannot read. It checks a column only
+/// table, view or synonym that the script created or filled (SELECT INTO) earlier, the alias in UPDATE o or DELETE o, inserted and
+/// deleted in a trigger, a linked server, or a database whose list it cannot read. It checks a column only
 /// against sources that are all known tables.
 /// The caller gives the catalog. Thus, you can test it.
 /// </summary>
@@ -206,6 +206,7 @@ public static class SmartAssistCheck
 
     private sealed class Walker : TSqlFragmentVisitor
     {
+        private readonly HashSet<TableReference> _aliasTargets = new(); // the "o" of UPDATE o … FROM dbo.Orders o
         private readonly List<Scope> _scopes = new(); // innermost first
         private readonly HashSet<ColumnReferenceExpression> _dateparts = new();
 
@@ -220,7 +221,9 @@ public static class SmartAssistCheck
 
         public override void Visit(CommonTableExpression node) => LocalNames.Add(node.ExpressionName.Value);
         public override void Visit(CreateTableStatement node) => AddLocal(node.SchemaObjectName);
-        public override void Visit(CreateViewStatement node) => AddLocal(node.SchemaObjectName);
+        public override void Visit(ViewStatementBody node) => AddLocal(node.SchemaObjectName);
+        public override void Visit(CreateSynonymStatement node) => AddLocal(node.Name);
+        public override void Visit(TriggerStatementBody node) => LocalNames.UnionWith(new[] { "inserted", "deleted" });
         public override void Visit(SelectStatement node)
         {
             if (node.Into != null) AddLocal(node.Into);
@@ -232,7 +235,10 @@ public static class SmartAssistCheck
             LocalNames.Add(Qualified(name));
         }
 
-        public override void Visit(NamedTableReference node) => Tables.Add(node);
+        public override void Visit(NamedTableReference node)
+        {
+            if (!_aliasTargets.Contains(node)) Tables.Add(node);
+        }
 
         // DATEADD(day, …): the parser reads "day" as a column reference.
         public override void Visit(FunctionCall node)
@@ -258,6 +264,31 @@ public static class SmartAssistCheck
                 if (element.ColumnName != null) scope.Aliases.Add(element.ColumnName.Value);
             _scopes.Insert(0, scope);
             base.ExplicitVisit(node);
+            _scopes.RemoveAt(0);
+        }
+
+        public override void ExplicitVisit(UpdateSpecification node) => VisitChange(node, () => base.ExplicitVisit(node));
+        public override void ExplicitVisit(DeleteSpecification node) => VisitChange(node, () => base.ExplicitVisit(node));
+        public override void ExplicitVisit(MergeSpecification node) => InUnknownScope(() => base.ExplicitVisit(node));
+
+        /// <summary>UPDATE or DELETE. Its target is a table, or the alias of a source in its FROM clause.</summary>
+        private void VisitChange(UpdateDeleteSpecificationBase node, Action visit)
+        {
+            if (node.FromClause != null &&
+                node.Target is NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, BaseIdentifier: { } name } } target)
+            {
+                var sources = new Scope();
+                foreach (var reference in node.FromClause.TableReferences) AddSources(sources, reference);
+                if (sources.Find(name.Value).Found) _aliasTargets.Add(target);
+            }
+            InUnknownScope(visit);
+        }
+
+        /// <summary>A subselect in the statement can use the columns of its tables. Thus, a name that is not in the subselect is not certain.</summary>
+        private void InUnknownScope(Action visit)
+        {
+            _scopes.Insert(0, new Scope { HasUnknownSource = true });
+            visit();
             _scopes.RemoveAt(0);
         }
 

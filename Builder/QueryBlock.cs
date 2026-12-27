@@ -278,26 +278,32 @@ public sealed class QueryBlock
     }
 
     /// <summary>The columns that this block returns, as a block that uses it as a source sees them.</summary>
-    public IReadOnlyList<BuilderColumn> ResultColumns()
+    public IReadOnlyList<BuilderColumn> ResultColumns() => ResultColumns(new Dictionary<QueryBlock, IReadOnlyList<BuilderColumn>>());
+
+    /// <param name="known">The columns that this call already found. Without them, a CTE that reads a CTE that reads a CTE takes
+    /// many times longer with each step.</param>
+    internal IReadOnlyList<BuilderColumn> ResultColumns(Dictionary<QueryBlock, IReadOnlyList<BuilderColumn>> known)
     {
-        var columns = SelectedColumns();
-        if (ColumnList == null) return columns;
-        return ColumnList.Select((name, i) => new BuilderColumn { Name = name, Type = i < columns.Count ? columns[i].Type : "" }).ToList();
+        if (known.TryGetValue(this, out var found)) return found;
+        var columns = SelectedColumns(known);
+        return known[this] = ColumnList == null ? columns
+            : ColumnList.Select((name, i) => new BuilderColumn { Name = name, Type = i < columns.Count ? columns[i].Type : "" }).ToList();
     }
 
     /// <summary>The columns of the SELECT, before the names of <see cref="ColumnList"/>.</summary>
-    private IReadOnlyList<BuilderColumn> SelectedColumns()
+    private IReadOnlyList<BuilderColumn> SelectedColumns(Dictionary<QueryBlock, IReadOnlyList<BuilderColumn>> known)
     {
         if (IsRaw) return RawColumns ?? Array.Empty<BuilderColumn>();
         if (Outputs.Count == 0)
-            return Tables.SelectMany(t => t.Columns).Select(c => new BuilderColumn { Name = c.Name, Type = c.Type }).ToList();
+            return Tables.SelectMany(t => t.ColumnsIn(known)).Select(c => new BuilderColumn { Name = c.Name, Type = c.Type }).ToList();
 
+        string TypeOf(ColumnRef r) => r.Table.ColumnsIn(known).FirstOrDefault(c => c.Name == r.Column)?.Type ?? "";
         var names = OutputNames();
         return Outputs.Select((o, i) => new BuilderColumn
         {
             Name = names[i],
             Type = o.Agg is Aggregate.Count or Aggregate.CountDistinct ? "int"
-                 : Formatting.ResultType(o.Steps, o.Ref is { } r ? r.Table.Column(r.Column)?.Type ?? "" : "expression")
+                 : Formatting.ResultType(o.Steps, o.Ref is { } r ? TypeOf(r) : "expression")
         }).ToList();
     }
 

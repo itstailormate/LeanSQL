@@ -24,6 +24,7 @@ internal sealed partial class QueryImporter
     private readonly Dictionary<string, QueryBlock> _ctes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<QueryBlock, Scope> _scopes = new();
     private readonly Dictionary<OutputColumn, string> _outputKeys = new();
+    private readonly List<SchemaText> _schemas = new(); // the text that Text removes
 
     private const string NamesAfterCte = "its column names are listed after the CTE name";
 
@@ -63,7 +64,7 @@ internal sealed partial class QueryImporter
             var block = i == 0 ? _query.Parts[0] : _query.AddPart();
             if (i > 0) _query.SetOps[i - 1] = parts[i].Op;
             var statementLevel = parts.Count == 1; // a single SELECT holds the ORDER BY of the statement
-            if (parts[i].Expression is QuerySpecification spec) Fill(block, spec, statementLevel);
+            if (parts[i].Expression is QuerySpecification spec) FillOuter(block, spec, statementLevel);
             else Keep(block, parts[i].Expression, "it is a bracketed combination of SELECTs", statementLevel);
         }
 
@@ -82,7 +83,7 @@ internal sealed partial class QueryImporter
         block.RawSql = null;
         block.RawReason = null;
         block.RawColumns = null;
-        if (statement.QueryExpression is QuerySpecification spec) Fill(block, spec, statementLevel: false);
+        if (statement.QueryExpression is QuerySpecification spec) FillOuter(block, spec, statementLevel: false);
         else Keep(block, statement.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
         if (!block.IsRaw && block.ColumnList is { } names) NameOutputs(block, names, statement.QueryExpression);
         return _notes;
@@ -119,7 +120,7 @@ internal sealed partial class QueryImporter
             Keep(block, cte.QueryExpression, NamesAfterCte);
         }
         else if (ReadsFrom(cte.QueryExpression, name)) Keep(block, cte.QueryExpression, "it is recursive (it reads from itself)");
-        else if (cte.QueryExpression is QuerySpecification spec) Fill(block, spec, statementLevel: false);
+        else if (cte.QueryExpression is QuerySpecification spec) FillOuter(block, spec, statementLevel: false);
         else Keep(block, cte.QueryExpression, "it combines several SELECTs (UNION / EXCEPT / INTERSECT)");
     }
 
@@ -140,6 +141,19 @@ internal sealed partial class QueryImporter
     }
 
     // ───────────────────────────── one SELECT ─────────────────────────────
+
+    /// <summary>Fills <paramref name="block"/> from a SELECT that is not in a different SELECT.</summary>
+    private void FillOuter(QueryBlock block, QuerySpecification spec, bool statementLevel)
+    {
+        var names = SchemaNames.In(spec);
+        if (names.AreNecessary)
+        {
+            Keep(block, spec, "two of its tables have the same name and no alias", statementLevel);
+            return;
+        }
+        _schemas.AddRange(names.Schemas);
+        Fill(block, spec, statementLevel);
+    }
 
     /// <summary>
     /// Fills <paramref name="block"/> from a SELECT. If the builder cannot show a part of the SELECT, the method keeps
@@ -260,7 +274,7 @@ internal sealed partial class QueryImporter
             foreach (TSqlFragment? clause in new TSqlFragment?[] { e.OrderByClause, e.OffsetClause, e.ForClause })
                 if (clause != null) end = Math.Min(end, clause.StartOffset); // these items are part of the statement
 
-        block.RawSql = _sql[e.StartOffset..end].Trim();
+        block.RawSql = Text(e.StartOffset, end).Trim();
         block.RawReason = reason;
         block.RawColumns = NamesOf(e);
         _notes.Add($"{_query.Label(block)}: kept as written, because {reason}.");
@@ -338,7 +352,16 @@ internal sealed partial class QueryImporter
 
     // ───────────────────────────── text helpers ─────────────────────────────
 
-    private string Text(TSqlFragment f) => _sql.Substring(f.StartOffset, f.FragmentLength);
+    private string Text(TSqlFragment f) => Text(f.StartOffset, f.StartOffset + f.FragmentLength);
+
+    /// <summary>The SQL as written. But if dbo.Orders is not in this text, it has an alias, and dbo.Orders.Id is Orders.Id.</summary>
+    private string Text(int start, int end)
+    {
+        var text = _sql[start..end];
+        foreach (var schema in _schemas.Where(s => s.Start >= start && s.End <= end && (s.Source < start || s.Source >= end)).OrderByDescending(s => s.Start))
+            text = text.Remove(schema.Start - start, schema.End - schema.Start);
+        return text;
+    }
 
     /// <summary>"(100)" → "100". The SQL writes TOP with its own brackets.</summary>
     private static string Unbracket(string text)

@@ -71,6 +71,10 @@ public sealed class BuilderTable
 
     public IReadOnlyList<BuilderColumn> Columns { get => Block?.ResultColumns() ?? _columns.List; init => _columns = SourceColumns.All(value); }
 
+    /// <summary>The same as <see cref="Columns"/>, for <see cref="QueryBlock.ResultColumns()"/>.</summary>
+    internal IReadOnlyList<BuilderColumn> ColumnsIn(Dictionary<QueryBlock, IReadOnlyList<BuilderColumn>> known) =>
+        Block?.ResultColumns(known) ?? _columns.List;
+
     /// <summary>The columns of a table or a function, and if the list is complete.</summary>
     public SourceColumns OwnColumns { init => _columns = value; }
 

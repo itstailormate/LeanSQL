@@ -163,7 +163,8 @@ public partial class SidePanel : UserControl
         }
         catch (Exception)
         {
-            // No permission or no connection: the usual collations stay, and you can type any name.
+            // No permission or no connection: the usual collations stay, and you can type any name. The next click tries again.
+            _collationsLoaded = false;
         }
     }
 

@@ -7,7 +7,8 @@ namespace LeanSQL.Builder;
 /// The positions of the boxes on the canvas of each block. The SQL keeps them in one comment line.
 /// Thus, if you open the query in the builder again (from a saved file, or from a colleague), it looks the same:
 /// <code>-- LeanSQL layout: {"part:1":{"o":[40,40,0],"c":[370,40,1]},"cte:Totals":{...}}</code>
-/// The key of a block is its role and name. The key of a box is its alias. The value is [x, y, compact].
+/// The key of a block is its role and name, with a number if a block before it has the same one. The key of a box is its alias.
+/// The value is [x, y, compact].
 /// If a box has no saved position (a new table, or no layout line), the joins set its position.
 /// </summary>
 public static partial class CanvasLayout
@@ -26,10 +27,9 @@ public static partial class CanvasLayout
     /// <summary>The layout line for <paramref name="q"/>.</summary>
     public static string Comment(Query q)
     {
-        var layout = q.AllBlocks()
-            .Where(b => b.Tables.Count > 0)
-            .GroupBy(b => BlockKey(q, b))
-            .ToDictionary(g => g.Key, g => g.First().Tables
+        var layout = BlockKeys(q)
+            .Where(b => b.Key.Tables.Count > 0)
+            .ToDictionary(b => b.Value, b => b.Key.Tables
                 .GroupBy(t => t.Alias, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(t => t.Key, t => new[] { (int)Math.Round(t.First().X), (int)Math.Round(t.First().Y), t.First().Compact ? 1 : 0 }));
         return Marker + JsonSerializer.Serialize(layout, Json);
@@ -45,7 +45,7 @@ public static partial class CanvasLayout
             return layout?.ToDictionary(b => b.Key,
                 b => new Dictionary<string, int[]>(b.Value, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or ArgumentException) // ArgumentException: a key is there two times
         {
             return null;
         }
@@ -54,9 +54,10 @@ public static partial class CanvasLayout
     /// <summary>Puts the boxes at the positions in the layout. The joins set the positions of the other boxes.</summary>
     public static void Apply(Query q, IEnumerable<QueryBlock> blocks, Dictionary<string, Dictionary<string, int[]>>? layout)
     {
+        var keys = BlockKeys(q);
         foreach (var block in blocks)
         {
-            var saved = layout?.GetValueOrDefault(BlockKey(q, block));
+            var saved = layout?.GetValueOrDefault(keys[block]);
             var placed = new List<BuilderTable>();
             var rest = new List<BuilderTable>();
             foreach (var table in block.Tables)
@@ -124,6 +125,20 @@ public static partial class CanvasLayout
 
     /// <summary>The height of a box before the app draws it: the header and a maximum of 10 visible rows.</summary>
     private static double EstimatedHeight(BuilderTable table) => 34 + Math.Clamp(table.Columns.Count, 1, 10) * 26 + 4;
+
+    /// <summary>The key of each block. Two parts of a UNION can have subselects with the same name.</summary>
+    private static Dictionary<QueryBlock, string> BlockKeys(Query q)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keys = new Dictionary<QueryBlock, string>();
+        foreach (var block in q.AllBlocks())
+        {
+            var key = NameText.Free(BlockKey(q, block), used.Contains);
+            used.Add(key);
+            keys[block] = key;
+        }
+        return keys;
+    }
 
     private static string BlockKey(Query q, QueryBlock block) => block.Role switch
     {

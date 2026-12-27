@@ -20,6 +20,7 @@ public sealed class SqlCompletion
     private readonly ServerSession _session;
     private readonly Func<string> _database;
     private readonly CompletionPopup _popup;
+    private Window? _window; // the window of the editor, while the editor shows
 
     private List<CompletionEntry>? _entries; // the entries of the open list, before the filter
     private string? _typed;                 // the typed part at the latest filter
@@ -41,12 +42,20 @@ public sealed class SqlCompletion
         area.Caret.PositionChanged += (_, _) => Refilter();
         area.LostKeyboardFocus += (_, _) => Close();
         area.TextView.ScrollOffsetChanged += (_, _) => Refilter();
-        editor.Loaded += (_, _) =>
-        {
-            if (Window.GetWindow(editor) is { } window) window.Deactivated += (_, _) => Close();
-        };
+        editor.Loaded += (_, _) => Follow(Window.GetWindow(editor));
+        editor.Unloaded += (_, _) => Follow(null); // if not, the window keeps each closed tab in memory
         CompletionSource.Preload(session, database());
     }
+
+    /// <summary>The list closes when a different window gets the focus. WPF loads the editor again at each change of tab.</summary>
+    private void Follow(Window? window)
+    {
+        if (_window != null) _window.Deactivated -= OnWindowDeactivated;
+        _window = window;
+        if (_window != null) _window.Deactivated += OnWindowDeactivated;
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => Close();
 
     // ───────────────────────────── opening ─────────────────────────────
 
