@@ -53,6 +53,24 @@ public sealed class OutputColumn
 
     public bool IsCalculated => Ref == null && Case == null;
 
+    /// <summary>The kind of a calculated column. The app needs it many times for each edit, thus it keeps the last answer.</summary>
+    internal ExpressionKind Kind
+    {
+        get
+        {
+            if (_kind.Expression != Expression) _kind = (Expression, ExpressionKinds.Of(Expression));
+            return _kind.Kind;
+        }
+    }
+
+    private (string? Expression, ExpressionKind Kind) _kind;
+
+    /// <summary>The column is an aggregate, or its SQL has one.</summary>
+    public bool IsAggregate => Agg != Aggregate.None || (IsCalculated && Kind == ExpressionKind.Aggregate);
+
+    /// <summary>A grouped query must have the column in its GROUP BY.</summary>
+    public bool IsGroupKey => Agg == Aggregate.None && (!IsCalculated || Kind == ExpressionKind.Value);
+
     /// <summary>A source column without an aggregate and without formatting. Only such an output sorts the same as its source column.</summary>
     public bool IsPlainColumn => Ref != null && Agg == Aggregate.None && Steps.Count == 0;
 }

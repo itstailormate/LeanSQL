@@ -24,7 +24,7 @@ internal static class JoinSuggestion
     /// <summary>The columns with the same name and a type that fits.</summary>
     private static IReadOnlyList<(JoinPair Pair, int Score)> Matches(QueryBlock main, QueryBlock target) =>
         Named(main)
-            .Where(c => c.Output is not { Agg: not Aggregate.None })
+            .Where(c => c.Output is not { IsAggregate: true })
             .Select(c => (Column: c, Target: Match(c, target)))
             .Where(m => m.Target != null)
             .Select(m => (Pair: new JoinPair(m.Column.Name, m.Target!), Score: Score(m.Column, m.Target!)))
@@ -37,7 +37,7 @@ internal static class JoinSuggestion
         var joined = columns.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var all = Named(main);
         if (main.IsGrouped)
-            return all.Where(c => c.Output is { Agg: Aggregate.None } o && !SqlGenerator.IsConstant(o)).All(c => joined.Contains(c.Name));
+            return all.Where(c => c.Output is { IsGroupKey: true }).All(c => joined.Contains(c.Name));
         if (main.Distinct && all.All(c => joined.Contains(c.Name))) return true;
 
         if (main.Tables is not [{ Kind: SourceKind.Table } table]) return false;

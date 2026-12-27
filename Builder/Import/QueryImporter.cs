@@ -259,8 +259,11 @@ internal sealed partial class QueryImporter
         }
         else if (written.Count > 0)
         {
-            if (!written.SetEquals(derived) || block.Outputs.Count == 0)
+            // ROW_NUMBER() and NEWID() run after the GROUP BY, but before a DISTINCT.
+            if (!written.SetEquals(derived) || block.Outputs.Count == 0 || block.Outputs.Any(o => o.IsCalculated && o.Kind == ExpressionKind.Other))
                 throw new KeepWhole("its GROUP BY isn't exactly its selected columns");
+            if (spec.OrderByClause?.OrderByElements.Any(item => SortTarget(scope, item.Expression).Item1 == null) == true)
+                throw new KeepWhole("it has a GROUP BY, and sorts by a value that it doesn't select");
             block.Distinct = true;
             _notes.Add($"{_query.Label(block)}: GROUP BY without aggregates is shown as DISTINCT (same result).");
         }

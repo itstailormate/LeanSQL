@@ -221,6 +221,14 @@ public class VariableImportTests
     [InlineData("|SET LANGUAGE Hungarian; SET NOCOUNT ON; SELECT 1 AS A|", "SET LANGUAGE Hungarian")]
     [InlineData("SET ROWCOUNT 10; |SELECT 1 AS A|", "SET ROWCOUNT 10")]
     [InlineData("SET ROWCOUNT 0; SET LOCK_TIMEOUT 5; |SELECT 1 AS A|", "")]
+    [InlineData("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; |SELECT 1 AS A|", "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED")]
+    [InlineData("|SET TRANSACTION ISOLATION LEVEL SNAPSHOT; SELECT 1 AS A|", "SET TRANSACTION ISOLATION LEVEL SNAPSHOT")]
+    [InlineData("SET TRANSACTION ISOLATION LEVEL READ COMMITTED; |SELECT 1 AS A|", "")]
+    [InlineData("SET ANSI_NULLS OFF; |SELECT 1 AS A|", "SET ANSI_NULLS OFF")]
+    [InlineData("|SET ANSI_NULLS, CONCAT_NULL_YIELDS_NULL OFF; SELECT 1 AS A|", "SET ANSI_NULLS, CONCAT_NULL_YIELDS_NULL OFF")]
+    [InlineData("SET ANSI_NULLS ON; SET NOCOUNT ON; |SELECT 1 AS A|", "")]
+    [InlineData("SET DATEFORMAT dmy;\nGO\n|SELECT 1 AS A|", "SET DATEFORMAT dmy")] // GO ends the variables, but not the settings
+    [InlineData("|SET ROWCOUNT 10;\nGO\nSELECT 1 AS A|", "SET ROWCOUNT 10")]
     public void Settings_that_change_the_result_are_reported(string script, string statements) =>
         Assert.Equal(statements, string.Join(" ", Take(script).LeftOutStatements));
 

@@ -26,6 +26,9 @@ public class TypedValueTests
     [InlineData("1,000", "decimal(18,2)", "'1,000'")] // SQL Server then tells that the value is not a number
     [InlineData("", "varchar(10)", "''")]
     [InlineData("=o.Id", "int", "o.Id")]
+    [InlineData("Győző", "", "N'Győző'")] // the app does not know the type (a #temp table): without N, a Latin1 database loses ő
+    [InlineData("Győző", "expression", "N'Győző'")]
+    [InlineData("Győző", "varchar(10)", "'Győző'")] // with N, SQL Server possibly does not use the index
     public void Column_values(string typed, string type, string sql) => Assert.Equal(sql, TypedValue.ForColumn(typed, type));
 
     [Fact]

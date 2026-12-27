@@ -82,7 +82,7 @@ public sealed class QueryBlock
     /// If there is an aggregate or a HAVING filter, this is a grouped query. The query groups on
     /// all columns that do not have an aggregate.
     /// </summary>
-    public bool IsGrouped => GroupFilters.Count > 0 || Outputs.Any(o => o.Agg != Aggregate.None);
+    public bool IsGrouped => GroupFilters.Count > 0 || Outputs.Any(o => o.IsAggregate);
 
     /// <summary>Removes all that the canvas shows: the sources and all items that use them. The name and a kept SELECT stay.</summary>
     internal void Clear()

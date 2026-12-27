@@ -49,7 +49,7 @@ public static partial class SqlImport
 
         var at = pieces[index];
         return at.IsQuery
-            ? WithVariables(pieces.Take(index).Where(p => p.Batch == at.Batch).ToList(), at) with { Database = LastUse(pieces.Take(index)) }
+            ? InSession(WithVariables(pieces.Take(index).Where(p => p.Batch == at.Batch).ToList(), at), pieces.Take(index))
             : new ScriptQuery(at.Leading + at.Text);
     }
 
@@ -63,19 +63,21 @@ public static partial class SqlImport
         var query = pieces[^1];
         var before = pieces.SkipLast(1).ToList();
         if (before.Any(p => !p.SetsVariables && p.Statement is not (SetOnOffStatement or PrintStatement or DeclareTableVariableStatement
-                or SetCommandStatement or SetRowCountStatement or UseStatement)))
+                or SetCommandStatement or SetRowCountStatement or SetTransactionIsolationLevelStatement or UseStatement)))
             return new ScriptQuery(selection);
 
-        // Variables end at a GO, also at a GO in the selection. The database of a USE does not.
+        // Variables end at a GO, also at a GO in the selection.
         var (above, batch) = Above(script, start, start + length);
         var sameBatch = pieces[0].Batch == query.Batch ? above.Where(p => p.Batch == batch) : Array.Empty<Piece>();
-        return WithVariables(sameBatch.Concat(before.Where(p => p.Batch == query.Batch)).ToList(), query)
-            with { Database = LastUse(above.Concat(before)) };
+        return InSession(WithVariables(sameBatch.Concat(before.Where(p => p.Batch == query.Batch)).ToList(), query), above.Concat(before).ToList());
     }
 
-    /// <summary>The database of the last USE. Null if there is no USE.</summary>
-    private static string? LastUse(IEnumerable<Piece> pieces) =>
-        pieces.Select(p => p.Statement).OfType<UseStatement>().LastOrDefault()?.DatabaseName.Value;
+    /// <summary>Adds the effects of the statements before the query that do not end at a GO: the database of the last USE, and the settings.</summary>
+    private static ScriptQuery InSession(ScriptQuery query, IEnumerable<Piece> before) => query with
+    {
+        Database = before.Select(p => p.Statement).OfType<UseStatement>().LastOrDefault()?.DatabaseName.Value,
+        LeftOutStatements = before.Where(ChangesResults).Select(p => p.Bare).Distinct().ToList()
+    };
 
     /// <summary>
     /// The statements that run before the selection, in all batches, and the batch where the selection starts. Empty if the script does
@@ -177,8 +179,7 @@ public static partial class SqlImport
             : kept[0].Leading + string.Join("\n", kept.Select(p => p.Bare + ";")) + "\n";
         return new ScriptQuery(setters + query.Leading + query.Text)
         {
-            LeftOutValues = leftOut,
-            LeftOutStatements = above.Where(ChangesResults).Select(p => p.Bare).Distinct().ToList()
+            LeftOutValues = leftOut
         };
     }
 
@@ -188,9 +189,14 @@ public static partial class SqlImport
     private static bool KeepsUnused(TSqlStatement statement, StatementUses uses) =>
         statement is DeclareVariableStatement || (statement is SetVariableStatement && !uses.EarlierStatement);
 
-    /// <summary>SET DATEFORMAT, DATEFIRST and LANGUAGE change how SQL Server reads a date. SET ROWCOUNT limits the rows.</summary>
+    /// <summary>
+    /// SET DATEFORMAT, DATEFIRST and LANGUAGE change how SQL Server reads a date. SET ROWCOUNT limits the rows. The isolation level tells
+    /// which rows the query can read, and if it waits. The two options for NULL change "= NULL" and "+ NULL".
+    /// </summary>
     private static bool ChangesResults(Piece piece) =>
-        piece.Statement is SetRowCountStatement { NumberRows: not IntegerLiteral { Value: "0" } } ||
+        piece.Statement is SetRowCountStatement { NumberRows: not IntegerLiteral { Value: "0" } }
+            or SetTransactionIsolationLevelStatement { Level: not IsolationLevel.ReadCommitted } ||
+        (piece.Statement is PredicateSetStatement { IsOn: false } set && (set.Options & (SetOptions.AnsiNulls | SetOptions.ConcatNullYieldsNull)) != 0) ||
         (piece.Statement is SetCommandStatement && DateSetting().IsMatch(piece.Text));
 
     [GeneratedRegex(@"^\s*SET\s+(DATEFORMAT|DATEFIRST|LANGUAGE)\b", RegexOptions.IgnoreCase)]

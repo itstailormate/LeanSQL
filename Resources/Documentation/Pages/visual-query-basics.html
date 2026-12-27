@@ -42,7 +42,7 @@
 <li>Change the sequence of the columns with <b>↑</b> and <b>↓</b>.</li>
 <li>Type a name for the column in the box <b>AS</b>.</li>
 <li>Select <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> or <code>MAX</code>. The query then groups by all other columns.</li>
-<li>Click <b>ƒx Add calculated column</b> and type an SQL expression, for example <code>o.Quantity * o.Price</code>.</li>
+<li>Click <b>ƒx Add calculated column</b> and type an SQL expression, for example <code>o.Quantity * o.Price</code>. If the expression has an aggregate, for example <code>100.0 * SUM(o.Paid) / SUM(o.Total)</code>, the query groups by the other columns.</li>
 <li>Click <b>+ CASE column</b> to make a <code>CASE</code> expression in its own window.</li>
 </ul>
 

@@ -115,7 +115,7 @@ FROM dbo.Orders;</div></div><div class="r" style="margin-top:8px"><span class="b
 <h3 id="variables-refused">Queries that do not open</h3>
 <p>A query does not open if it needs a value that only its own script can supply. LeanSQL shows the message <b>Can't open this in Visual Query</b> with the reason. These are the causes:</p>
 <ul><li>An <code>UPDATE</code>, <code>EXEC</code>, <code>IF</code> or <code>WHILE</code> statement sets a variable that the query uses.</li><li>The query uses <code>@@ROWCOUNT</code>, <code>@@IDENTITY</code> or <code>SCOPE_IDENTITY()</code>.</li><li>The query reads a table variable.</li></ul>
-<div class="note caution"><b>Settings of the script</b><p>LeanSQL does not take <code>SET DATEFORMAT</code>, <code>SET DATEFIRST</code>, <code>SET LANGUAGE</code> or <code>SET ROWCOUNT</code> with the query. Without them, the query can return different rows. A message lists the statements that are left out.</p></div>
+<div class="note caution"><b>Settings of the script</b><p>LeanSQL does not take <code>SET DATEFORMAT</code>, <code>SET DATEFIRST</code>, <code>SET LANGUAGE</code>, <code>SET ROWCOUNT</code>, <code>SET TRANSACTION ISOLATION LEVEL</code> or <code>SET ANSI_NULLS OFF</code> with the query. Without them, the query can return different rows. A message lists the statements that are left out.</p></div>
 
 <h2 id="variables-messages">Messages in the section</h2>
 <div class="scroll"><table><thead><tr><th style="width:44%">Message</th><th>Cause and solution</th></tr></thead><tbody>

@@ -203,7 +203,7 @@ internal sealed partial class QueryImporter
                     output.Alias = scalar.ColumnName?.Value ?? NameOf(output, scalar.Expression);
                     block.Outputs.Add(output);
                     if (key != null) _outputKeys[output] = key;
-                    if (output.Agg == Aggregate.None && key != null && !SqlGenerator.IsConstant(output)) keys.Add(key);
+                    if (key != null && output.IsGroupKey) keys.Add(key);
                     break;
 
                 default:

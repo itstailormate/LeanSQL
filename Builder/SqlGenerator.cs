@@ -227,19 +227,10 @@ public static partial class SqlGenerator
     {
         if (!b.IsGrouped) return "";
         var parts = new List<string>();
-        var keys = b.Outputs.Where(o => o.Agg == Aggregate.None && !IsConstant(o)).Select(o => Inner(q, o)).ToList();
+        var keys = b.Outputs.Where(o => o.IsGroupKey).Select(o => Inner(q, o)).ToList();
         if (keys.Count > 0) parts.Add("GROUP BY " + string.Join(", ", keys));
         if (b.GroupFilters.Count > 0) parts.Add("HAVING " + ConditionList(q, b.GroupFilters, " "));
         return string.Join("\n", parts);
-    }
-
-    /// <summary>You cannot group on a calculated column that is a literal ('History', 0, NULL) or a variable. It is also not necessary.</summary>
-    internal static bool IsConstant(OutputColumn o)
-    {
-        if (!o.IsCalculated) return false;
-        var e = o.Expression.Trim();
-        return e.Length == 0 || VariableRules.CleanName(e) == e || e[0] == '\'' || e.StartsWith("N'", StringComparison.OrdinalIgnoreCase) ||
-               char.IsDigit(e[0]) || e[0] == '-' || e.Equals("NULL", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>"LEFT JOIN source AS a ON … AND …", as the preview of the join dialog shows it.</summary>

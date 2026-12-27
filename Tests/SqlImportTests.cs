@@ -175,6 +175,42 @@ public class SqlImportTests
         "SELECT o.CustomerId FROM dbo.Orders o GROUP BY o.CustomerId",
         "SELECT DISTINCT o.CustomerId FROM dbo.Orders AS o;");
 
+    /// <summary>A column goes into the GROUP BY only if it has a column of a source outside an aggregate, a window function and a subselect.</summary>
+    [Theory]
+    [InlineData("100.0 * SUM(o.Total) / COUNT(*) AS Average", "")]
+    [InlineData("COUNT(*) AS N, 100.0 * SUM(o.Total) / COUNT(*) AS Average", "")]
+    [InlineData("COUNT(*) AS N, SUM(o.Total) / 100 AS Hundreds", "")]
+    [InlineData("COUNT(*) AS N, 100 * o.Total AS Cents", ", 100 * o.Total")]
+    [InlineData("COUNT(*) AS N, 'Total: ' + o.Tags AS Text", ", 'Total: ' + o.Tags")]
+    [InlineData("COUNT(*) AS N, -o.Total AS Minus", ", -o.Total")]
+    [InlineData("COUNT(*) AS N, 'Order' AS Kind, 2 * 3 AS Six, NULL AS Nothing", "")]
+    [InlineData("COUNT(*) AS N, DATEPART(year, GETDATE()) AS ThisYear", "")]
+    [InlineData("COUNT(*) AS N, 1.0 * SUM(SUM(o.Total)) OVER () AS AllOrders", "")]
+    [InlineData("COUNT(*) AS N, (SELECT MAX(c.Id) FROM dbo.Customers AS c) AS Last", "")]
+    public async Task Group_by_has_the_columns_that_need_it(string columns, string keys)
+    {
+        var sql = $"SELECT o.CustomerId, {columns} FROM dbo.Orders AS o GROUP BY o.CustomerId{keys}";
+        ImportCheck.Valid(sql);
+        Assert.False((await AssertRoundTrip(sql, sql + ";")).Query.Parts[0].IsRaw);
+    }
+
+    /// <summary>With DISTINCT in place of the GROUP BY, SQL Server refuses these queries, or they return more rows.</summary>
+    [Theory]
+    [InlineData("SELECT o.CustomerId FROM dbo.Orders AS o GROUP BY o.CustomerId", "ORDER BY COUNT(*) DESC")]
+    [InlineData("SELECT o.CustomerId FROM dbo.Orders AS o GROUP BY o.CustomerId", "ORDER BY o.CustomerId % 10")]
+    [InlineData("SELECT o.CustomerId, ROW_NUMBER() OVER (ORDER BY o.CustomerId) AS R FROM dbo.Orders AS o GROUP BY o.CustomerId", "")]
+    [InlineData("SELECT o.CustomerId, NEWID() AS Id FROM dbo.Orders AS o GROUP BY o.CustomerId", "")]
+    public async Task A_group_by_that_is_not_the_same_as_distinct_is_kept(string select, string orderBy)
+    {
+        var result = await AssertRoundTrip($"{select} {orderBy}", $"{select} {orderBy}".Trim() + ";");
+        Assert.Equal(select, result.Query.Parts[0].RawSql);
+    }
+
+    [Fact]
+    public Task Group_by_without_aggregates_is_distinct_also_with_a_sort_and_a_constant() => AssertRoundTrip(
+        "SELECT o.CustomerId, 'Order' AS Kind FROM dbo.Orders o GROUP BY o.CustomerId ORDER BY o.CustomerId",
+        "SELECT DISTINCT o.CustomerId, 'Order' AS Kind FROM dbo.Orders AS o ORDER BY CustomerId;");
+
     [Fact]
     public async Task Unknown_tables_get_the_columns_the_query_uses()
     {

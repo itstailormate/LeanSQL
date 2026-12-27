@@ -16,9 +16,13 @@ public static class TypedValue
     /// A value compared with a column of <paramref name="type"/>. Numbers stay bare only for numeric columns, and for
     /// counts (<paramref name="numeric"/>).
     /// </summary>
+    /// <remarks>
+    /// If the type is not known (a #temp table, a calculated column), text is Unicode: without N, a database with a Latin code page loses ő. For
+    /// a varchar column, it is not: with N, SQL Server possibly does not use the index.
+    /// </remarks>
     /// <param name="variables">The declared variables. "@x" is a variable only if it is one of them. If not, it is text.</param>
     public static string ForColumn(string typed, string type, bool numeric = false, IReadOnlySet<string>? variables = null) =>
-        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "nvarchar" or "nchar" or "ntext" or "sysname", variables);
+        ToSql(typed, bareNumbers: numeric || IsNumericType(type), unicode: BaseType(type) is "" or "expression" or "nvarchar" or "nchar" or "ntext" or "sysname", variables);
 
     /// <summary>
     /// A THEN or ELSE value, or a COALESCE fallback. There is no column type: numbers stay bare, and text is Unicode.

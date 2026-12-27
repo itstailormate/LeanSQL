@@ -90,11 +90,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         SqlEditor.Configure(SqlView);
         SqlEditor.Configure(RawEditor);
         _rawColumnsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _rawColumnsTimer.Tick += (_, _) =>
-        {
-            _rawColumnsTimer.Stop();
-            UpdateRawColumns();
-        };
+        _rawColumnsTimer.Tick += (_, _) => UpdateRawColumns();
         RawEditor.TextChanged += (_, _) =>
         {
             if (!_block.IsRaw || RawEditor.Text == _block.RawSql) return;
@@ -225,6 +221,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     {
         if (block != _block)
         {
+            if (_rawColumnsTimer.IsEnabled) UpdateRawColumns(); // an edit of the old block, less than half a second ago
             _block = block;
             ClearCanvas();
             CanvasScroller.ScrollToHome();
@@ -376,6 +373,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     private void RenderSql()
     {
+        ShowGroupSummary(); // an edit of a calculated column can add an aggregate
         RightPanel.RefreshVariables();
         if (IsFlow)
         {
@@ -463,14 +461,14 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
         PercentBox.IsChecked = _block.TopPercent;
         TiesBox.IsChecked = _block.TopWithTies;
         TopValueBox.IsEnabled = PercentBox.IsEnabled = TiesBox.IsEnabled = _block.UseTop;
+    }
 
-        if (_block.IsGrouped)
-        {
-            var keys = _block.Outputs.Count(o => o.Agg == Aggregate.None);
-            var aggregates = _block.Outputs.Count - keys;
-            GroupSummary.Text = $"Σ Grouped · {keys} group column{(keys == 1 ? "" : "s")} · {aggregates} aggregate{(aggregates == 1 ? "" : "s")}";
-        }
-        else GroupSummary.Text = "";
+    private void ShowGroupSummary()
+    {
+        var keys = _block.Outputs.Count(o => o.IsGroupKey);
+        var aggregates = _block.Outputs.Count(o => o.IsAggregate);
+        GroupSummary.Text = !_block.IsGrouped ? ""
+            : $"Σ Grouped · {keys} group column{(keys == 1 ? "" : "s")} · {aggregates} aggregate{(aggregates == 1 ? "" : "s")}";
     }
 
     private void Options_Changed(object sender, RoutedEventArgs e)
@@ -671,6 +669,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
     /// </summary>
     private void UpdateRawColumns()
     {
+        _rawColumnsTimer.Stop();
         if (!_block.IsRaw || SqlImport.ColumnNamesOf(_block.RawSql!) is not { } columns) return;
         var before = _block.RawColumns?.Select(c => c.Name) ?? Array.Empty<string>();
         if (before.SequenceEqual(columns.Select(c => c.Name), StringComparer.Ordinal)) return;
@@ -851,6 +850,7 @@ public partial class QueryBuilderTab : UserControl, IRunnableTab, ISavableTab
 
     public void Dispose()
     {
+        _rawColumnsTimer.Stop();
         _events.Dispose();
         Results.Dispose();
     }

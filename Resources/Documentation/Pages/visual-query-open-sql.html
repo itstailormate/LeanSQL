@@ -51,7 +51,7 @@
 <tr><td>Select a single SELECT statement …</td><td>The selection has more than one query. Select one of them.</td></tr>
 <tr><td>SELECT … INTO creates a table …</td><td>Remove <code>INTO</code> and the table name.</td></tr>
 <tr><td>couldn't read the columns of …</td><td>The table does not exist, or your login cannot see it. The box shows only the columns that the query uses.</td></tr>
-<tr><td>GROUP BY without aggregates is shown as DISTINCT (same result)</td><td>For information only. The result is the same.</td></tr>
+<tr><td>GROUP BY without aggregates is shown as DISTINCT (same result)</td><td>For information only. The result is the same. If the result would be different, for example with <code>ORDER BY COUNT(*)</code>, LeanSQL keeps the full SELECT as SQL.</td></tr>
 </tbody></table></div>
 
 <h2 id="open-related">Related pages</h2>
