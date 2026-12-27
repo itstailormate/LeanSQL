@@ -124,7 +124,7 @@
                     <TextBlock Text="ELSE" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
                                Foreground="{DynamicResource Syntax.Keyword}" />
                     <TextBox x:Name="ElseBox" local:VariableSuggest.Box="Value" FontFamily="{StaticResource CodeFont}" FontSize="12" TextChanged="Else_TextChanged"
-                             ToolTip="The value when no leg matches. Leave empty for NULL." />
+                             ToolTip="The value when no leg matches. Leave empty for NULL. Text is quoted for you; start with = for SQL, e.g. =GETDATE()" />
                 </DockPanel>
                 <DockPanel Margin="0,8,0,0">
                     <TextBlock Text="AS" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
@@ -132,8 +132,6 @@
                     <TextBox x:Name="AliasBox" FontSize="12" TextChanged="Alias_TextChanged"
                              ToolTip="Name of the column in the result" />
                 </DockPanel>
-                <TextBlock Margin="64,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
-                           Text="THEN and ELSE values are quoted for you ('Active' → N'Active'); numbers and NULL stay as typed. Start with = to type SQL, e.g. =r.FirstName or =GETDATE()." />
 
                 <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
                 <Border Padding="12,10" CornerRadius="8" BorderThickness="1"

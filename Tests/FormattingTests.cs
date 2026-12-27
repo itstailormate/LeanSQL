@@ -8,6 +8,10 @@ namespace LeanSQL.Tests;
 /// <summary>Formatting steps: the SQL that they write, and how the import maps SQL back into them.</summary>
 public class FormattingTests
 {
+    [Fact]
+    public void Each_time_step_writes_its_own_sql() =>
+        Assert.Equal(Formatting.Units.Count, Formatting.Units.Select(u => Formatting.Time(u.Unit, "x")).Distinct().Count());
+
     [Theory]
     [InlineData(TimeUnit.Year, "DATEPART(YEAR, x)")]
     [InlineData(TimeUnit.Week, "DATEPART(ISO_WEEK, x)")]

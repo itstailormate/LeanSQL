@@ -10,7 +10,7 @@ public enum TimeUnit
 {
     Second, Minute, Hour, Day, Week, Month, Quarter, Year,
     SoDay, SoWeek, SoMonth, SoQuarter, SoYear,
-    EoDay, EoWeek, EoMonth, EoQuarter, EoYear
+    EoWeek, EoMonth, EoQuarter, EoYear
 }
 
 /// <summary>One formatting step of an output column. Each step wraps the step before it. The first step wraps the value.</summary>
@@ -76,7 +76,7 @@ public static class Formatting
         TimeUnit.Month => $"DATEPART(MONTH, {x})",
         TimeUnit.Quarter => $"DATEPART(QUARTER, {x})",
         TimeUnit.Year => $"DATEPART(YEAR, {x})",
-        TimeUnit.SoDay or TimeUnit.EoDay => $"CAST({x} AS date)",
+        TimeUnit.SoDay => $"CAST({x} AS date)",
         TimeUnit.SoWeek => $"DATEADD(DAY, -(DATEDIFF(DAY, 0, {x}) % 7), CAST({x} AS date))",
         TimeUnit.EoWeek => $"DATEADD(DAY, 6 - DATEDIFF(DAY, 0, {x}) % 7, CAST({x} AS date))",
         TimeUnit.SoMonth => $"DATEFROMPARTS(YEAR({x}), MONTH({x}), 1)",
@@ -118,7 +118,7 @@ public static class Formatting
         (TimeUnit.Quarter, "QUARTER · number"), (TimeUnit.Year, "YEAR · number"),
         (TimeUnit.SoDay, "SODAY · the date"), (TimeUnit.SoWeek, "SOWEEK · Monday"), (TimeUnit.SoMonth, "SOMONTH · first day"),
         (TimeUnit.SoQuarter, "SOQUARTER · first day"), (TimeUnit.SoYear, "SOYEAR · 1 January"),
-        (TimeUnit.EoDay, "EODAY · the date"), (TimeUnit.EoWeek, "EOWEEK · Sunday"), (TimeUnit.EoMonth, "EOMONTH · last day"),
+        (TimeUnit.EoWeek, "EOWEEK · Sunday"), (TimeUnit.EoMonth, "EOMONTH · last day"),
         (TimeUnit.EoQuarter, "EOQUARTER · last day"), (TimeUnit.EoYear, "EOYEAR · 31 December")
     };
 

@@ -1,10 +1,10 @@
 # LeanSQL
 
-A lightweight SQL Server query client for Windows, mostly focused around Microsoft SQL Server and Azure SQL. It utilizes SQL Server's querying parameters and tooling, but completely replaces the frontend UI, introduces custom parameters, views and tooling for a more modern look and feel. The application's focus is on every day (connect, browse objects, write and run T-SQL, read results, analyze performance) tasks, trying to create a simplified, milder learning curve app compared to alternatives like SSMS.
+A light Windows client for SQL Server and Azure SQL, and a modern take on SSMS. It is made for everyday work: connect, browse objects, write and run T-SQL, read results and analyze performance.
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.23**
+Current version: **1.19.24**
 
 ## Features
 
@@ -65,45 +65,24 @@ The documentation is in `Resources/Documentation`: `Shell.html`, and one file fo
 <summary><b>Project layout</b></summary>
 
 ```
-App.xaml(.cs)              styles, startup (settings → theme → Entra sign-in)
-Themes/Dark.xaml, Light.xaml  every colour the app uses, same keys in both
-Models/ConnectionProfile   connection settings + connection-string builder
-Explorer/                  tree node model (no UI types), builder, ExplorerPath
-Services/
-  ServerSession            a connected server, pooled connections per database
-  RunConnection            the connection of one results panel, kept open between runs
-  QueryRunner, ResultSet   batch execution, streaming results, overflow to disk
-  BatchSplitter            GO splitting (ignores GO inside strings/comments)
-  Metadata, SqlCatalog     catalog queries and the shared table/column cache
-  TableAnalysis            Analyze table: catalog facts, column profiling
-  Organizer/               Table Organizer (pure, tested): OrganizerModel, OrganizerStore,
-                           OrganizerRules, OrganizerDrop
-  Analysis/                Database Analyzer (pure, tested): CatalogReader, PictureBuilder,
-                           OverviewStats, Treemap, SchemaGraph, LinkGuesser, AnalysisExport, CheckLink
-  Plans/                   Performance Analyzer: ShowPlan parser, PlanModel, PlanFindings,
-                           IoStatistics, ClientStatistics, RunBoard
-  History/                 the last runs (tested): RunRecord, RunHistory (one encrypted file), SqlSecrets
-  Security                 logins, roles, effective permissions, change scripts
-  SavedData                Settings › Your Data: what goes, and the delete itself
-  AppFile                  the files of the user: read, atomic write, encryption (AppSettings, FavouritesStore …)
-  ScriptParser             the only user of the T-SQL parser, on a large stack (LargeStack)
-  AppSettings, FavouritesStore, CredentialStore, EntraAuth, AlwaysEncryptedKeys, Theme, Documentation
-Builder/                   Visual Query model + SqlGenerator, Formatting, Variables, Isolation, QueryCopy; Import/ (SQL → model with ScriptDom), Merge/ (a query in another one), JsonWriter/ (keys, types and SQL of the JSON writer: OPENJSON and JSON_VALUE)
-Views/
-  MainWindow (+ .Organizer, .Analysis, .History, .Selection)
-  Organizer/               OrganizerPanel (+ DragDrop), OrganizerItems, ColourPicker, FolderMenu
-  Analysis/                AnalysisWindow, OverviewView, TreemapView, SchemaMapView, MapCanvas …
-  Builder/                 Visual Query boxes, join lines, dialogs, side panel, strip, flow diagram
-  Editing/                 SmartAssist, autocomplete, function help, Beautify, find bar
-  Performance/             PlanView, ReadsTimeView, ClientStatsView
-  Json/                    JSON viewer, JSON writer window
-  History/                 the history window
-  QueryTab, ResultsPanel (+ .Performance, .Alone, .History), ResultGridTabs, ResultGrid, SecurityTab, SettingsWindow, ThemedDialog …
-Resources/                 TSQL.xshd syntax rules, app icon, Documentation/ (the user documentation: Shell.html and one file for each page)
-Tests/                     xUnit tests (cd Tests; dotnet test)
+App.xaml(.cs)     styles and startup
+Themes/           every colour the app uses, dark and light
+Models/           ConnectionProfile: the settings of a connection
+Explorer/         the object explorer tree
+Services/         connections, running scripts, results, catalog queries, files. Start with ServerSession and QueryRunner
+  Analysis/       Database Analyzer
+  History/        the last runs
+  Organizer/      Table Organizer
+  Plans/          Performance Analyzer
+Builder/          the model of Visual Query. SqlGenerator writes its SQL
+  Import/         SQL to the model
+  Merge/          a query in another one
+  JsonWriter/     the SQL that reads JSON
+Views/            windows and tabs. Start with MainWindow, QueryTab, ResultsPanel and QueryBuilderTab
+Native/           calls to Windows
+Resources/        icon, syntax colours, and Documentation/ (Shell.html and one file for each page)
+Tests/            xUnit tests, no server needed
 ```
-
-Packages: `Microsoft.Data.SqlClient` 7.1.2 (+ `Extensions.Azure` and `AlwaysEncrypted.AzureKeyVaultProvider` 7.1.2), `Azure.Identity` 1.21.0, `AvalonEdit` 6.3.1.120, `Microsoft.SqlServer.TransactSql.ScriptDom` 180.154.0.
 
 </details>
 

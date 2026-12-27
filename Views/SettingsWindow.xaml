@@ -43,13 +43,9 @@
                             <TextBlock Text="NOTIFICATIONS" Style="{StaticResource SectionHeading}" />
                             <TextBlock Text="Windows notification when a query finishes" Style="{StaticResource SectionLabel}" />
                             <ComboBox x:Name="NotifyBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Mode" />
-                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}"
-                                       Text="Click the notification to go back to the query. Cancelled queries don't notify." />
 
                             <TextBlock Text="TABLE ORGANIZER" Style="{StaticResource SectionHeading}" />
                             <CheckBox x:Name="OrganizerFilterBox" Content="Show the filter box in the Table Organizer" MinWidth="0" />
-                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
-                                       Text="Off: the filter box is hidden while the Table Organizer is showing. It stays in the Servers view." />
 
                             <TextBlock Text="HISTORY" Style="{StaticResource SectionHeading}" />
                             <CheckBox x:Name="HistoryBox" Content="Keep a history of the queries that I run" MinWidth="0" />
@@ -91,7 +87,7 @@
                             <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1"
                                     Background="{DynamicResource Lean.FooterBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="This is how many rows the grid shows and you can scroll through. Rows beyond it are still read, counted and saved to a temporary file, so Export CSV and copying a whole result always include every row. Takes effect on the next query run." />
+                                           Text="Export CSV and copying a whole result always include every row. Applies from the next run." />
                             </Border>
 
                             <TextBlock Text="EDITOR" Style="{StaticResource SectionHeading}" />
@@ -100,11 +96,9 @@
                                 <CheckBox x:Name="SmartAssistNamesBox" Content="Tables and columns that don't exist (red)" MinWidth="0" />
                                 <CheckBox x:Name="SmartAssistSyntaxBox" Content="Syntax errors (yellow)" MinWidth="0" Margin="0,4,0,0" />
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Hint}"
-                                           Text="Checked half a second after you stop typing, against the tab's database. Hover an underline for the reason and a fix." />
+                                           Text="Hover an underline for the reason and a fix." />
                             </StackPanel>
                             <CheckBox x:Name="AutocompleteBox" Content="Autocomplete while typing" MinWidth="0" Margin="0,12,0,0" />
-                            <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
-                                       Text="When off, the list only opens with its shortcut (Ctrl+Space by default)." />
                             <CheckBox x:Name="FunctionHelpBox" Content="Function help (parameter hints, hover help)" MinWidth="0" Margin="0,12,0,0" />
 
                             <TextBlock Text="VISUAL QUERY" Style="{StaticResource SectionHeading}" />
@@ -114,10 +108,10 @@
                             <TextBlock x:Name="DefaultTopError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
                                        Foreground="{DynamicResource Lean.ErrorBrush}" />
                             <TextBlock Margin="0,6,0,14" Style="{StaticResource Hint}"
-                                       Text="The number in the TOP box when you open a Visual Query. TOP itself stays off until you tick it, and a query opened from SQL keeps its own TOP." />
+                                       Text="TOP stays off until you tick it." />
                             <CheckBox x:Name="LayoutCommentBox" Content="Save the canvas layout in the SQL" MinWidth="0" />
                             <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
-                                       Text="Adds a “-- LeanSQL layout:” comment line under /*Created with LeanSQL*/, so the tables come back where you left them when the query is opened in Visual Query again. SQL Server ignores it." />
+                                       Text="Adds a comment line, so the tables come back where you left them. SQL Server ignores it." />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

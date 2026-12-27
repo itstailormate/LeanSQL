@@ -57,7 +57,7 @@
                 <TextBlock x:Name="MemberOfHeading" Text="MEMBER OF" Style="{StaticResource Heading}" />
                 <WrapPanel x:Name="RolesPanel" />
                 <TextBlock x:Name="RolesNote" Style="{StaticResource Note}"
-                           Text="Tick or untick a role to change the membership; nothing runs until you run the change script." />
+                           Text="Nothing runs until you run the change script." />
 
                 <StackPanel x:Name="MembersSection" Visibility="Collapsed">
                     <TextBlock x:Name="MembersHeading" Text="MEMBERS" Style="{StaticResource Heading}" />

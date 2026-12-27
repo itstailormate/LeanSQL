@@ -217,8 +217,6 @@
                             <Button x:Name="AddCaseButton" Content="+ CASE column" Style="{StaticResource SmallButton}" Click="AddCase_Click"
                                     ToolTip="CASE WHEN … THEN … ELSE … END, built leg by leg" />
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Hint}"
-                                   Text="Pick COUNT, SUM, AVG, MIN or MAX for a column and the query is grouped by every other column." />
                     </StackPanel>
 
                     <Rectangle Style="{StaticResource Divider}" />
@@ -266,7 +264,7 @@
                                     Click="AddSqlFilter_Click" ToolTip="Any condition, typed as SQL: 1 = 1, YEAR(o.OrderDate) = 2026, a.x = b.y OR …" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Filters are combined with AND. Values are quoted for you; start a value with = to type SQL (e.g. =GETDATE()). IN and EXISTS can take a subselect." />
+                                   Text="Filters are combined with AND. IN and EXISTS can take a subselect." />
                     </StackPanel>
 
                     <Rectangle Style="{StaticResource Divider}" />

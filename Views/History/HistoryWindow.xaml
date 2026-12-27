@@ -168,7 +168,7 @@
                                    Foreground="{DynamicResource Lean.WarningBrush}" />
                         <TextBlock x:Name="NotKeptReason" TextWrapping="Wrap" Margin="0,6,0,0" />
                         <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}">
-                            <Run Text="The rest of the run is kept, so you can still see when it ran and if it worked." />
+                            <Run Text="The rest of the run is kept." />
                             <Hyperlink Foreground="{DynamicResource Lean.AccentBrush}"
                                        Click="Documentation_Click">More in the documentation</Hyperlink>
                         </TextBlock>

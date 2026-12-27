@@ -33,8 +33,7 @@
         </Border>
 
         <StackPanel Margin="24,18,24,16">
-            <TextBlock Text="Connect to server" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Text="Pick a favourite to connect in one click, or set up a new connection." Foreground="{DynamicResource Lean.MutedBrush}" Margin="0,4,0,16" />
+            <TextBlock Text="Connect to server" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16" />
 
             <!-- Favourites -->
             <DockPanel Margin="0,0,0,6">

@@ -76,8 +76,7 @@ public partial class SettingsWindow : Window
 
         ErrorText.Visibility = Visibility.Collapsed;
         var megabytes = n * TypicalBytesPerRow / (1024 * 1024);
-        EstimateText.Text = $"{n:N0} rows ≈ up to {megabytes:N0} MB per result set for a typical 12-column text table; " +
-                            "less when values repeat, as repeated values are stored once.";
+        EstimateText.Text = $"Up to {megabytes:N0} MB per result set, for a typical table with 12 text columns.";
     }
 
     /// <summary>The value of the TOP box. Null if it is not a number in the permitted range.</summary>

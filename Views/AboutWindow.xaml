@@ -32,7 +32,7 @@
             </StackPanel>
 
             <TextBlock Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="20"
-                       Text="A lightweight query client for SQL Server and Azure SQL. It keeps basic SSMS functionality (connecting, browsing objects, writing T-SQL and analyzing results) in a familiar format and UI, but drops all other non-essential functionality, focusing on being lightweight, fast, responsive and more streamlined." />
+                       Text="A light query client for SQL Server and Azure SQL. It does what you need every day in SSMS: connect, browse objects, write T-SQL and read the results." />
 
             <Grid Margin="0,18,0,0" TextElement.FontSize="12">
                 <Grid.ColumnDefinitions>

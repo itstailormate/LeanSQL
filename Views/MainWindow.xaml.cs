@@ -146,8 +146,7 @@ public partial class MainWindow : Window
         if (newQuery != null) OpenTab(session, newQuery);
         UpdateChrome();
         ThemedDialog.Notify(this, DialogKind.Info, $"Already connected to {session.Server}",
-            $"You're already connected to {session.Server} as {session.UserLabel}, so LeanSQL refreshed that connection " +
-            "instead of opening a second one: the database list and the object explorer are up to date." +
+            $"You're connected as {session.UserLabel}. LeanSQL refreshed the connection." +
             (newQuery is { Length: > 0 } ? $" A new query is open in {newQuery}." : ""));
         OpenRecovered(session); // the user can have clicked Later before
     }
@@ -545,7 +544,6 @@ public partial class MainWindow : Window
         var light = Theme.Current == ThemeKind.Light;
         LightModeSwitch.IsChecked = light;
         LightModeSwitch.Content = light ? "Dark mode" : "Light mode";
-        LightModeSwitch.ToolTip = light ? "Switch to dark mode" : "Switch to light mode";
     }
 
     private void OpenFiles()

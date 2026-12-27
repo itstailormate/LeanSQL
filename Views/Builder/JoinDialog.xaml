@@ -168,7 +168,7 @@
                     <Button Content="+ Value condition" Style="{StaticResource SmallButton}" Click="AddValueCondition_Click" />
                 </StackPanel>
                 <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
-                           Text="Compare a column with a column of the other table, or with a value (e.g. EndDate = 9999-12-31). Values are quoted for you; start with = to type SQL." />
+                           Text="Compare a column with a column of the other table, or with a value (e.g. EndDate = 9999-12-31)." />
 
                 <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
                 <Border Padding="12,10" CornerRadius="8" BorderThickness="1"
