@@ -36,7 +36,7 @@ public sealed class ExtractQuery : JsonQuery
             if (Fields.Count > 0)
             {
                 yield return RoundingNote;
-                yield return "In a text column, a shorter type cuts the text, and a text over 4,000 characters becomes NULL.";
+                yield return $"In a text column, a shorter type cuts the text, and a text over {MaxTextLength:N0} characters becomes NULL.";
             }
         }
     }
@@ -68,7 +68,7 @@ public sealed class ExtractQuery : JsonQuery
     {
         var name = string.Join(".", key.Members);
         if (IsTooLong(key))
-            yield return $"{name} is longer than 4,000 characters in some rows. JSON_VALUE returns NULL for those values.";
+            yield return $"{name} is longer than {MaxTextLength:N0} characters in some rows. JSON_VALUE returns NULL for those values.";
         if (MixedNote(key) is { } note) yield return note;
     }
 

@@ -133,7 +133,7 @@ public sealed class PlanView : Grid
         if (ReferenceEquals(plan, _current)) return;
         _current = plan;
         _title.Text = plan.IsActual ? "Actual plan" : "Estimated plan";
-        var parts = new List<string> { "cost " + plan.Cost.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) };
+        var parts = new List<string> { "cost " + PlanFormat.Cost(plan.Cost) };
         if (plan.Dop is > 1) parts.Add($"DOP {plan.Dop}");
         if (plan.CompileMs is { } compile) parts.Add("compile " + PlanFormat.Ms(compile));
         if (plan.CpuMs is { } cpu) parts.Add("CPU " + PlanFormat.Ms(cpu));
@@ -330,8 +330,8 @@ public sealed class PlanView : Grid
             title.SetResourceReference(TextBlock.ForegroundProperty, "Lean.TextBrush");
             _details.Children.Add(title);
             if (op.Object != null) Property("Object", op.Object);
-            Property("Cost", $"{PlanFormat.Pct(op.CostShare)} ({op.OwnCost.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})");
-            Property("Subtree cost", op.SubtreeCost.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+            Property("Cost", $"{PlanFormat.Pct(op.CostShare)} ({PlanFormat.Cost(op.OwnCost)})");
+            Property("Subtree cost", PlanFormat.Cost(op.SubtreeCost));
             Property("Estimated rows", PlanFormat.Number(op.EstimatedRows));
             if (op.ActualRows is { } actual) Property("Actual rows", PlanFormat.Number(actual));
             if (op.ActualExecutions is { } runs) Property("Executions", PlanFormat.Number(runs));

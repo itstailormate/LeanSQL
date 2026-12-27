@@ -83,11 +83,23 @@ public class EditorHelpTests
     [InlineData("SELECT 'LEN(|")]
     [InlineData("SELECT x -- LEN(|")]
     [InlineData("SELECT x FROM t WHERE (|")]
+    [InlineData("SELECT x /* a /* b */ LEN(|")] // the outer comment is still open
     public void No_call_at_the_caret(string text)
     {
         var caret = text.IndexOf('|');
         var call = SignatureHelp.CallAt(text.Remove(caret, 1), caret);
         Assert.True(call == null || FunctionCatalog.Find(call.Value.Name) == null);
+    }
+
+    [Fact]
+    public void A_comment_in_a_comment_does_not_change_the_argument() =>
+        Assert.Equal(1, SignatureHelp.CallAt("SELECT COALESCE(a, /* b, /* c */ d, */ e", 40)!.Value.Argument);
+
+    [Fact]
+    public void A_bracket_in_a_nested_comment_does_not_end_a_CTE()
+    {
+        var cte = DerivedTables.Find("WITH a AS (SELECT Id /* x /* y */ ) */ FROM t) SELECT 1")["a"];
+        Assert.Equal(new[] { "Id" }, DerivedTables.SelectItems(cte.Body)!.Select(i => i.Name));
     }
 
     [Fact]

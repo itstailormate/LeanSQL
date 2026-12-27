@@ -19,7 +19,7 @@ public class OrganizerItemsTests
     [Fact]
     public void TableItem_Display_And_Columns()
     {
-        var folder = new OrganizerFolder { Name = "Lab", Tables = { T("dbo", "Result", "SalesDb", "ResultId", "Value"), T("dbo", "Sample") } };
+        var folder = new OrganizerFolder { Name = "Shop", Tables = { T("dbo", "Result", "SalesDb", "ResultId", "Value"), T("dbo", "Parcel") } };
         var items = Build(folder)[0].Children.OfType<TableItem>().ToList();
         Assert.Equal("dbo.Result", items[0].Display);
         Assert.Equal("· ResultId, Value", items[0].Columns);
@@ -29,9 +29,9 @@ public class OrganizerItemsTests
     [Fact]
     public void TableItem_Location_OnEveryTable()
     {
-        var folder = new OrganizerFolder { Tables = { T("bill", "Invoice"), T("bill", "InvoiceLine"), T("dwh", "FactSample", "DWH") } };
+        var folder = new OrganizerFolder { Tables = { T("sales", "Invoice"), T("sales", "InvoiceLine"), T("report", "FactOrder", "Reports") } };
         var items = Build(folder)[0].Children.OfType<TableItem>().ToList();
-        Assert.Equal(new[] { "sqlserver01 · SalesDb", "sqlserver01 · SalesDb", "sqlserver01 · DWH" }, items.Select(i => i.Location));
+        Assert.Equal(new[] { "sqlserver01 · SalesDb", "sqlserver01 · SalesDb", "sqlserver01 · Reports" }, items.Select(i => i.Location));
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public class OrganizerItemsTests
     [Fact]
     public void Filter_KeepsAncestorsOfMatch()
     {
-        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("bill", "Invoice") } };
-        var lab = new OrganizerFolder { Name = "Lab results", Folders = { billing }, Tables = { T("dbo", "Result") } };
-        var root = Build(lab)[0];
+        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("sales", "Invoice") } };
+        var shop = new OrganizerFolder { Name = "Shop orders", Folders = { billing }, Tables = { T("dbo", "Result") } };
+        var root = Build(shop)[0];
         OrganizerItems.ApplyFilter(new[] { root }, "invoice");
         var billingItem = (FolderItem)root.Children[0];
         Assert.True(root.IsVisible);
@@ -71,10 +71,10 @@ public class OrganizerItemsTests
     [Fact]
     public void Filter_FolderNameMatch_ShowsItsContents_EmptyShowsAll()
     {
-        var lab = new OrganizerFolder { Name = "Lab results", Tables = { T("dbo", "Result") } };
+        var shop = new OrganizerFolder { Name = "Shop orders", Tables = { T("dbo", "Result") } };
         var other = new OrganizerFolder { Name = "Other" };
-        var items = Build(lab, other);
-        OrganizerItems.ApplyFilter(items, "lab");
+        var items = Build(shop, other);
+        OrganizerItems.ApplyFilter(items, "shop");
         Assert.True(items[0].Children[0].IsVisible);
         Assert.False(items[1].IsVisible);
         OrganizerItems.ApplyFilter(items, "");
@@ -105,28 +105,28 @@ public class OrganizerItemsTests
     {
         var deep = new OrganizerFolder { Name = "Deep" };
         var billing = new OrganizerFolder { Name = "Billing", Folders = { deep } };
-        var lab = new OrganizerFolder { Name = "Lab", Folders = { billing } };
+        var shop = new OrganizerFolder { Name = "Shop", Folders = { billing } };
         var other = new OrganizerFolder { Name = "Other" };
-        var items = Build(lab, other);
-        var labItem = items[0];
-        var billingItem = (FolderItem)labItem.Children[0];
+        var items = Build(shop, other);
+        var shopItem = items[0];
+        var billingItem = (FolderItem)shopItem.Children[0];
         var deepItem = (FolderItem)billingItem.Children[0];
 
-        OrganizerItems.SetExpanded(new[] { labItem }, true);
-        Assert.True(labItem.IsExpanded && billingItem.IsExpanded && deepItem.IsExpanded);
+        OrganizerItems.SetExpanded(new[] { shopItem }, true);
+        Assert.True(shopItem.IsExpanded && billingItem.IsExpanded && deepItem.IsExpanded);
         Assert.False(items[1].IsExpanded);
 
         OrganizerItems.SetExpanded(items, false);
-        Assert.False(labItem.IsExpanded || billingItem.IsExpanded || deepItem.IsExpanded);
+        Assert.False(shopItem.IsExpanded || billingItem.IsExpanded || deepItem.IsExpanded);
     }
 
     [Fact]
     public void Filter_OpensTheWayToAMatch_OnlyWhileFiltering()
     {
-        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("bill", "Invoice") } };
-        var lab = new OrganizerFolder { Name = "Lab results", Folders = { billing } };
+        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("sales", "Invoice") } };
+        var shop = new OrganizerFolder { Name = "Shop orders", Folders = { billing } };
         var expanded = new HashSet<Guid>();
-        var root = OrganizerItems.Build(new[] { lab }, ThemeKind.Dark, expanded)[0];
+        var root = OrganizerItems.Build(new[] { shop }, ThemeKind.Dark, expanded)[0];
         var billingItem = (FolderItem)root.Children[0];
 
         OrganizerItems.ApplyFilter(new[] { root }, "invoice");
@@ -140,9 +140,9 @@ public class OrganizerItemsTests
     [Fact]
     public void Filter_KeepsFoldersTheUserOpened_AndClosingOneDuringAFilterSticks()
     {
-        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("bill", "Invoice") } };
-        var lab = new OrganizerFolder { Name = "Lab results", Folders = { billing } };
-        var root = Build(lab)[0];
+        var billing = new OrganizerFolder { Name = "Billing", Tables = { T("sales", "Invoice") } };
+        var shop = new OrganizerFolder { Name = "Shop orders", Folders = { billing } };
+        var root = Build(shop)[0];
         root.IsExpanded = true;                      // the selection of the user
         var billingItem = (FolderItem)root.Children[0];
 

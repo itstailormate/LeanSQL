@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace LeanSQL.Views.Json;
@@ -24,5 +25,25 @@ internal static class JsonText
             forSqlServer = false;
             return JsonDocument.Parse(text, Tolerant);
         }
+    }
+
+    /// <summary>
+    /// The place where the parse of <paramref name="text"/> stopped: the line and the position in it (from 1), and the offset in the text.
+    /// </summary>
+    public static (int Line, int Column, int Offset) PlaceOf(string text, JsonException error)
+    {
+        var line = (int)(error.LineNumber ?? 0);
+        var start = 0;
+        for (var i = 0; i < line; i++) start = text.IndexOf('\n', start) + 1;
+
+        // The parser counts bytes of UTF-8. An accented letter has two.
+        var end = start;
+        for (var bytes = error.BytePositionInLine ?? 0; bytes > 0 && end < text.Length;)
+        {
+            Rune.DecodeFromUtf16(text.AsSpan(end), out var rune, out var chars);
+            bytes -= rune.Utf8SequenceLength;
+            end += chars;
+        }
+        return (line + 1, end - start + 1, end);
     }
 }

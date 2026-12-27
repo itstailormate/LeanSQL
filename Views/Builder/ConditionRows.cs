@@ -258,7 +258,7 @@ public sealed class CaseConditionRow : ColumnConditionRow
 }
 
 /// <summary>A WHEN part in the CASE dialog: its conditions and its THEN value.</summary>
-public sealed class CaseLegRow
+public sealed class CaseLegRow : INotifyPropertyChanged
 {
     private readonly Action _changed;
 
@@ -279,6 +279,9 @@ public sealed class CaseLegRow
         get => Model.Then;
         set { Model.Then = value ?? ""; _changed(); }
     }
+
+    // Without this event, WPF keeps the row in memory after its window closes.
+    public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
 }
 
 /// <summary>A condition in the join dialog: column to column, or column to value.</summary>

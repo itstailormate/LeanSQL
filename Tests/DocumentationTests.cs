@@ -1,3 +1,5 @@
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using LeanSQL.Services;
 using Xunit;
@@ -24,6 +26,15 @@ public class DocumentationTests
     [Fact]
     public void It_has_the_version_of_the_app() =>
         Assert.Contains($"<small>{typeof(Documentation).Assembly.GetName().Version!.ToString(3)}</small>", Html);
+
+    [Fact]
+    public void The_README_has_the_version_of_the_app()
+    {
+        var version = typeof(Documentation).Assembly.GetName().Version!.ToString(3);
+        Assert.Contains($"Current version: **{version}**", File.ReadAllText(Path.Combine(Repository(), "README.md")));
+    }
+
+    internal static string Repository([CallerFilePath] string test = "") => Path.GetDirectoryName(Path.GetDirectoryName(test))!;
 
     [Fact]
     public void The_contents_list_has_each_page_one_time()

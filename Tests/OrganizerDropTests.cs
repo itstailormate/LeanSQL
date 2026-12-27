@@ -15,19 +15,19 @@ public class OrganizerDropTests
     private static OrganizerTable Add(OrganizerStore store, OrganizerFolder folder, OrganizerTable table, string? column = null) =>
         store.AddTables(folder, new[] { new DroppedTable(table, column) })[0];
 
-    // Lab › Billing › Deep;  Other;  Lab contains T1, T2;  Other contains U
-    private (OrganizerStore Store, OrganizerFolder Lab, OrganizerFolder Billing, OrganizerFolder Deep, OrganizerFolder Other,
+    // Shop › Billing › Deep;  Other;  Shop contains T1, T2;  Other contains U
+    private (OrganizerStore Store, OrganizerFolder Shop, OrganizerFolder Billing, OrganizerFolder Deep, OrganizerFolder Other,
         OrganizerTable T1, OrganizerTable T2, OrganizerTable U) Tree()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab");
-        var billing = store.AddFolder(lab, "Billing");
+        var shop = store.AddFolder(null, "Shop");
+        var billing = store.AddFolder(shop, "Billing");
         var deep = store.AddFolder(billing, "Deep");
         var other = store.AddFolder(null, "Other");
-        var t1 = Add(store, lab, T("T1"));
-        var t2 = Add(store, lab, T("T2"));
+        var t1 = Add(store, shop, T("T1"));
+        var t2 = Add(store, shop, T("T2"));
         var u = Add(store, other, T("U"));
-        return (store, lab, billing, deep, other, t1, t2, u);
+        return (store, shop, billing, deep, other, t1, t2, u);
     }
 
     [Theory]
@@ -53,10 +53,10 @@ public class OrganizerDropTests
     public void Folder_IntoItselfOrItsOwnSubfolder_OrWhereItAlreadyIs_DoesNothing()
     {
         var x = Tree();
-        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Lab), new DropRow(x.Lab, null), DropZone.Into).Action);
-        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Lab), new DropRow(x.Deep, null), DropZone.Into).Action);
-        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Lab), new DropRow(x.Deep, null), DropZone.Before).Action);
-        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Billing), new DropRow(x.Lab, null), DropZone.Into).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Shop), new DropRow(x.Shop, null), DropZone.Into).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Shop), new DropRow(x.Deep, null), DropZone.Into).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Shop), new DropRow(x.Deep, null), DropZone.Before).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Billing), new DropRow(x.Shop, null), DropZone.Into).Action);
     }
 
     [Fact]
@@ -64,16 +64,16 @@ public class OrganizerDropTests
     {
         var x = Tree();
         Assert.Equal(new MoveFolder(x.Other, null, 0, Ask: false),
-            OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Other), new DropRow(x.Lab, null), DropZone.Before).Action);
-        Assert.Equal(new MoveFolder(x.Lab, null, 2, Ask: false),
-            OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Lab), new DropRow(x.Other, null), DropZone.After).Action);
+            OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Other), new DropRow(x.Shop, null), DropZone.Before).Action);
+        Assert.Equal(new MoveFolder(x.Shop, null, 2, Ask: false),
+            OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Shop), new DropRow(x.Other, null), DropZone.After).Action);
     }
 
     [Fact]
     public void Folder_BesideAFolderWithAnotherParent_MovesThere_AndAsks()
     {
         var x = Tree();
-        Assert.Equal(new MoveFolder(x.Other, x.Lab, 1, Ask: true),
+        Assert.Equal(new MoveFolder(x.Other, x.Shop, 1, Ask: true),
             OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Other), new DropRow(x.Billing, null), DropZone.After).Action);
     }
 
@@ -81,9 +81,9 @@ public class OrganizerDropTests
     public void Folder_OverATable_GoesIntoThatTablesFolder()
     {
         var x = Tree();
-        var plan = OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Other), new DropRow(x.Lab, x.T2), DropZone.Before);
-        Assert.Equal(new MoveFolder(x.Other, x.Lab, -1, Ask: true), plan.Action);
-        Assert.Equal(new DropRow(x.Lab, null), plan.Row);
+        var plan = OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Other), new DropRow(x.Shop, x.T2), DropZone.Before);
+        Assert.Equal(new MoveFolder(x.Other, x.Shop, -1, Ask: true), plan.Action);
+        Assert.Equal(new DropRow(x.Shop, null), plan.Row);
         Assert.Equal(DropZone.Into, plan.Zone);
     }
 
@@ -93,20 +93,20 @@ public class OrganizerDropTests
         var x = Tree();
         Assert.Equal(new MoveFolder(x.Billing, null, -1, Ask: false),
             OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Billing), null, DropZone.None).Action);
-        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Lab), null, DropZone.None).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, new DragSource.FolderDrag(x.Shop), null, DropZone.None).Action);
     }
 
     [Fact]
     public void Tables_OnAFolder_GoInto_NotWhenAlreadyThere()
     {
         var x = Tree();
-        var drag = new DragSource.TablesDrag(new[] { new TableInFolder(x.T1, x.Lab) });
+        var drag = new DragSource.TablesDrag(new[] { new TableInFolder(x.T1, x.Shop) });
         var plan = OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Other, null), DropZone.Before);
         Assert.Equal(DropZone.Into, plan.Zone);
         var move = Assert.IsType<MoveTables>(plan.Action);
         Assert.Same(x.Other, move.To);
         Assert.Equal(-1, move.Index);
-        Assert.Null(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Lab, null), DropZone.Into).Action);
+        Assert.Null(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Shop, null), DropZone.Into).Action);
     }
 
     [Fact]
@@ -114,10 +114,10 @@ public class OrganizerDropTests
     {
         var x = Tree();
         var drag = new DragSource.TablesDrag(new[] { new TableInFolder(x.U, x.Other) });
-        var below = Assert.IsType<MoveTables>(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Lab, x.T1), DropZone.After).Action);
-        Assert.Same(x.Lab, below.To);
+        var below = Assert.IsType<MoveTables>(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Shop, x.T1), DropZone.After).Action);
+        Assert.Same(x.Shop, below.To);
         Assert.Equal(1, below.Index);
-        var above = Assert.IsType<MoveTables>(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Lab, x.T1), DropZone.Before).Action);
+        var above = Assert.IsType<MoveTables>(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Shop, x.T1), DropZone.Before).Action);
         Assert.Equal(0, above.Index);
     }
 
@@ -125,8 +125,8 @@ public class OrganizerDropTests
     public void Tables_OntoOneOfThemselves_OrEmptySpace_DoNothing()
     {
         var x = Tree();
-        var drag = new DragSource.TablesDrag(new[] { new TableInFolder(x.T1, x.Lab), new TableInFolder(x.T2, x.Lab) });
-        Assert.Null(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Lab, x.T2), DropZone.After).Action);
+        var drag = new DragSource.TablesDrag(new[] { new TableInFolder(x.T1, x.Shop), new TableInFolder(x.T2, x.Shop) });
+        Assert.Null(OrganizerDrop.Plan(x.Store, drag, new DropRow(x.Shop, x.T2), DropZone.After).Action);
         Assert.Null(OrganizerDrop.Plan(x.Store, drag, null, DropZone.None).Action);
     }
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Services.Analysis;
@@ -52,7 +51,7 @@ public static class CheckLink
         var child = p.Table(link.ChildId)!;
         var parent = p.Table(link.ParentId)!;
         if (r.Sampled == 0) return $"No non-NULL values in {child.Name}.{child.Column(link.ChildColumn)!.Name}";
-        return string.Format(CultureInfo.InvariantCulture, "{0:N0} of the first {1:N0} values found in {2}.{3} · {4:0.0}%",
+        return string.Format("{0:N0} of the first {1:N0} values found in {2}.{3} · {4:0.0}%",
             r.Found, r.Sampled, parent.Name, parent.Column(link.ParentColumn)!.Name, r.Percent);
     }
 

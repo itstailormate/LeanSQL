@@ -8,7 +8,7 @@ public class MetadataSqlTests
 {
     [Fact]
     public void TwoPartName_Quoted() =>
-        Assert.Equal("[bill].[Invoice Line]", Metadata.TwoPartName("bill", "Invoice Line"));
+        Assert.Equal("[sales].[Invoice Line]", Metadata.TwoPartName("sales", "Invoice Line"));
 
     [Fact]
     public void SelectTop_AllColumns() =>

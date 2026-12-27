@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using LeanSQL.Builder.JsonWriter;
 
 namespace LeanSQL.Views.Json;
@@ -74,4 +75,8 @@ public sealed class KeyRow(KeyColumn column, Action changed) : ChoiceRow(changed
 }
 
 /// <summary>The keys of one array or object, with a heading.</summary>
-public sealed record LevelRows(string Heading, IReadOnlyList<KeyRow> Keys);
+public sealed record LevelRows(string Heading, IReadOnlyList<KeyRow> Keys) : INotifyPropertyChanged
+{
+    // Without this event, WPF keeps the row in memory after its window closes.
+    public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
+}

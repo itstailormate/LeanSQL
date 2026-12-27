@@ -89,6 +89,48 @@ public class PerformanceAnalyzerTests
     }
 
     [Fact]
+    public void A_bracket_in_a_name_is_doubled_in_the_CREATE_INDEX()
+    {
+        var index = new MissingIndex(50, "[Shop]", "[dbo]", "[Order]]Line]", new[] { "[Order]]Id]" }, Array.Empty<string>(), Array.Empty<string>());
+        Assert.Equal("CREATE NONCLUSTERED INDEX [IX_Order]]Line_Order]]Id]\nON [Shop].[dbo].[Order]]Line] ([Order]]Id]);", index.CreateStatement());
+    }
+
+    /// <summary>An estimated plan has the query of an IF or WHILE in its own element. An actual plan has it as a usual statement.</summary>
+    [Fact]
+    public void The_condition_of_an_IF_has_a_plan()
+    {
+        var plans = ShowPlan.Parse("""
+            <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan"><BatchSequence><Batch><Statements>
+              <StmtCond StatementText="IF EXISTS (SELECT 1 FROM dbo.Orders)" StatementSubTreeCost="3">
+                <Condition><QueryPlan><RelOp NodeId="0" PhysicalOp="Table Scan" EstimatedTotalSubtreeCost="3" /></QueryPlan></Condition>
+                <Then><Statements>
+                  <StmtSimple StatementText="SELECT 1"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" /></QueryPlan></StmtSimple>
+                </Statements></Then>
+              </StmtCond>
+              <StmtCond StatementText="IF @i = 1"><Condition /></StmtCond>
+            </Statements></Batch></BatchSequence></ShowPlanXML>
+            """);
+        Assert.Equal(new[] { "IF EXISTS (SELECT 1 FROM dbo.Orders)", "SELECT 1" }, plans.Select(p => p.Text));
+        Assert.Equal(3, plans[0].Cost);
+        Assert.Equal("Table Scan", plans[0].Root!.Physical);
+    }
+
+    [Fact]
+    public void Each_column_of_the_reads_sorts_by_the_number_that_it_shows()
+    {
+        var table = new TableReads("Orders", 1, 20, 300, 4_000, 50_000);
+        foreach (var column in LeanSQL.Views.Performance.ReadsTimeView.Columns.Where(c => c.Title != "Table"))
+            Assert.Equal(column.Text(table), PlanFormat.Number(Convert.ToDouble(column.Key(table))));
+    }
+
+    [Theory]
+    [InlineData(1.2, "0:01.2")]
+    [InlineData(300, "5:00.0")]
+    [InlineData(3_900, "1:05:00")]
+    [InlineData(90_000, "25:00:00")]
+    public void The_time_of_a_run_keeps_its_hours(double seconds, string text) => Assert.Equal(text, PlanFormat.Time(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
     public void Something_that_isnt_a_plan_gives_nothing()
     {
         Assert.Empty(ShowPlan.Parse("<html />"));

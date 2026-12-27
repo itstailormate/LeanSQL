@@ -28,7 +28,7 @@ public static class LinkGuesser
 
     /// <summary>
     /// The key of each table for guessing: its primary key without date and time columns, if exactly one column stays. Thus, a
-    /// history table with the key (EndDate, PERSONID) gets the key PERSONID. A key with only dates is not a key.
+    /// history table with the key (EndDate, MEMBERID) gets the key MEMBERID. A key with only dates is not a key.
     /// </summary>
     private static IEnumerable<(AnalysedTable Table, AnalysedColumn Key)> Keys(DatabasePicture p)
     {

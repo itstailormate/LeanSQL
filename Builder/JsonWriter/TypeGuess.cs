@@ -57,7 +57,7 @@ public static partial class TypeGuess
     {
         if (numbers.Any(n => n.Contains('e', StringComparison.OrdinalIgnoreCase))) return "float";
         var digits = numbers.Max(n => n.TrimStart('-').Split('.')[0].Length);
-        // At least two decimals: later rows can have more than the sample, and an amount such as 89900.0 usually has two.
+        // At least two decimals: later rows can have more than the sample, and an amount such as 49900.0 usually has two.
         var scale = numbers.Max(n => n.IndexOf('.') is var dot && dot >= 0 ? Math.Max(2, n.Length - dot - 1) : 0);
         if (digits + scale > 38) return "float";
         if (scale > 0) return $"decimal({Math.Max(18, digits + scale)},{scale})";

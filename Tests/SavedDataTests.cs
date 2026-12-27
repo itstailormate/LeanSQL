@@ -60,7 +60,7 @@ public sealed class SavedDataTests : IDisposable
     public void The_organizer_forgets_its_folders_and_does_not_write_them_again()
     {
         var store = new OrganizerStore(_folder);
-        store.AddFolder(null, "Lab results");
+        store.AddFolder(null, "Shop orders");
         store.Clear();
         Assert.Empty(Directory.GetFiles(_folder));
         Assert.Empty(store.Folders);
@@ -73,7 +73,7 @@ public sealed class SavedDataTests : IDisposable
     public void If_the_file_is_locked_the_organizer_keeps_its_folders()
     {
         var store = new OrganizerStore(_folder);
-        store.AddFolder(null, "Lab results");
+        store.AddFolder(null, "Shop orders");
         using (LockOrganizer()) Assert.Throws<IOException>(store.Clear);
         Assert.Single(store.Folders);
         Assert.Single(new OrganizerStore(_folder).Folders);

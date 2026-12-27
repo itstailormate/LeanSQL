@@ -8,7 +8,7 @@ namespace LeanSQL.Views.Organizer;
 public static class FolderMenu
 {
     /// <summary>
-    /// A submenu that shows all folders by their path ("Lab › Billing"). If <paramref name="newFolder"/> is given, it adds
+    /// A submenu that shows all folders by their path ("Shop › Billing"). If <paramref name="newFolder"/> is given, it adds
     /// "New folder…" at the end (it creates the folder, or returns null if the user cancels).
     /// </summary>
     public static MenuItem Build(string header, IEnumerable<OrganizerFolder> folders, Action<OrganizerFolder> onPick,

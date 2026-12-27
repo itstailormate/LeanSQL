@@ -29,13 +29,13 @@ public class JsonTargetTests
     public void Target_array() => Assert.Equal("list: $.orders", Describe(At("orders"), JsonValueKind.Array));
 
     [Fact]
-    public void Target_object() => Assert.Equal("object: $.lab.payment", Describe(At("lab", "payment"), JsonValueKind.Object));
+    public void Target_object() => Assert.Equal("object: $.shop.payment", Describe(At("shop", "payment"), JsonValueKind.Object));
 
     [Fact]
     public void Target_root_object() => Assert.Equal("object: $", Describe(At(), JsonValueKind.Object));
 
     [Fact]
-    public void Target_field() => Assert.Equal("object: $.lab.payment | $.price", Describe(At("lab", "payment", "price"), JsonValueKind.Number));
+    public void Target_field() => Assert.Equal("object: $.shop.payment | $.price", Describe(At("shop", "payment", "price"), JsonValueKind.Number));
 
     [Fact]
     public void Target_null_field() => Assert.Equal("object: $.payment | $.cards", Describe(At("payment", "cards"), JsonValueKind.Null));

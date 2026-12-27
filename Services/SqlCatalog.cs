@@ -15,7 +15,7 @@ public static partial class SqlCatalog
     public static event EventHandler? Changed;
 
     private static readonly ConcurrentDictionary<string, Task<List<Metadata.ObjectInfo>?>> Objects = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, Task<List<Metadata.ColumnInfo>>> Columns = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Task<List<Metadata.ColumnInfo>?>> Columns = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The tables, views and synonyms of the database. Empty if the app cannot read them.</summary>
     public static async Task<List<Metadata.ObjectInfo>> ObjectsAsync(ServerSession session, string database) =>
@@ -23,11 +23,12 @@ public static partial class SqlCatalog
 
     /// <summary>The same, but null if the app could not read them. Then "not in the list" has no meaning.</summary>
     public static Task<List<Metadata.ObjectInfo>?> KnownObjectsAsync(ServerSession session, string database) =>
-        Objects.GetOrAdd(Key(session, database), _ => LoadObjectsAsync(session, database));
+        GetAsync(Objects, Key(session, database), () => LoadObjectsAsync(session, database));
 
     /// <summary>The columns of a table or view. Empty if they are unknown (a CTE or #temp name, or no permission).</summary>
-    public static Task<List<Metadata.ColumnInfo>> ColumnsAsync(ServerSession session, string database, string schema, string table) =>
-        Columns.GetOrAdd(Key(session, database, schema, table), _ => LoadColumnsAsync(session, database, schema, table));
+    public static async Task<List<Metadata.ColumnInfo>> ColumnsAsync(ServerSession session, string database, string schema, string table) =>
+        await GetAsync(Columns, Key(session, database, schema, table), () => LoadColumnsAsync(session, database, schema, table))
+        ?? new List<Metadata.ColumnInfo>();
 
     // For each server and login, because two logins can see different tables.
     private static string Prefix(ServerSession session) => session.Server + "\u001f" + session.UserLabel + "\u001f";
@@ -61,6 +62,18 @@ public static partial class SqlCatalog
     [GeneratedRegex(@"\b(?:CREATE|ALTER|DROP)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|SYNONYM|FUNCTION)\b|\bsp_rename\b|\bINTO\s+(?![#@])(?:\[[^\]]+\]|\w+)(?:\s*\.\s*(?:\[[^\]]+\]|\w+)){0,2}\s+FROM\b", RegexOptions.IgnoreCase)]
     private static partial Regex DdlPattern();
 
+    /// <summary>
+    /// The known value of a key, or a new load. A load that gives null failed, and it does not stay. The load must not remove itself: it can
+    /// fail before it is in the dictionary, because SqlClient refuses a connection immediately if the one before it failed.
+    /// </summary>
+    internal static async Task<T?> GetAsync<T>(ConcurrentDictionary<string, Task<T?>> known, string key, Func<Task<T?>> load) where T : class
+    {
+        var task = known.GetOrAdd(key, _ => load());
+        var value = await task;
+        if (value == null) known.TryRemove(KeyValuePair.Create(key, task)); // only this load, not a newer one
+        return value;
+    }
+
     private static async Task<List<Metadata.ObjectInfo>?> LoadObjectsAsync(ServerSession session, string database)
     {
         try
@@ -74,12 +87,11 @@ public static partial class SqlCatalog
         }
         catch (Exception)
         {
-            Objects.TryRemove(Key(session, database), out _); // try again the next time
             return null;
         }
     }
 
-    private static async Task<List<Metadata.ColumnInfo>> LoadColumnsAsync(ServerSession session, string database, string schema, string table)
+    private static async Task<List<Metadata.ColumnInfo>?> LoadColumnsAsync(ServerSession session, string database, string schema, string table)
     {
         try
         {
@@ -87,8 +99,7 @@ public static partial class SqlCatalog
         }
         catch (Exception)
         {
-            Columns.TryRemove(Key(session, database, schema, table), out _); // try again the next time
-            return new List<Metadata.ColumnInfo>();
+            return null;
         }
     }
 }

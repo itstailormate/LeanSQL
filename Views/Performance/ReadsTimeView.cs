@@ -17,7 +17,8 @@ public sealed class ReadsTimeView : DockPanel
     private readonly StackPanel _time = new() { Margin = new Thickness(14, 10, 14, 12) };
     private IoStatistics? _io;
     private IReadOnlyList<PlanStatement> _plans = Array.Empty<PlanStatement>();
-    private Func<TableReads, IComparable> _sortBy = t => t.AllLogicalReads;
+    private static readonly Func<TableReads, IComparable> ShareOfReads = t => t.AllLogicalReads;
+    private Func<TableReads, IComparable> _sortBy = ShareOfReads;
     private bool _descending = true;
 
     public ReadsTimeView()
@@ -61,11 +62,11 @@ public sealed class ReadsTimeView : DockPanel
 
     // ───────────────────────────── reads per table ─────────────────────────────
 
-    private static readonly (string Title, Func<TableReads, IComparable> Key, Func<TableReads, string> Text)[] Columns =
+    internal static readonly (string Title, Func<TableReads, IComparable> Key, Func<TableReads, string> Text)[] Columns =
     {
         ("Table", t => t.Table, t => t.Table),
         ("Scans", t => t.Scans, t => PlanFormat.Number(t.Scans)),
-        ("Logical reads", t => t.AllLogicalReads, t => PlanFormat.Number(t.LogicalReads)),
+        ("Logical reads", t => t.LogicalReads, t => PlanFormat.Number(t.LogicalReads)),
         ("Physical", t => t.PhysicalReads, t => PlanFormat.Number(t.PhysicalReads)),
         ("Read-ahead", t => t.ReadAheadReads, t => PlanFormat.Number(t.ReadAheadReads)),
         ("LOB logical", t => t.LobLogicalReads, t => PlanFormat.Number(t.LobLogicalReads)),
@@ -91,21 +92,8 @@ public sealed class ReadsTimeView : DockPanel
         var top = io.Tables.Max(t => t.AllLogicalReads);
 
         _tables.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (var c = 0; c < Columns.Length; c++)
-        {
-            var column = Columns[c];
-            var sorted = ReferenceEquals(column.Key, _sortBy);
-            var header = Text(column.Title + (sorted ? (_descending ? " ▾" : " ▴") : ""), muted: true, bold: true, right: c > 0);
-            header.Cursor = Cursors.Hand;
-            header.MouseLeftButtonUp += (_, _) =>
-            {
-                _descending = !ReferenceEquals(column.Key, _sortBy) || !_descending;
-                _sortBy = column.Key;
-                DrawTables();
-            };
-            Place(header, 0, c);
-        }
-        Place(Text("Share of reads", muted: true, bold: true), 0, Columns.Length);
+        for (var c = 0; c < Columns.Length; c++) AddHeader(Columns[c].Title, Columns[c].Key, c);
+        AddHeader("Share of reads", ShareOfReads, Columns.Length);
 
         for (var r = 0; r < rows.Count; r++)
         {
@@ -125,6 +113,23 @@ public sealed class ReadsTimeView : DockPanel
             fill.Margin = new Thickness(14, 0, 0, 0);
             Place(share, r + 1, Columns.Length);
         }
+    }
+
+    private void AddHeader(string title, Func<TableReads, IComparable> key, int column)
+    {
+        var sorted = ReferenceEquals(key, _sortBy);
+        var isShare = column == Columns.Length;
+        var mark = sorted ? (_descending ? " ▾" : " ▴") : "";
+        var header = Text(title + mark, muted: true, bold: true, right: column > 0 && !isShare);
+        if (isShare) header.Margin = new Thickness(14, 3, 0, 3); // above the bars
+        header.Cursor = Cursors.Hand;
+        header.MouseLeftButtonUp += (_, _) =>
+        {
+            _descending = !sorted || !_descending;
+            _sortBy = key;
+            DrawTables();
+        };
+        Place(header, 0, column);
     }
 
     private void Place(UIElement element, int row, int column)

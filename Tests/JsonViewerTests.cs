@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LeanSQL.Builder.JsonWriter;
 using LeanSQL.Views;
 using LeanSQL.Views.Json;
 using Xunit;
@@ -9,7 +10,7 @@ namespace LeanSQL.Tests;
 public class JsonViewerTests
 {
     private const string Sample = """
-        {"orderId":884212,"tests":[{"code":"HBA1C","price":12.5},{"code":"CRP"}],"unit price":3,"notes":"{\"source\":\"portal\"}"}
+        {"orderId":100200,"items":[{"code":"A-100","price":12.5},{"code":"B-200"}],"unit price":3,"notes":"{\"source\":\"portal\"}"}
         """;
 
     private static JsonNode Root(string json, List<JsonDocument> keep)
@@ -38,9 +39,9 @@ public class JsonViewerTests
     {
         var keep = new List<JsonDocument>();
         var root = Root(Sample, keep);
-        var tests = root.Children.Single(c => c.Name == "tests");
-        Assert.Equal("$.tests", tests.Path);
-        Assert.Equal("$.tests[1].code", tests.Children[1].Children[0].Path);
+        var items = root.Children.Single(c => c.Name == "items");
+        Assert.Equal("$.items", items.Path);
+        Assert.Equal("$.items[1].code", items.Children[1].Children[0].Path);
         Assert.Equal("$.\"unit price\"", root.Children.Single(c => c.Name == "unit price").Path);
     }
 
@@ -57,9 +58,37 @@ public class JsonViewerTests
     {
         var keep = new List<JsonDocument>();
         var root = Root(Sample, keep);
-        Assert.Equal(new[] { "$.tests[0].code", "$.tests[1].code" }, root.Find("code").Select(n => n.Path));
-        Assert.Equal("$.tests[1].code", Assert.Single(root.Find("crp")).Path);
+        Assert.Equal(new[] { "$.items[0].code", "$.items[1].code" }, root.Find("code").Select(n => n.Path));
+        Assert.Equal("$.items[1].code", Assert.Single(root.Find("b-200")).Path);
     }
+
+    [Fact]
+    public void Find_looks_at_all_of_a_long_text()
+    {
+        var root = Root($"{{\"file\":\"{new string('A', 5_000)} needle \\\"quoted\\\"\"}}", new List<JsonDocument>());
+        Assert.Equal("$.file", Assert.Single(root.Find("Needle")).Path);
+        Assert.Single(root.Find("\"quoted\""));
+        Assert.Empty(root.Find("missing"));
+    }
+
+    /// <summary>The parser counts bytes, and an accented letter has two or more.</summary>
+    [Theory]
+    [InlineData("{\"a\": x}", 1, 7, 6)]
+    [InlineData("{\"árvíztűrő\": x}", 1, 15, 14)]
+    [InlineData("{\r\n\"ő\": \"😀\" x}", 2, 11, 13)]
+    [InlineData("{\"ő\":", 1, 6, 5)]
+    public void The_place_of_an_error_counts_characters(string text, int line, int column, int offset)
+    {
+        var error = Assert.ThrowsAny<JsonException>(() => JsonText.Parse(text, out _));
+        Assert.Equal((line, column, offset), JsonText.PlaceOf(text, error));
+    }
+
+    [Theory]
+    [InlineData("Payload", "$.a", false, "JSON_VALUE(Payload, '$.a')")]
+    [InlineData("My data", "$.it's", true, "JSON_QUERY([My data], '$.it''s')")]
+    [InlineData("Payload", "$.\"ő\"", false, "JSON_VALUE(Payload, N'$.\"ő\"')")] // without the N, the server reads an o
+    public void The_SQL_that_reads_a_value(string column, string path, bool isContainer, string sql) =>
+        Assert.Equal(sql, JsonSql.Read(column, path, isContainer));
 
     [Fact]
     public void Json_inside_a_string_opens_as_its_own_tree()

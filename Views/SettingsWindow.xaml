@@ -133,7 +133,7 @@
                                 <ComboBox x:Name="GuessLinksInBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
                                 <CheckBox x:Name="GuessSamePrefixBox" Content="Only guess links between tables with the same app prefix" MinWidth="0" Margin="0,12,0,0" />
                                 <TextBlock Margin="28,4,0,0" Style="{StaticResource Hint}"
-                                           Text="The app prefix is the text before the first “_” (SHOP_ORDERS → SHOP). A table name without “_” is its own prefix, so such tables get no guesses with this on." />
+                                           Text="The app prefix is the text before the first “_” (WEB_ORDERS → WEB). A table name without “_” is its own prefix, so such tables get no guesses with this on." />
                             </StackPanel>
 
                             <TextBlock Text="PERFORMANCE ANALYZER" Style="{StaticResource SectionHeading}" />

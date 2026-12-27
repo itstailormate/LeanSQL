@@ -59,6 +59,10 @@ internal static class JsonSql
         return UniqueName.Take(name.Length > 0 ? name : key.DefaultName, prefix, taken);
     }
 
+    /// <summary>JSON_VALUE for a scalar. JSON_QUERY for an object or an array, because JSON_VALUE returns NULL for those.</summary>
+    public static string Read(string column, string path, bool isContainer) =>
+        $"{(isContainer ? "JSON_QUERY" : "JSON_VALUE")}({SqlGenerator.Name(column)}, {PathText(path)})";
+
     /// <summary>
     /// A path in quotes. It gets the N prefix only if a letter needs it (for example, ő). Without the prefix, some
     /// collations lose that letter.

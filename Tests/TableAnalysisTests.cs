@@ -20,6 +20,14 @@ public class TableAnalysisTests
         Assert.DoesNotContain("temporal_type", TableAnalysis.LoadSql); // 2016
     }
 
+    [Theory]
+    [InlineData("int", true)]
+    [InlineData("nvarchar", true)]
+    [InlineData("xml", false)]
+    [InlineData("json", false)]   // SQL Server 2025 refuses COUNT(DISTINCT) and MIN for the two
+    [InlineData("vector", false)]
+    public void Some_types_have_no_distinct_values(string type, bool comparable) => Assert.Equal(comparable, TableAnalysis.IsComparable(type));
+
     [Fact]
     public void A_sample_reads_the_rows_as_the_table_stores_them() =>
         Assert.Equal("(SELECT TOP (@sample) * FROM [dbo].[Orders] WITH (INDEX(0))) AS s", TableAnalysis.Source("dbo", "Orders", 100_000, hint: true));

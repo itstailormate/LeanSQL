@@ -71,7 +71,7 @@ public sealed record MissingIndex(double Impact, string Database, string Schema,
         var keys = Equality.Concat(Inequality).ToList();
         var name = "IX_" + Unbracket(Table) + "_" + string.Join("_", keys.Select(Unbracket));
         if (name.Length > 120) name = name[..120];
-        return $"CREATE NONCLUSTERED INDEX [{name}]\nON {Database}.{Schema}.{Table} ({string.Join(", ", keys)})" +
+        return $"CREATE NONCLUSTERED INDEX {Metadata.Quote(name)}\nON {Database}.{Schema}.{Table} ({string.Join(", ", keys)})" +
                (Include.Count > 0 ? $"\nINCLUDE ({string.Join(", ", Include)})" : "") + ";";
     }
 

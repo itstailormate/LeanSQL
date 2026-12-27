@@ -9,12 +9,12 @@ public class AnalysisMapSceneTests
 {
     private static DatabasePicture Picture(bool notTrusted = false) => new("srv", "db",
     [
-        new AnalysedTable(1, "dbo", "Patient", "Patient", 0, 0, 0, [new AnalysedColumn(1, "PatientId", "int", 4, false, true), new AnalysedColumn(2, "Name", "nvarchar", 100, true, false)]),
-        new AnalysedTable(2, "lab", "Sample<&>", "Sample<&>", 0, 0, 0, [new AnalysedColumn(1, "SampleId", "int", 4, false, true), new AnalysedColumn(2, "PatientId", "int", 4, false, false), new AnalysedColumn(3, "Note", "nvarchar", -1, true, false)]),
+        new AnalysedTable(1, "dbo", "Customer", "Customer", 0, 0, 0, [new AnalysedColumn(1, "CustomerId", "int", 4, false, true), new AnalysedColumn(2, "Name", "nvarchar", 100, true, false)]),
+        new AnalysedTable(2, "shop", "Parcel<&>", "Parcel<&>", 0, 0, 0, [new AnalysedColumn(1, "ParcelId", "int", 4, false, true), new AnalysedColumn(2, "CustomerId", "int", 4, false, false), new AnalysedColumn(3, "Note", "nvarchar", -1, true, false)]),
         new AnalysedTable(3, "dbo", "Lonely", "Lonely", 0, 0, 0, [new AnalysedColumn(1, "Id", "int", 4, false, false)]),
     ],
-    [new AnalysedForeignKey("FK_Sample_Patient", 2, 1, [(2, 1)], notTrusted, false, false, false)],
-    [new AnalysedIndex(1, "PK_Patient", [1], true, true, false), new AnalysedIndex(2, "PK_Sample", [1], true, true, false)]);
+    [new AnalysedForeignKey("FK_Parcel_Customer", 2, 1, [(2, 1)], notTrusted, false, false, false)],
+    [new AnalysedIndex(1, "PK_Customer", [1], true, true, false), new AnalysedIndex(2, "PK_Parcel", [1], true, true, false)]);
 
     private static MapScene Build(MapColumns columns = MapColumns.Keys, bool noLinks = false, bool notTrusted = false)
     {
@@ -42,9 +42,9 @@ public class AnalysisMapSceneTests
     [Fact]
     public void Build_KeysMode_ShowsKeyAndFkColumnsOnly()
     {
-        var sample = Build().Boxes.Single(b => b.Id == 2);
-        Assert.Equal(new[] { "SampleId", "PatientId" }, sample.Rows.Select(r => r.Name));
-        Assert.Equal(new[] { "PK", "FK" }, sample.Rows.Select(r => r.Marks));
+        var parcel = Build().Boxes.Single(b => b.Id == 2);
+        Assert.Equal(new[] { "ParcelId", "CustomerId" }, parcel.Rows.Select(r => r.Name));
+        Assert.Equal(new[] { "PK", "FK" }, parcel.Rows.Select(r => r.Marks));
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class AnalysisMapSceneTests
     public void ToSvg_EscapesNames()
     {
         var svg = Build().ToSvg();
-        Assert.Contains("lab.Sample&lt;&amp;&gt;", svg);
-        Assert.DoesNotContain("Sample<&>", svg);
+        Assert.Contains("shop.Parcel&lt;&amp;&gt;", svg);
+        Assert.DoesNotContain("Parcel<&>", svg);
         Assert.StartsWith("<svg", svg);
     }
 

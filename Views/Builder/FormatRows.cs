@@ -126,5 +126,6 @@ public sealed class FormatStepRow : INotifyPropertyChanged
         set { Model.Collation = value ?? ""; _changed(); }
     }
 
+    // Without this event, WPF keeps the row in memory after its window closes.
     public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
 }

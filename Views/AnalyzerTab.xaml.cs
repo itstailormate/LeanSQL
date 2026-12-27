@@ -12,7 +12,8 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     private readonly string _database;
     private readonly string _schema;
     private readonly string _table;
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _load;
+    private CancellationTokenSource? _dataRead; // Profile columns, or the top values
     private IReadOnlyList<ColumnDetail> _columns = Array.Empty<ColumnDetail>();
     private bool _loadedOnce;
 
@@ -35,6 +36,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
         _table = table;
         TitleText.Text = $"{schema}.{table}";
         SubtitleText.Text = $"{database} · {session.Server}";
+        foreach (ComboBoxItem scope in ScopeBox.Items) scope.Content ??= $"First {int.Parse((string)scope.Tag):N0} rows";
         Loaded += async (_, _) =>
         {
             if (_loadedOnce) return; // Loaded occurs again each time that the user selects the tab again
@@ -49,19 +51,20 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
 
     private string ScopeText => SampleRows is { } n ? $"first {n:N0} rows" : "whole table";
 
-    /// <summary>Cancels the current work and returns a token for the next work.</summary>
-    private CancellationToken Restart()
+    /// <summary>Cancels the work of <paramref name="source"/> and returns a token for the next work.</summary>
+    private static CancellationToken Restart(ref CancellationTokenSource? source)
     {
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        return _cts.Token;
+        source?.Cancel();
+        source = new CancellationTokenSource();
+        return source.Token;
     }
 
     // ───────────────────────────── catalog facts ─────────────────────────────
 
     private async Task LoadAsync()
     {
-        var ct = Restart();
+        _dataRead?.Cancel();
+        var ct = Restart(ref _load);
         StatusLine.Text = "Loading table information…";
         try
         {
@@ -107,6 +110,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     {
         _columns = columns;
         ColumnsGrid.ItemsSource = columns;
+        ProfileButton.IsEnabled = columns.Count > 0;
         TopValuesPanel.Visibility = Visibility.Collapsed;
     }
 
@@ -147,11 +151,11 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     {
         if (ProfileButton.Content as string == "Cancel")
         {
-            _cts?.Cancel();
+            _dataRead?.Cancel();
             return;
         }
 
-        var ct = Restart();
+        var ct = Restart(ref _dataRead);
         var scope = ScopeText;
         ProfileButton.Content = "Cancel";
         ProfileNote.Text = $"Profiling all columns over the {scope}…";
@@ -161,13 +165,13 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             var result = await TableAnalysis.ProfileAsync(Session, _database, _schema, _table, _columns, SampleRows, ct);
             ShowColumns(result.Columns);
             ProfileNote.Text = $"Profiled {result.RowsScanned:N0} rows ({scope}) in {clock.Elapsed.TotalSeconds:0.0} s. " +
-                               "Min, max and distinct aren't available for text, ntext, image, xml and spatial types.";
+                               "Min, max and distinct aren't available for text, ntext, image, xml, json, vector and spatial types.";
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
             ProfileNote.Text = "Profiling cancelled.";
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
             ProfileNote.Text = "Profiling failed: " + ex.Message;
         }
@@ -198,7 +202,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     {
         if (ColumnsGrid.SelectedItem is not ColumnDetail column) return;
 
-        var ct = Restart();
+        var ct = Restart(ref _dataRead);
         TopValuesButton.IsEnabled = false;
         TopValuesNote.Text = $"Counting values over the {ScopeText}…";
         try
@@ -207,7 +211,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             TopValuesNote.Text = $"Counts over the {ScopeText}.";
         }
         catch (Exception) when (ct.IsCancellationRequested) { /* replaced by a newer request */ }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
             TopValuesNote.Text = "Couldn't count values: " + ex.Message;
         }
@@ -228,5 +232,9 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
 
     public bool ConfirmClose() => true;
 
-    public void Dispose() => _cts?.Cancel();
+    public void Dispose()
+    {
+        _load?.Cancel();
+        _dataRead?.Cancel();
+    }
 }

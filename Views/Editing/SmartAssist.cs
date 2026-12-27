@@ -14,7 +14,7 @@ namespace LeanSQL.Views.Editing;
 /// SmartAssist in a query editor. Half a second after the typing stops, the app checks the script
 /// (<see cref="SmartAssistCheck"/>), and mistakes get a wavy underline: red for a table or column that
 /// does not exist, yellow for a syntax error. If the mouse is on a mistake, a popup explains it and gives the probable fix
-/// ("Use dbo.Samples") or Ignore (for that name, in this editor). Settings switches it on and off.
+/// ("Use dbo.Parcels") or Ignore (for that name, in this editor). Settings switches it on and off.
 /// </summary>
 public sealed class SmartAssist
 {

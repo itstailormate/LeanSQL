@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -458,7 +459,7 @@ internal sealed class OverviewView : Grid, IAnalysisView
         var column = new DataGridTextColumn
         {
             Header = header,
-            Binding = new Binding(path) { StringFormat = format },
+            Binding = new Binding(path) { StringFormat = format, ConverterCulture = CultureInfo.CurrentCulture },
             SortMemberPath = sortBy ?? path,
             FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
         };

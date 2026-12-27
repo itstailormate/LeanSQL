@@ -5,7 +5,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Shapes;
-using LeanSQL.Builder;
 using LeanSQL.Builder.JsonWriter;
 using LeanSQL.Services;
 
@@ -131,15 +130,10 @@ public partial class JsonPanel : UserControl
             TreeMode.IsEnabled = false;
             _textForced |= TextMode.IsChecked != true;
             TextMode.IsChecked = true;
-            var line = (int)(ex.LineNumber ?? 0) + 1;
-            var column = (int)(ex.BytePositionInLine ?? 0) + 1;
+            var (line, column, offset) = JsonText.PlaceOf(text, ex);
             SetStatus("Lean.ErrorBrush", $"Not valid JSON: stops at line {line}, position {column}");
-            if (line <= TextView.Document.LineCount)
-            {
-                var docLine = TextView.Document.GetLineByNumber(line);
-                TextView.CaretOffset = docLine.Offset + Math.Min(column - 1, docLine.Length);
-                TextView.ScrollToLine(line);
-            }
+            TextView.CaretOffset = offset;
+            TextView.ScrollToLine(TextView.TextArea.Caret.Line);
         }
     }
 
@@ -246,8 +240,9 @@ public partial class JsonPanel : UserControl
     private void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
         if (_root == null) return;
-        if (_root.ExpandAll(budget: 3000) <= 0)
-            SetStatus("Lean.BusyBrush", "Opened the first 3,000 values; open the rest by hand or use Find");
+        const int most = 3000;
+        if (_root.ExpandAll(budget: most) <= 0)
+            SetStatus("Lean.BusyBrush", $"Opened the first {most:N0} values; open the rest by hand or use Find");
     }
 
     private void CollapseAll_Click(object sender, RoutedEventArgs e) => _root?.CollapseAll();
@@ -352,13 +347,8 @@ public partial class JsonPanel : UserControl
     /// <summary>What a query for this value must read. Null if one query cannot read it.</summary>
     private static JsonTarget? TargetOf(JsonNode node) => node.InsideString ? null : JsonTarget.For(node.Segments, node.Kind);
 
-    /// <summary>JSON_VALUE for a scalar, JSON_QUERY for an object or array (JSON_VALUE returns NULL for those).</summary>
-    private string SqlFor(JsonNode node)
-    {
-        var column = _grid != null && _column >= 0 ? SqlGenerator.Name(_grid.Result.Columns[_column]) : "column";
-        var function = node.IsContainer ? "JSON_QUERY" : "JSON_VALUE";
-        return $"{function}({column}, '{node.Path.Replace("'", "''")}')";
-    }
+    private string SqlFor(JsonNode node) =>
+        JsonSql.Read(_grid != null && _column >= 0 ? _grid.Result.Columns[_column] : "column", node.Path, node.IsContainer);
 
     /// <summary>An array whose items are objects, as a table (<see cref="JsonTable"/>).</summary>
     private void ShowArray(JsonNode node)

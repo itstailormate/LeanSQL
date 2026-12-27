@@ -1,3 +1,4 @@
+using System.Data;
 using System.Windows;
 using System.Windows.Controls;
 using LeanSQL.Explorer;
@@ -218,17 +219,20 @@ public partial class SecurityTab : UserControl, IDocumentTab
     {
         var script = Script();
         ApplyButton.IsEnabled = false;
+        await using var conn = Session.CreateConnection(_database);
+        var sent = false;
         try
         {
-            await using var conn = Session.CreateConnection(_database);
             await conn.OpenAsync();
+            sent = true;
             await using var cmd = new SqlCommand(script, conn);
             await cmd.ExecuteNonQueryAsync();
             await LoadAsync();
         }
         catch (SqlException ex)
         {
-            ApplyError.Text = $"Nothing was changed: {ex.Message}";
+            const int timeout = -2;
+            ApplyError.Text = SecurityScript.Failure(ex.Message, answered: !sent || (conn.State == ConnectionState.Open && ex.Number != timeout));
             ApplyError.Visibility = Visibility.Visible;
         }
         finally

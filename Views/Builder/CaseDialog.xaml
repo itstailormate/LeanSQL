@@ -111,7 +111,7 @@
                                         <TextBlock Text="THEN" Width="64" VerticalAlignment="Center" FontSize="12" FontFamily="{StaticResource CodeFont}"
                                                    Foreground="{DynamicResource Syntax.Keyword}" />
                                         <TextBox local:VariableSuggest.Box="Value" Text="{Binding Then, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
-                                                 ToolTip="The value when this leg matches. Text is quoted for you; numbers and NULL stay as typed; start with = for SQL, e.g. =r.FNAVN" />
+                                                 ToolTip="The value when this leg matches. Text is quoted for you; numbers and NULL stay as typed; start with = for SQL, e.g. =r.FirstName" />
                                     </DockPanel>
                                 </StackPanel>
                             </Border>
@@ -133,7 +133,7 @@
                              ToolTip="Name of the column in the result" />
                 </DockPanel>
                 <TextBlock Margin="64,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
-                           Text="THEN and ELSE values are quoted for you ('Active' → N'Active'); numbers and NULL stay as typed. Start with = to type SQL, e.g. =r.FNAVN or =GETDATE()." />
+                           Text="THEN and ELSE values are quoted for you ('Active' → N'Active'); numbers and NULL stay as typed. Start with = to type SQL, e.g. =r.FirstName or =GETDATE()." />
 
                 <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
                 <Border Padding="12,10" CornerRadius="8" BorderThickness="1"

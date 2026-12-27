@@ -243,28 +243,28 @@ public class VariableImportTests
     // ───────────────────────────── the database of a USE ─────────────────────────────
 
     [Theory]
-    [InlineData("USE LabB;\nGO\nSELECT 1| AS A;", "LabB")]
-    [InlineData("USE [Lab B]\nSELECT 1| AS A;", "Lab B")]
-    [InlineData("USE LabA; SELECT 1| AS A; USE LabB; SELECT 2 AS B;", "LabA")]
-    [InlineData("USE LabA; SELECT 1 AS A; USE LabB; SELECT 2| AS B;", "LabB")]
-    [InlineData("USE LabA\nGO\nUSE LabB\nGO\nDECLARE @x int = 1;\nSELECT @x| AS A;", "LabB")]
-    [InlineData("SELECT 1| AS A;\nGO\nUSE LabB;", null)]
+    [InlineData("USE ShopB;\nGO\nSELECT 1| AS A;", "ShopB")]
+    [InlineData("USE [Shop B]\nSELECT 1| AS A;", "Shop B")]
+    [InlineData("USE ShopA; SELECT 1| AS A; USE ShopB; SELECT 2 AS B;", "ShopA")]
+    [InlineData("USE ShopA; SELECT 1 AS A; USE ShopB; SELECT 2| AS B;", "ShopB")]
+    [InlineData("USE ShopA\nGO\nUSE ShopB\nGO\nDECLARE @x int = 1;\nSELECT @x| AS A;", "ShopB")]
+    [InlineData("SELECT 1| AS A;\nGO\nUSE ShopB;", null)]
     [InlineData("SELECT 1| AS A;", null)]
-    [InlineData("|USE LabB; SELECT 1 AS A;|", "LabB")]
-    [InlineData("USE LabA; |USE LabB;\nGO\nSELECT 1 AS A;|", "LabB")] // the USE in the selection is the last one
-    [InlineData("USE LabB;\nGO\n|SELECT 1 AS A;|", "LabB")]
-    [InlineData("USE LabB;\nGO\nSELECT 0 AS Z; |SET NOCOUNT ON;\nGO\nSELECT 1 AS A;|", "LabB")]
-    [InlineData("BEGIN USE LabB; |SELECT 1 AS A;| END", "LabB")]
-    [InlineData("USE LabA; |USE LabB; SELECT 1 AS A;| SELECT FROM WHERE", "LabB")] // the script does not parse
-    [InlineData("USE LabA; |SELECT 1 AS A;| SELECT FROM WHERE", null)]
+    [InlineData("|USE ShopB; SELECT 1 AS A;|", "ShopB")]
+    [InlineData("USE ShopA; |USE ShopB;\nGO\nSELECT 1 AS A;|", "ShopB")] // the USE in the selection is the last one
+    [InlineData("USE ShopB;\nGO\n|SELECT 1 AS A;|", "ShopB")]
+    [InlineData("USE ShopB;\nGO\nSELECT 0 AS Z; |SET NOCOUNT ON;\nGO\nSELECT 1 AS A;|", "ShopB")]
+    [InlineData("BEGIN USE ShopB; |SELECT 1 AS A;| END", "ShopB")]
+    [InlineData("USE ShopA; |USE ShopB; SELECT 1 AS A;| SELECT FROM WHERE", "ShopB")] // the script does not parse
+    [InlineData("USE ShopA; |SELECT 1 AS A;| SELECT FROM WHERE", null)]
     public void The_last_use_before_the_query_gives_the_database(string script, string? database) =>
         Assert.Equal(database, Take(script).Database);
 
     [Fact]
     public void A_use_does_not_come_into_the_sql_and_variables_still_end_at_a_go()
     {
-        Assert.Equal("DECLARE @x int = 1;\nSELECT @x AS A", At("|DECLARE @x int = 1; USE LabB; SELECT @x AS A|"));
-        Assert.Equal("SELECT @x AS A", At("DECLARE @x int = 1;\nUSE LabB;\nGO\nSELECT @x| AS A"));
+        Assert.Equal("DECLARE @x int = 1;\nSELECT @x AS A", At("|DECLARE @x int = 1; USE ShopB; SELECT @x AS A|"));
+        Assert.Equal("SELECT @x AS A", At("DECLARE @x int = 1;\nUSE ShopB;\nGO\nSELECT @x| AS A"));
     }
 
     [Theory]

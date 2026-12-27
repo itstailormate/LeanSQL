@@ -80,7 +80,7 @@ public class AnalysisSchemaGraphTests
     [Fact]
     public void Layers_ReferencedTablesToTheRight()
     {
-        var p = P("Patient LabOrder Sample Result", "Sample>LabOrder", "LabOrder>Patient", "Sample>Patient", "Result>Sample");
+        var p = P("Customer WebOrder Parcel Result", "Parcel>WebOrder", "WebOrder>Customer", "Parcel>Customer", "Result>Parcel");
         var pos = Positions(SchemaGraph.Whole(p));
         foreach (var fk in p.ForeignKeys) Assert.True(pos[fk.ParentId].Layer > pos[fk.ChildId].Layer, fk.Name);
     }

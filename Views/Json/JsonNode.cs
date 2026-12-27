@@ -67,7 +67,7 @@ public sealed class JsonNode : INotifyPropertyChanged
         _ => _element.GetRawText()
     };
 
-    /// <summary>The first few members of a closed container: code: "HBA1C", price: 12.5 …</summary>
+    /// <summary>The first few members of a closed container: code: "A-100", price: 12.5 …</summary>
     public string Summary
     {
         get
@@ -199,13 +199,17 @@ public sealed class JsonNode : INotifyPropertyChanged
     public IEnumerable<JsonNode> Find(string text)
     {
         if (Parent != null && (Key.Contains(text, StringComparison.OrdinalIgnoreCase) ||
-                               (!IsContainer && ValueText.Contains(text, StringComparison.OrdinalIgnoreCase))))
+                               (!IsContainer && ValueHas(text))))
             yield return this;
         if (!IsContainer && _children == null) yield break;
         foreach (var child in Children)
             foreach (var hit in child.Find(text))
                 yield return hit;
     }
+
+    /// <summary>Searches the text as it shows ("a\"b"), and also the full text itself, because a long one shows only its start.</summary>
+    private bool ValueHas(string text) => ValueText.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+        (Kind == JsonValueKind.String && _element.GetString()!.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The value as JSON text: indented or on one line.</summary>
     public string ToJson(bool indented) =>

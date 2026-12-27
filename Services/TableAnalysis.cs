@@ -58,7 +58,9 @@ public static class TableAnalysis
 {
     // Types that you cannot compare, sort or group. These types get no distinct, min, max or top values.
     private static readonly HashSet<string> NotComparable = new(StringComparer.OrdinalIgnoreCase)
-        { "text", "ntext", "image", "xml", "geography", "geometry", "hierarchyid" };
+        { "text", "ntext", "image", "xml", "json", "vector", "geography", "geometry", "hierarchyid" };
+
+    internal static bool IsComparable(string type) => !NotComparable.Contains(type);
 
     private const int MaxShownChars = 200;
 
@@ -166,7 +168,7 @@ public static class TableAnalysis
                 IsIdentity: r.GetBoolean(7),
                 Default: r.IsDBNull(8) ? null : r.GetString(8),
                 Computed: r.IsDBNull(9) ? null : r.GetString(9),
-                Comparable: !NotComparable.Contains(typeName)));
+                Comparable: IsComparable(typeName)));
         }
 
         await r.NextResultAsync(ct);

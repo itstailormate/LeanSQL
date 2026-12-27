@@ -6,7 +6,7 @@ namespace LeanSQL.Views.Editing;
 
 public enum IssueKind { Syntax, UnknownObject, UnknownColumn }
 
-/// <summary>A mistake that SmartAssist underlines: the location, the problem, and a probable fix ("Did you mean dbo.Samples?").</summary>
+/// <summary>A mistake that SmartAssist underlines: the location, the problem, and a probable fix ("Did you mean dbo.Parcels?").</summary>
 public sealed record Issue(int Offset, int Length, IssueKind Kind, string Message, string Name, string? Suggestion);
 
 /// <summary>The items that SmartAssist checks, from Settings.</summary>

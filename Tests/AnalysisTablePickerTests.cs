@@ -8,11 +8,11 @@ public class AnalysisTablePickerTests
 {
     private static readonly TablePicker.Choice[] Tables =
     [
-        new(1, "ods.SHOP_ORDERLINE"),
-        new(2, "ods.SHOP_ORDERS"),
-        new(3, "ods.ORDERS_ARCHIVE"),
-        new(4, "ods.CRM_ORDER_REF"),
-        new(5, "mm.Orders"),
+        new(1, "sales.WEB_ORDERLINE"),
+        new(2, "sales.WEB_ORDERS"),
+        new(3, "sales.ORDERS_OLD"),
+        new(4, "sales.APP_ORDER_REF"),
+        new(5, "app.Orders"),
     ];
 
     private static string[] Names(string text, int max = 200) => TablePicker.Matches(Tables, text, max).Select(c => c.Name).ToArray();
@@ -20,14 +20,14 @@ public class AnalysisTablePickerTests
     [Fact]
     public void Matches_ContainsAnyCase_StartOfTableNameFirst()
     {
-        // "orders" is at the start of ORDERS_ARCHIVE and Orders (after the schema). It is in the middle of the SHOP names.
-        Assert.Equal(new[] { "mm.Orders", "ods.ORDERS_ARCHIVE", "ods.SHOP_ORDERS" }, Names("orders"));
+        // "orders" is at the start of ORDERS_OLD and Orders (after the schema). It is in the middle of the WEB names.
+        Assert.Equal(new[] { "app.Orders", "sales.ORDERS_OLD", "sales.WEB_ORDERS" }, Names("orders"));
     }
 
     [Fact]
     public void Matches_SchemaPartCounts()
     {
-        Assert.Equal(new[] { "mm.Orders" }, Names("mm."));
+        Assert.Equal(new[] { "app.Orders" }, Names("app."));
     }
 
     [Fact]

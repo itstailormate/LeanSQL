@@ -18,7 +18,7 @@
                 <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource AccentToolButton}" MinWidth="84" Margin="0"
                         IsDefault="True" IsCancel="True" />
                 <Button Content="Open data folder" Style="{StaticResource ToolButton}" HorizontalAlignment="Left"
-                        Click="OpenDataFolder_Click" ToolTip="Settings and favourites (no passwords)" />
+                        Click="OpenDataFolder_Click" ToolTip="Your settings, favourites, history and unsaved queries" />
             </DockPanel>
         </Border>
 

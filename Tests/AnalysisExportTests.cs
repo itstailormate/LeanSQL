@@ -65,8 +65,8 @@ public class AnalysisExportTests
     public void ColumnRows_HeaderAndOrder_AsMatesQuery()
     {
         var p = P([
-            T(1, "dbo", "SAP_Z", rows: 5, C(2, "b"), C(1, "a", key: true)),
-            T(2, "zzz", "SAP_A", rows: 3, C(1, "Name", "nvarchar", 100, nullable: true)),
+            T(1, "dbo", "WEB_Z", rows: 5, C(2, "b"), C(1, "a", key: true)),
+            T(2, "zzz", "WEB_A", rows: 3, C(1, "Name", "nvarchar", 100, nullable: true)),
             T(3, "dbo", "Order", rows: 0, C(1, "x", "varchar", -1)),
         ]);
         var lines = Write(w => AnalysisExport.ColumnRows(w, p)).TrimEnd('\n').Split('\n');
@@ -75,9 +75,9 @@ public class AnalysisExportTests
         Assert.Equal(new[]
         {
             "dbo,Order,Order,1,x,varchar,-1,0,0,0",
-            "zzz,SAP_A,SAP,1,Name,nvarchar,100,1,0,3",
-            "dbo,SAP_Z,SAP,1,a,int,4,0,1,5",
-            "dbo,SAP_Z,SAP,2,b,int,4,0,0,5",
+            "zzz,WEB_A,WEB,1,Name,nvarchar,100,1,0,3",
+            "dbo,WEB_Z,WEB,1,a,int,4,0,1,5",
+            "dbo,WEB_Z,WEB,2,b,int,4,0,0,5",
         }, lines[1..]);
     }
 
@@ -104,12 +104,12 @@ public class AnalysisExportTests
     public void Relationships_GuessedRowsCarryScore_RealRowsBlank()
     {
         var p = P(
-            [T(1, "dbo", "Patient", 0, C(1, "PatientId", key: true)), T(2, "lab", "Sample", 0, C(1, "SampleId", key: true), C(2, "PatientId"), C(3, "Other"))],
-            [new AnalysedForeignKey("FK_Sample_Patient", 2, 1, [(2, 1)], false, false, false, false)]);
+            [T(1, "dbo", "Customer", 0, C(1, "CustomerId", key: true)), T(2, "shop", "Parcel", 0, C(1, "ParcelId", key: true), C(2, "CustomerId"), C(3, "Other"))],
+            [new AnalysedForeignKey("FK_Parcel_Customer", 2, 1, [(2, 1)], false, false, false, false)]);
         var guessed = new[] { new GuessedLink(2, 3, 1, 1, 80, "why") };
         var lines = Write(w => AnalysisExport.Relationships(w, p, guessed)).TrimEnd('\n').Split('\n');
         Assert.Equal("child_table,child_columns,parent_table,parent_columns,name,flags,guessed_score", lines[0]);
-        Assert.Equal("lab.Sample,PatientId,dbo.Patient,PatientId,FK_Sample_Patient,no index,", lines[1]);
-        Assert.Equal("lab.Sample,Other,dbo.Patient,PatientId,,guessed,80", lines[2]);
+        Assert.Equal("shop.Parcel,CustomerId,dbo.Customer,CustomerId,FK_Parcel_Customer,no index,", lines[1]);
+        Assert.Equal("shop.Parcel,Other,dbo.Customer,CustomerId,,guessed,80", lines[2]);
     }
 }

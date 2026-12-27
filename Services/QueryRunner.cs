@@ -1,6 +1,5 @@
 using System.Data;
 using System.Diagnostics;
-using System.Globalization;
 using LeanSQL.Services.Plans;
 using Microsoft.Data.SqlClient;
 
@@ -93,7 +92,7 @@ public static class QueryRunner
                 _result.Messages.Add(RunMessages.ConnectionClosed(_notAllRan));
             }
             _result.Messages.Add(new MessageLine(
-                _result.Cancelled ? CancelledText : $"Completion time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}   (elapsed {sw.Elapsed:hh\\:mm\\:ss\\.fff})",
+                _result.Cancelled ? CancelledText : $"Completion time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}   (elapsed {PlanFormat.Clock(sw.Elapsed)})",
                 _result.Cancelled));
             return _result;
         }

@@ -13,7 +13,7 @@ public class OrganizerRulesTests
     [Fact]
     public void AddOrMerge_NewTable_AddsWithColumn()
     {
-        var folder = new OrganizerFolder { Name = "Lab results" };
+        var folder = new OrganizerFolder { Name = "Shop orders" };
         OrganizerRules.AddOrMerge(folder, T("sqlserver01", "SalesDb", "dbo", "Result"), "Value");
         Assert.Single(folder.Tables);
         Assert.Equal(new[] { "Value" }, folder.Tables[0].Columns);
@@ -74,12 +74,12 @@ public class OrganizerRulesTests
     public void IsInside_SelfAndDescendant_True_Sibling_False()
     {
         var billing = new OrganizerFolder { Name = "Billing" };
-        var lab = new OrganizerFolder { Name = "Lab", Folders = { billing } };
+        var shop = new OrganizerFolder { Name = "Shop", Folders = { billing } };
         var other = new OrganizerFolder { Name = "Other" };
-        Assert.True(OrganizerRules.IsInside(lab, lab));
-        Assert.True(OrganizerRules.IsInside(billing, lab));
-        Assert.False(OrganizerRules.IsInside(other, lab));
-        Assert.False(OrganizerRules.IsInside(lab, billing));
+        Assert.True(OrganizerRules.IsInside(shop, shop));
+        Assert.True(OrganizerRules.IsInside(billing, shop));
+        Assert.False(OrganizerRules.IsInside(other, shop));
+        Assert.False(OrganizerRules.IsInside(shop, billing));
     }
 
     [Fact]
@@ -125,10 +125,10 @@ public class OrganizerRulesTests
     public void FolderPaths_ListsEveryFolderWithItsPath()
     {
         var billing = new OrganizerFolder { Name = "Billing" };
-        var lab = new OrganizerFolder { Name = "Lab results", Folders = { billing } };
+        var shop = new OrganizerFolder { Name = "Shop orders", Folders = { billing } };
         var other = new OrganizerFolder { Name = "Other" };
-        var paths = OrganizerRules.FolderPaths(new[] { lab, other });
-        Assert.Equal(new[] { "Lab results", "Lab results › Billing", "Other" }, paths.Select(p => p.Path));
+        var paths = OrganizerRules.FolderPaths(new[] { shop, other });
+        Assert.Equal(new[] { "Shop orders", "Shop orders › Billing", "Other" }, paths.Select(p => p.Path));
         Assert.Same(billing, paths[1].Folder);
     }
 
@@ -137,13 +137,13 @@ public class OrganizerRulesTests
     {
         var tables = new[]
         {
-            T("SQLSERVER01", "SalesDb", "dbo", "Result"), T("sqlserver01", "Billing", "bill", "Invoice"),
-            T("dwh01", "DWH", "dwh", "Fact"), T("offline01", "X", "dbo", "Y")
+            T("SQLSERVER01", "SalesDb", "dbo", "Result"), T("sqlserver01", "Billing", "sales", "Invoice"),
+            T("reports01", "Reports", "report", "Fact"), T("offline01", "X", "dbo", "Y")
         };
-        var connected = new[] { "sqlserver01", "DWH01" };
+        var connected = new[] { "sqlserver01", "REPORTS01" };
         var (open, leftOut) = OrganizerRules.SplitByServer(tables, server => connected.FirstOrDefault(c => OrganizerRules.SameServer(c, server)));
         Assert.Equal(2, open.Count);
-        Assert.Equal(new[] { "sqlserver01", "DWH01" }, open.Select(g => g.Session));
+        Assert.Equal(new[] { "sqlserver01", "REPORTS01" }, open.Select(g => g.Session));
         Assert.Equal(new[] { "Result", "Invoice" }, open[0].Tables.Select(t => t.Table)); // two databases, one server: one Visual Query
         Assert.Equal("Fact", open[1].Tables.Single().Table);
         Assert.Equal("Y", leftOut.Single().Table);

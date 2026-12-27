@@ -193,4 +193,10 @@ public static class SecurityScript
         "SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n" +
         string.Concat(statements.Select(s => "    " + s + "\n")) +
         "COMMIT TRANSACTION;\n";
+
+    /// <summary>The text after an error of the script.</summary>
+    /// <param name="answered">False if the connection broke, or if the time ran out, after the script went to the server.</param>
+    public static string Failure(string message, bool answered) => answered
+        ? $"Nothing was changed: {message}"
+        : $"The change may or may not be saved. Click Refresh to see it. {message}";
 }

@@ -262,7 +262,7 @@ public partial class MainWindow : Window
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             FontSize = 11,
-            ToolTip = "Close (Ctrl+W)"
+            ToolTip = "Close"
         };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Children = { title, close } };
         var item = new TabItem { Header = header, Content = doc };
@@ -274,6 +274,7 @@ public partial class MainWindow : Window
         }
 
         close.Click += (_, _) => CloseTab(item);
+        close.ToolTipOpening += (_, _) => close.ToolTip = KeyBindings.Tip("Close", AppCommand.CloseTab); // the user can change the shortcut
         doc.StateChanged += (_, _) =>
         {
             RefreshHeader();
@@ -329,7 +330,7 @@ public partial class MainWindow : Window
         if (App.Settings.NotifyWhenDone == NotifyMode.Never || (App.Settings.NotifyWhenDone == NotifyMode.InBackground && inFront)) return;
 
         var rows = tab.Results.LastRowCount is long n ? ResultText.RowCount(n) : "no rows";
-        var time = tab.Results.LastElapsed is TimeSpan t ? t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss\.f") : "";
+        var time = tab.Results.LastElapsed is TimeSpan t ? PlanFormat.Time(t) : "";
         var title = tab.Results.LastRunFailed ? $"{tab.Header} finished with errors" : $"{tab.Header} finished";
         Notifier.Show(title, $"{rows} · {time} · {tab.Session.Server} · {tab.Database}", tab.Results.LastRunFailed, () =>
         {
@@ -414,7 +415,7 @@ public partial class MainWindow : Window
             runnable.Results.IsRunning ? "Lean.BusyBrush" : runnable.Results.LastRunFailed ? "Lean.ErrorBrush" : "Lean.GoodBrush");
         ConnectionText.Text = $"{runnable.Session.Server} · {runnable.Database} · {runnable.Session.UserLabel}";
         RowsText.Text = runnable.Results.LastRowCount is long rows ? ResultText.RowCount(rows) : "";
-        ElapsedText.Text = runnable.Results.LastElapsed is TimeSpan t ? t.ToString(@"hh\:mm\:ss\.fff") : "";
+        ElapsedText.Text = runnable.Results.LastElapsed is TimeSpan t ? PlanFormat.Clock(t) : "";
         CaretText.Text = tab != null ? $"Ln {tab.CaretLine}, Col {tab.CaretColumn}" : "";
     }
 

@@ -305,7 +305,7 @@ public class SqlImportTests
     // ───────────────────────────── USE above the query ─────────────────────────────
 
     [Theory]
-    [InlineData("USE LabB;\nGO\nSELECT o.Id FROM dbo.Orders o;", "LabB")]
+    [InlineData("USE ShopB;\nGO\nSELECT o.Id FROM dbo.Orders o;", "ShopB")]
     [InlineData("SELECT o.Id FROM dbo.Orders o;", "Shop")]
     public async Task The_query_opens_in_the_database_of_the_use(string script, string expected)
     {

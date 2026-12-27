@@ -29,8 +29,8 @@ public class OrganizerStoreTests
     public void AddFolder_Nested_SavesEachTime()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab results");
-        store.AddFolder(lab, "Billing");
+        var shop = store.AddFolder(null, "Shop orders");
+        store.AddFolder(shop, "Billing");
         Assert.Single(store.Folders);
         Assert.Single(store.Folders[0].Folders);
         Assert.Equal(2, _saves);
@@ -40,13 +40,13 @@ public class OrganizerStoreTests
     public void MoveFolder_IntoOwnChild_Refused()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab results");
-        var billing = store.AddFolder(lab, "Billing");
+        var shop = store.AddFolder(null, "Shop orders");
+        var billing = store.AddFolder(shop, "Billing");
         _saves = 0;
-        Assert.False(store.MoveFolder(lab, billing));
-        Assert.False(store.MoveFolder(lab, lab));
-        Assert.Same(lab, store.Folders.Single());
-        Assert.Same(billing, lab.Folders.Single());
+        Assert.False(store.MoveFolder(shop, billing));
+        Assert.False(store.MoveFolder(shop, shop));
+        Assert.Same(shop, store.Folders.Single());
+        Assert.Same(billing, shop.Folders.Single());
         Assert.Equal(0, _saves);
     }
 
@@ -54,11 +54,11 @@ public class OrganizerStoreTests
     public void MoveFolder_ToRoot()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab results");
-        var billing = store.AddFolder(lab, "Billing");
+        var shop = store.AddFolder(null, "Shop orders");
+        var billing = store.AddFolder(shop, "Billing");
         Assert.True(store.MoveFolder(billing, null));
         Assert.Equal(2, store.Folders.Count);
-        Assert.Empty(lab.Folders);
+        Assert.Empty(shop.Folders);
         Assert.Null(store.ParentOf(billing));
     }
 
@@ -79,23 +79,23 @@ public class OrganizerStoreTests
     public void SetColor_BadHex_Throws_GoodHex_Normalised()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab results");
-        Assert.Throws<ArgumentException>(() => store.SetColor(lab, "#abc"));
-        store.SetColor(lab, "1d9e75");
-        Assert.Equal("#1D9E75", lab.Color);
-        store.SetColor(lab, null);
-        Assert.Null(lab.Color);
+        var shop = store.AddFolder(null, "Shop orders");
+        Assert.Throws<ArgumentException>(() => store.SetColor(shop, "#abc"));
+        store.SetColor(shop, "1d9e75");
+        Assert.Equal("#1D9E75", shop.Color);
+        store.SetColor(shop, null);
+        Assert.Null(shop.Color);
     }
 
     [Fact]
     public void Rename_EmptyIsIgnored()
     {
         var store = NewStore();
-        var lab = store.AddFolder(null, "Lab results");
-        store.Rename(lab, "   ");
-        Assert.Equal("Lab results", lab.Name);
-        store.Rename(lab, "  Lab  ");
-        Assert.Equal("Lab", lab.Name);
+        var shop = store.AddFolder(null, "Shop orders");
+        store.Rename(shop, "   ");
+        Assert.Equal("Shop orders", shop.Name);
+        store.Rename(shop, "  Shop  ");
+        Assert.Equal("Shop", shop.Name);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class OrganizerStoreTests
     {
         var file = new OrganizerFile
         {
-            Folders = { new OrganizerFolder { Name = "Lab", Color = "#378ADD", Tables = { T("Result", "Value") } } }
+            Folders = { new OrganizerFolder { Name = "Shop", Color = "#378ADD", Tables = { T("Result", "Value") } } }
         };
         var names = new HashSet<string>();
         void Collect(JsonElement e)
@@ -155,7 +155,7 @@ public class OrganizerStoreTests
             OrganizerStore store;
             using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) store = new OrganizerStore(folder);
             Assert.True(store.LoadFailed);
-            store.AddFolder(null, "Lab results");
+            store.AddFolder(null, "Shop orders");
             Assert.Single(store.Folders);
             Assert.Equal(before, File.ReadAllText(path));
         }
@@ -279,10 +279,10 @@ public class OrganizerStoreTests
         _saves = 0;
         var added = store.AddTables(a, new[]
         {
-            new DroppedTable(T("Result"), "ResultId"), new DroppedTable(T("Sample"), null), new DroppedTable(T("result"), "Value")
+            new DroppedTable(T("Result"), "ResultId"), new DroppedTable(T("Parcel"), null), new DroppedTable(T("result"), "Value")
         });
         Assert.Equal(1, _saves);
-        Assert.Equal(new[] { "Result", "Sample" }, a.Tables.Select(t => t.Table));
+        Assert.Equal(new[] { "Result", "Parcel" }, a.Tables.Select(t => t.Table));
         Assert.Equal(new[] { "ResultId", "Value" }, a.Tables[0].Columns);
         Assert.Same(a.Tables[0], added[2]);
     }

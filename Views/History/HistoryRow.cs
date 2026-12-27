@@ -50,7 +50,7 @@ public sealed class HistoryRow(RunRecord run, DateTime now) : INotifyPropertyCha
         CultureInfo.InvariantCulture);
 
     internal static string DurationText(TimeSpan elapsed) =>
-        elapsed.TotalMinutes < 1 ? elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s"
+        elapsed.TotalMinutes < 1 ? elapsed.TotalSeconds.ToString("0.0") + " s"
         : elapsed.TotalHours < 1 ? elapsed.ToString(@"m\:ss") + " min"
         : $"{(int)elapsed.TotalHours}:{elapsed:mm\\:ss} h";
 }

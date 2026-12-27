@@ -73,7 +73,7 @@ public class AnalysisMapPlanTests
     private static (DatabasePicture, IReadOnlyList<GuessedLink>) NoForeignKeys()
     {
         var p = new DatabasePicture("srv", "db",
-            Enumerable.Range(1, 3).Select(i => new AnalysedTable(i, "ods", new[] { "Orders", "OrderLine", "Invoice" }[i - 1], "x", 0, 0, 0,
+            Enumerable.Range(1, 3).Select(i => new AnalysedTable(i, "sales", new[] { "Orders", "OrderLine", "Invoice" }[i - 1], "x", 0, 0, 0,
                 [new AnalysedColumn(1, "ID", "int", 4, false, true), new AnalysedColumn(2, "ORDERID", "int", 4, false, false)])).ToList(),
             [], []);
         return (p, [new GuessedLink(2, 2, 1, 1, 80, "why"), new GuessedLink(3, 2, 1, 1, 80, "why")]);

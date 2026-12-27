@@ -35,7 +35,7 @@ public class BatchSplitterTests
 
     /// <summary>These do not open a text, thus the GO after them still counts.</summary>
     [Theory]
-    [InlineData("SELECT 1 AS [Patient's ID]")]
+    [InlineData("SELECT 1 AS [Customer's ID]")]
     [InlineData("SELECT 1 AS \"it's\"")]
     [InlineData("SELECT 1 AS [a]]'b]")]
     [InlineData("SELECT '['")]

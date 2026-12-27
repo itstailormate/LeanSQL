@@ -32,7 +32,7 @@ public class AnalysisOverviewTests
     [Fact]
     public void Tiles_CountEverything()
     {
-        var p = P(T(1, "SAP_A", rows: 0, schema: "x", cols: [C(1, key: true), C(2)]), T(2, "SAP_B", rows: 5), T(3, "B", rows: 7));
+        var p = P(T(1, "ERP_A", rows: 0, schema: "x", cols: [C(1, key: true), C(2)]), T(2, "ERP_B", rows: 5), T(3, "B", rows: 7));
         var t = OverviewStats.Tiles(p);
         Assert.Equal(new Tiles(Schemas: 2, Prefixes: 2, Tables: 3, EmptyTables: 1, Columns: 4, Rows: 12, UsedKb: 24, ReservedKb: 48,
             WithoutKey: 2), t);
@@ -41,10 +41,10 @@ public class AnalysisOverviewTests
     [Fact]
     public void GroupOf_Prefix_TextBeforeFirstUnderscore()
     {
-        Assert.Equal("SAP", OverviewStats.GroupOf(T(1, "SAP_Orders"), GroupBy.Prefix));
+        Assert.Equal("ERP", OverviewStats.GroupOf(T(1, "ERP_Orders"), GroupBy.Prefix));
         Assert.Equal("Orders", OverviewStats.GroupOf(T(1, "Orders"), GroupBy.Prefix));
         Assert.Equal("", OverviewStats.GroupOf(T(1, "_x"), GroupBy.Prefix));
-        Assert.Equal("dbo", OverviewStats.GroupOf(T(1, "SAP_Orders"), GroupBy.Schema));
+        Assert.Equal("dbo", OverviewStats.GroupOf(T(1, "ERP_Orders"), GroupBy.Schema));
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public class AnalysisOverviewTests
     [Fact]
     public void Tables_Filter_TextMatchesTableOrColumnName_CaseInsensitive()
     {
-        var p = P(T(1, "Patient"), T(2, "Sample", cols: [C(1, name: "PatientId")]), T(3, "Other"));
-        var hits = OverviewStats.Tables(p, GroupBy.Schema, OverviewFilter.None with { Text = "patient" });
+        var p = P(T(1, "Customer"), T(2, "Parcel", cols: [C(1, name: "CustomerId")]), T(3, "Other"));
+        var hits = OverviewStats.Tables(p, GroupBy.Schema, OverviewFilter.None with { Text = "customer" });
         Assert.Equal(new[] { 1, 2 }, hits.Select(l => l.Table.ObjectId));
     }
 

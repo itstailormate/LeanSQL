@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using LeanSQL.Services;
+using LeanSQL.Services.Plans;
 
 namespace LeanSQL.Views;
 
@@ -66,7 +67,7 @@ public partial class ResultsArea : UserControl
     {
         var parts = new List<string> { Results.StatusText };
         if (Results.LastRowCount is long rows) parts.Add(ResultText.RowCount(rows));
-        if (Results.LastElapsed is TimeSpan t) parts.Add(t.ToString(@"m\:ss\.f"));
+        if (Results.LastElapsed is TimeSpan t) parts.Add(PlanFormat.Time(t));
         Summary.Text = "   " + string.Join(" · ", parts);
     }
 }

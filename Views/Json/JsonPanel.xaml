@@ -63,10 +63,10 @@
         <!-- Status: valid or not valid, size -->
         <Border DockPanel.Dock="Bottom" Padding="10,4" Background="{DynamicResource Lean.ChromeBg}" BorderThickness="0,1,0,0"
                 BorderBrush="{DynamicResource Lean.LineBrush}">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
                 <Ellipse x:Name="StatusDot" Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" />
                 <TextBlock x:Name="StatusText" Style="{StaticResource SmallText}" TextWrapping="Wrap" />
-            </StackPanel>
+            </DockPanel>
         </Border>
 
         <!-- The selected value: its path, the SQL to read it, and an array of objects as a table -->

@@ -114,30 +114,10 @@ public static partial class DerivedTables
     public static int CloseOf(string text, int open)
     {
         var depth = 0;
-        for (var i = open; i < text.Length; i++)
+        for (var i = open; i < text.Length; i = SqlParts.EndOf(text, i))
         {
-            var ch = text[i];
-            var next = i + 1 < text.Length ? text[i + 1] : '\0';
-            if (ch is '\'' or '"' or '[')
-            {
-                var end = text.IndexOf(ch == '[' ? ']' : ch, i + 1);
-                if (end < 0) return -1;
-                i = end;
-            }
-            else if (ch == '-' && next == '-')
-            {
-                var end = text.IndexOf('\n', i);
-                if (end < 0) return -1;
-                i = end;
-            }
-            else if (ch == '/' && next == '*')
-            {
-                var end = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                if (end < 0) return -1;
-                i = end + 1;
-            }
-            else if (ch == '(') depth++;
-            else if (ch == ')' && --depth == 0) return i;
+            if (text[i] == '(') depth++;
+            else if (text[i] == ')' && --depth == 0) return i;
         }
         return -1;
     }

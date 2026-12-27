@@ -40,7 +40,7 @@ public sealed class OutputColumn
     /// <summary>A CASE column. The user edits it in a separate dialog.</summary>
     public CaseExpression? Case { get; set; }
 
-    /// <summary>The SQL that the user typed for a calculated column, for example ISNULL(r.FNAVN, '').</summary>
+    /// <summary>The SQL that the user typed for a calculated column, for example ISNULL(r.FirstName, '').</summary>
     public string Expression { get; set; } = "";
 
     public Aggregate Agg { get; set; }

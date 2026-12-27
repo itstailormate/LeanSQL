@@ -71,7 +71,7 @@ public static class OrganizerRules
             : ItemState.NotFound;
     }
 
-    /// <summary>All folders, depth first, with their path ("Lab results › Billing"), for "Add to Table Organizer ▸".</summary>
+    /// <summary>All folders, depth first, with their path ("Shop orders › Billing"), for "Add to Table Organizer ▸".</summary>
     public static List<(OrganizerFolder Folder, string Path)> FolderPaths(IEnumerable<OrganizerFolder> folders)
     {
         var result = new List<(OrganizerFolder, string)>();

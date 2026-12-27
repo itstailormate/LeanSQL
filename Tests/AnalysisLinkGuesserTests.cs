@@ -57,15 +57,15 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_ExactKeyName_95()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId Name:nvarchar").Table("lab", "Sample", "SampleId PatientId");
-        Assert.Equal(new[] { ("Sample.PatientId>Patient.PatientId", 95) }, Guess(db));
+        var db = new Db().Table("dbo", "Customer", "CustomerId Name:nvarchar").Table("shop", "Parcel", "ParcelId CustomerId");
+        Assert.Equal(new[] { ("Parcel.CustomerId>Customer.CustomerId", 95) }, Guess(db));
     }
 
     [Fact]
     public void Guess_SameSchemaAndIndexed_Capped100()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId").Table("dbo", "Sample", "SampleId PatientId").Index("Sample", "PatientId");
-        Assert.Equal(new[] { ("Sample.PatientId>Patient.PatientId", 100) }, Guess(db));
+        var db = new Db().Table("dbo", "Customer", "CustomerId").Table("dbo", "Parcel", "ParcelId CustomerId").Index("Parcel", "CustomerId");
+        Assert.Equal(new[] { ("Parcel.CustomerId>Customer.CustomerId", 100) }, Guess(db));
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_WithoutPrefix_Minus10()
     {
-        var db = new Db().Table("dbo", "SAP_Orders", "ID").Table("x", "Line", "LineId OrderID");
-        Assert.Equal(new[] { ("Line.OrderID>SAP_Orders.ID", 75) }, Guess(db));
+        var db = new Db().Table("dbo", "ERP_Orders", "ID").Table("x", "Line", "LineId OrderID");
+        Assert.Equal(new[] { ("Line.OrderID>ERP_Orders.ID", 75) }, Guess(db));
     }
 
     [Fact]
@@ -106,15 +106,15 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_TypeMismatch_Never()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId").Table("lab", "Sample", "SampleId PatientId:bigint");
+        var db = new Db().Table("dbo", "Customer", "CustomerId").Table("shop", "Parcel", "ParcelId CustomerId:bigint");
         Assert.Empty(Guess(db));
     }
 
     [Fact]
     public void Guess_ColumnWithRealFk_Never()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId").Table("dbo", "Other", "OtherId")
-            .Table("lab", "Sample", "SampleId PatientId").Fk("Sample", "PatientId", "Other");
+        var db = new Db().Table("dbo", "Customer", "CustomerId").Table("dbo", "Other", "OtherId")
+            .Table("shop", "Parcel", "ParcelId CustomerId").Fk("Parcel", "CustomerId", "Other");
         Assert.Empty(Guess(db));
     }
 
@@ -135,21 +135,21 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_CompositeKeyParent_NotATarget()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId Site", keyColumns: 2).Table("lab", "Sample", "SampleId PatientId");
+        var db = new Db().Table("dbo", "Customer", "CustomerId Site", keyColumns: 2).Table("shop", "Parcel", "ParcelId CustomerId");
         Assert.Empty(Guess(db));
     }
 
     [Fact]
     public void Guess_CaseInsensitive()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId").Table("lab", "Sample", "SampleId PATIENTID");
-        Assert.Equal(new[] { ("Sample.PATIENTID>Patient.PatientId", 95) }, Guess(db));
+        var db = new Db().Table("dbo", "Customer", "CustomerId").Table("shop", "Parcel", "ParcelId CUSTOMERID");
+        Assert.Equal(new[] { ("Parcel.CUSTOMERID>Customer.CustomerId", 95) }, Guess(db));
     }
 
     [Fact]
     public void Guess_Reason_NamesTheRule()
     {
-        var db = new Db().Table("dbo", "SAP_Orders", "ID").Table("x", "Line", "LineId OrderID");
+        var db = new Db().Table("dbo", "ERP_Orders", "ID").Table("x", "Line", "LineId OrderID");
         var g = Assert.Single(LinkGuesser.Guess(db.Picture));
         Assert.Contains("plural", g.Reason);
         Assert.Contains("prefix", g.Reason);
@@ -158,8 +158,8 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_OwnPrimaryKey_NeverPointsAnywhere()
     {
-        // Patient and PatientDetail share the key name. No key is a pointer. Thus, there are no 100% guesses in the two directions.
-        var db = new Db().Table("dbo", "Patient", "PatientId").Table("dbo", "PatientDetail", "PatientId Notes:nvarchar");
+        // Customer and CustomerDetail share the key name. No key is a pointer. Thus, there are no 100% guesses in the two directions.
+        var db = new Db().Table("dbo", "Customer", "CustomerId").Table("dbo", "CustomerDetail", "CustomerId Notes:nvarchar");
         Assert.Empty(Guess(db));
     }
 
@@ -176,19 +176,19 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_HistoryKey_DateColumnsDontCount()
     {
-        // ods tables with the key (EndDate, PERSONID): the key is PERSONID.
-        var db = new Db().Table("ods", "SHOP_PERSONS", "EndDate:datetime2 PERSONID", keyColumns: 2)
-            .Table("ods", "SHOP_BOOKINGS", "EndDate:datetime2 ID PERSONID", keyColumns: 2);
-        Assert.Equal(new[] { ("SHOP_BOOKINGS.PERSONID>SHOP_PERSONS.PERSONID", 100) }, Guess(db));
+        // sales tables with the key (EndDate, MEMBERID): the key is MEMBERID.
+        var db = new Db().Table("sales", "WEB_MEMBERS", "EndDate:datetime2 MEMBERID", keyColumns: 2)
+            .Table("sales", "WEB_VISITS", "EndDate:datetime2 ID MEMBERID", keyColumns: 2);
+        Assert.Equal(new[] { ("WEB_VISITS.MEMBERID>WEB_MEMBERS.MEMBERID", 100) }, Guess(db));
     }
 
     [Fact]
     public void Guess_HistoryKey_BareId_TableNameWithoutPrefix()
     {
-        // (EndDate, ID) on SHOP_ORDERS: ORDERID → ORDERS (no prefix −10, singular −5) = 75, same schema +5 = 80.
-        var db = new Db().Table("ods", "SHOP_ORDERS", "EndDate:datetime2 ID", keyColumns: 2)
-            .Table("ods", "SHOP_ORDERLINE", "EndDate:datetime2 ID ORDERID", keyColumns: 2);
-        Assert.Equal(new[] { ("SHOP_ORDERLINE.ORDERID>SHOP_ORDERS.ID", 80) }, Guess(db));
+        // (EndDate, ID) on WEB_ORDERS: ORDERID → ORDERS (no prefix −10, singular −5) = 75, same schema +5 = 80.
+        var db = new Db().Table("sales", "WEB_ORDERS", "EndDate:datetime2 ID", keyColumns: 2)
+            .Table("sales", "WEB_ORDERLINE", "EndDate:datetime2 ID ORDERID", keyColumns: 2);
+        Assert.Equal(new[] { ("WEB_ORDERLINE.ORDERID>WEB_ORDERS.ID", 80) }, Guess(db));
     }
 
     [Fact]
@@ -201,18 +201,18 @@ public class AnalysisLinkGuesserTests
     [Fact]
     public void Guess_TwoNonDateKeyColumns_StillNotATarget()
     {
-        var db = new Db().Table("dbo", "Patient", "PatientId Site EndDate:datetime2", keyColumns: 3).Table("lab", "Sample", "SampleId PatientId");
+        var db = new Db().Table("dbo", "Customer", "CustomerId Site EndDate:datetime2", keyColumns: 3).Table("shop", "Parcel", "ParcelId CustomerId");
         Assert.Empty(Guess(db));
     }
 
     [Fact]
     public void Guess_SamePrefixOnly_SkipsOtherPrefixes()
     {
-        var db = new Db().Table("ods", "SHOP_ORDERS", "EndDate:datetime2 ID", keyColumns: 2)
-            .Table("ods", "SHOP_ORDERLINE", "EndDate:datetime2 ID ORDERID", keyColumns: 2)
-            .Table("ods", "CRM_ORDER_REF", "EndDate:datetime2 ID ORDERID", keyColumns: 2);
+        var db = new Db().Table("sales", "WEB_ORDERS", "EndDate:datetime2 ID", keyColumns: 2)
+            .Table("sales", "WEB_ORDERLINE", "EndDate:datetime2 ID ORDERID", keyColumns: 2)
+            .Table("sales", "APP_ORDER_REF", "EndDate:datetime2 ID ORDERID", keyColumns: 2);
         Assert.Equal(2, Guess(db).Count);
-        Assert.Equal(new[] { ("SHOP_ORDERLINE.ORDERID>SHOP_ORDERS.ID", 80) }, Guess(db, samePrefixOnly: true));
+        Assert.Equal(new[] { ("WEB_ORDERLINE.ORDERID>WEB_ORDERS.ID", 80) }, Guess(db, samePrefixOnly: true));
     }
 
     [Fact]
@@ -220,8 +220,8 @@ public class AnalysisLinkGuesserTests
     {
         // Two Order tables, with two prefixes. Usually the link is ambiguous (−25, hidden). With "same prefix only", there is one match:
         // table name + Id 90, without the app prefix −10, same schema +5 = 85.
-        var db = new Db().Table("dbo", "SAP_Order", "ID").Table("dbo", "CRM_Order", "ID").Table("dbo", "SAP_Line", "LineId OrderID");
+        var db = new Db().Table("dbo", "ERP_Order", "ID").Table("dbo", "WEB_Order", "ID").Table("dbo", "ERP_Line", "LineId OrderID");
         Assert.Empty(Guess(db));
-        Assert.Equal(new[] { ("SAP_Line.OrderID>SAP_Order.ID", 85) }, Guess(db, samePrefixOnly: true));
+        Assert.Equal(new[] { ("ERP_Line.OrderID>ERP_Order.ID", 85) }, Guess(db, samePrefixOnly: true));
     }
 }

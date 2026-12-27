@@ -7,6 +7,7 @@ using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Rendering;
+using LeanSQL.Services;
 
 namespace LeanSQL.Views.Editing;
 
@@ -195,30 +196,14 @@ public sealed class SignatureHelp
     public static Call? CallAt(string text, int caret)
     {
         var from = Math.Max(0, caret - 4000);
+        var before = text[from..caret] + '\0'; // the extra character: only a text, name or comment that is still open goes to the end
         var open = new Stack<(int Paren, int Commas)>();
-        for (var i = from; i < caret; i++)
+        for (int i = 0, end; i < before.Length - 1; i = end)
         {
-            var ch = text[i];
-            var next = i + 1 < caret ? text[i + 1] : '\0';
-            if (ch == '\'' || ch == '[' || ch == '"')
-            {
-                var close = ch == '[' ? ']' : ch;
-                i++;
-                while (i < caret && text[i] != close) i++;
-                if (i >= caret) return null; // the caret is in it
-            }
-            else if (ch == '-' && next == '-')
-            {
-                while (i < caret && text[i] != '\n') i++;
-                if (i >= caret) return null;
-            }
-            else if (ch == '/' && next == '*')
-            {
-                var end = text.IndexOf("*/", i + 2, caret - i - 2, StringComparison.Ordinal);
-                if (end < 0) return null;
-                i = end + 1;
-            }
-            else if (ch == '(') open.Push((i, 0));
+            end = SqlParts.EndOf(before, i);
+            if (end == before.Length) return null; // the caret is in it
+            var ch = before[i];
+            if (ch == '(') open.Push((from + i, 0));
             else if (ch == ')' && open.Count > 0) open.Pop();
             else if (ch == ',' && open.Count > 0)
             {

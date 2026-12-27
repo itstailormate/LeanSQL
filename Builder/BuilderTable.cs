@@ -92,7 +92,7 @@ public sealed class BuilderTable
 
     public string DisplayName => Kind == SourceKind.Table && Schema.Length > 0 ? $"{Schema}.{Name}" : Name;
 
-    /// <summary>The text of a source in the dropdowns, for example "wr · ods.WEBSHOP_REQUISITION".</summary>
+    /// <summary>The text of a source in the dropdowns, for example "wo · sales.WEB_ORDER".</summary>
     public override string ToString() => $"{Alias} · {DisplayName}";
 
     public BuilderColumn? Column(string name) => Columns.FirstOrDefault(c => c.Name == name);

@@ -7,7 +7,7 @@ namespace LeanSQL.Tests;
 public class ExtractQueryTests
 {
     private const string Payment = """
-        {"payment":{"date":"2026-12-20T10:33:17.5310633Z","price":89900.0,"method":"bankTransfer","cards":null,"methods":[1]}}
+        {"payment":{"date":"2026-01-15T08:30:00.1234567Z","price":49900.0,"method":"voucher","cards":null,"methods":[1]}}
         """;
 
     private static ExtractQuery Query(string[] members, KeyPick? pick, params string?[] rows) =>

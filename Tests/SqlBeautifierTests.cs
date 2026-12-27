@@ -76,8 +76,8 @@ public class SqlBeautifierTests
     [Fact]
     public void The_text_after_a_selection_does_not_move_into_a_comment()
     {
-        const string selected = "    DELETE FROM dbo.Samples -- old ones\r\n    ";
-        Assert.EndsWith("FROM dbo.Samples -- old ones\r\n    WHERE Id = 5", SqlBeautifier.Format(selected, "    ") + "WHERE Id = 5");
+        const string selected = "    DELETE FROM dbo.Parcels -- old ones\r\n    ";
+        Assert.EndsWith("FROM dbo.Parcels -- old ones\r\n    WHERE Id = 5", SqlBeautifier.Format(selected, "    ") + "WHERE Id = 5");
     }
 
     [Theory]

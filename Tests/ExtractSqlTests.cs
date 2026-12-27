@@ -8,10 +8,10 @@ namespace LeanSQL.Tests;
 /// <summary>The SQL of the JSON_VALUE writer. Each query must parse.</summary>
 public class ExtractSqlTests
 {
-    private const string Payment = """{"lab":{"payment":{"price":89900.0,"method":"card","paymentMethods":[1]}}}""";
+    private const string Payment = """{"shop":{"payment":{"price":49900.0,"method":"card","paymentMethods":[1]}}}""";
     private const string Source = "SELECT r.Id, r.Payload FROM dbo.Requests r";
 
-    private static readonly string[] Members = { "lab", "payment" };
+    private static readonly string[] Members = { "shop", "payment" };
 
     private static ExtractQuery Query(string[] members, string json, string sql = Source, string[]? columns = null, string? other = null)
     {
@@ -42,9 +42,9 @@ public class ExtractSqlTests
             SELECT r.Id, r.Payload FROM dbo.Requests r
             )
             SELECT src.Id,
-                   CAST(NULLIF(JSON_VALUE(src.Payload, '$.lab.payment.price'), '') AS decimal(18,2)) AS Price,
-                   JSON_VALUE(src.Payload, '$.lab.payment.method') AS Method,
-                   JSON_QUERY(src.Payload, '$.lab.payment.paymentMethods') AS PaymentMethods
+                   CAST(NULLIF(JSON_VALUE(src.Payload, '$.shop.payment.price'), '') AS decimal(18,2)) AS Price,
+                   JSON_VALUE(src.Payload, '$.shop.payment.method') AS Method,
+                   JSON_QUERY(src.Payload, '$.shop.payment.paymentMethods') AS PaymentMethods
             FROM src;
 
             """.ReplaceLineEndings("\n"), Write(q));
@@ -56,8 +56,8 @@ public class ExtractSqlTests
         var q = Query(Members, Payment);
         q.Option.IsOn = true;
         var sql = Write(q);
-        Assert.Contains("TRY_CAST(NULLIF(JSON_VALUE(src.Payload, '$.lab.payment.price'), '') AS decimal(18,2)) AS Price", sql);
-        Assert.Contains("\n       JSON_VALUE(src.Payload, '$.lab.payment.method') AS Method", sql);
+        Assert.Contains("TRY_CAST(NULLIF(JSON_VALUE(src.Payload, '$.shop.payment.price'), '') AS decimal(18,2)) AS Price", sql);
+        Assert.Contains("\n       JSON_VALUE(src.Payload, '$.shop.payment.method') AS Method", sql);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class ExtractSqlTests
     {
         var q = Query(Members, Payment);
         Field(q, "$.method").Type = "nvarchar(50)";
-        Assert.Contains("CAST(JSON_VALUE(src.Payload, '$.lab.payment.method') AS nvarchar(50)) AS Method", Write(q));
+        Assert.Contains("CAST(JSON_VALUE(src.Payload, '$.shop.payment.method') AS nvarchar(50)) AS Method", Write(q));
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class ExtractSqlTests
     {
         var sql = Write(Query(Members, Payment, other: ""));
         Assert.Contains("FROM src\nCROSS APPLY (VALUES (CASE WHEN ISJSON(src.Payload) = 1 THEN src.Payload END)) AS j (Json);", sql);
-        Assert.Contains("JSON_VALUE(j.Json, '$.lab.payment.method')", sql);
+        Assert.Contains("JSON_VALUE(j.Json, '$.shop.payment.method')", sql);
         Assert.Equal(2, sql.Split("ISJSON").Length);
         Assert.DoesNotContain("ISJSON", Write(Query(Members, Payment)));
     }
@@ -162,8 +162,8 @@ public class ExtractSqlTests
         });
         var result = await check.RoundTrip(Write(q),
             "WITH src AS ( SELECT r.Id, r.Payload FROM dbo.Requests AS r ) " +
-            $"SELECT src.Id, {cast}(NULLIF(JSON_VALUE({json}, '$.lab.payment.price'), '') AS decimal(18,2)) AS [My price], " +
-            $"JSON_VALUE({json}, '$.lab.payment.method') AS Method FROM src AS src{guard};");
+            $"SELECT src.Id, {cast}(NULLIF(JSON_VALUE({json}, '$.shop.payment.price'), '') AS decimal(18,2)) AS [My price], " +
+            $"JSON_VALUE({json}, '$.shop.payment.method') AS Method FROM src AS src{guard};");
 
         Assert.Empty(result.Notes);
         Assert.False(result.Query.Parts[0].IsRaw);

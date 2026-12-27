@@ -6,14 +6,14 @@ namespace LeanSQL.Tests;
 /// <summary>Check this link: the only analysis query that reads table data. It runs only when the user clicks it.</summary>
 public class AnalysisCheckLinkTests
 {
-    private static (DatabasePicture, GuessedLink) Fixture(string childSchema = "lab", string childTable = "Sample",
+    private static (DatabasePicture, GuessedLink) Fixture(string childSchema = "shop", string childTable = "Parcel",
         string childColumn = "OrderID", string type = "int")
     {
         var p = new DatabasePicture("srv", "db",
         [
             new AnalysedTable(1, "dbo", "Orders", "Orders", 0, 0, 0, [new AnalysedColumn(1, "ID", type, 4, false, true)]),
             new AnalysedTable(2, childSchema, childTable, childTable, 0, 0, 0,
-                [new AnalysedColumn(1, "SampleId", "int", 4, false, true), new AnalysedColumn(2, childColumn, type, 4, true, false)]),
+                [new AnalysedColumn(1, "ParcelId", "int", 4, false, true), new AnalysedColumn(2, childColumn, type, 4, true, false)]),
         ], [], []);
         return (p, new GuessedLink(2, 2, 1, 1, 85, "why"));
     }
@@ -50,7 +50,7 @@ public class AnalysisCheckLinkTests
     public void Describe_NoValues()
     {
         var (p, link) = Fixture();
-        Assert.Equal("No non-NULL values in Sample.OrderID", CheckLink.Describe(p, link, new CheckLinkResult(0, 0)));
+        Assert.Equal("No non-NULL values in Parcel.OrderID", CheckLink.Describe(p, link, new CheckLinkResult(0, 0)));
         Assert.Equal(0, new CheckLinkResult(0, 0).Percent);
     }
 

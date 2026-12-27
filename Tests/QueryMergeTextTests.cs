@@ -173,7 +173,7 @@ public class QueryMergeTextTests
 
     [Fact]
     public async Task A_name_with_special_characters_gets_brackets() =>
-        Assert.Contains("[prod-dwh].dbo.IsLate(o.Id)", Sql(await Merge($"{Orders} WHERE dbo.IsLate(o.Id) = 1", database: "prod-dwh")));
+        Assert.Contains("[sales-reports].dbo.IsLate(o.Id)", Sql(await Merge($"{Orders} WHERE dbo.IsLate(o.Id) = 1", database: "sales-reports")));
 
     [Theory]
     [InlineData($"{Orders} WHERE o.Id = OBJECT_ID('dbo.Orders')", "OBJECT_ID")]

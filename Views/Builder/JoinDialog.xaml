@@ -6,6 +6,7 @@
         Title="Join"
         Width="720"
         SizeToContent="Height"
+        MaxHeight="820"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
@@ -25,155 +26,157 @@
             </DockPanel>
         </Border>
 
-        <StackPanel Margin="24,20,24,18">
-            <TextBlock Text="Join" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock x:Name="Subtitle" Margin="0,4,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}" TextWrapping="Wrap" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,20,24,18">
+                <TextBlock Text="Join" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="Subtitle" Margin="0,4,0,0" Foreground="{DynamicResource Lean.SubtleTextBrush}" TextWrapping="Wrap" />
 
-            <TextBlock Text="Join type" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
-            <UniformGrid Rows="1" Columns="4">
-                <RadioButton x:Name="KindInner" GroupName="kind" Content="Inner" Style="{StaticResource {x:Type ToggleButton}}"
-                             HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
-                <RadioButton x:Name="KindLeft" GroupName="kind" Content="Left" Style="{StaticResource {x:Type ToggleButton}}"
-                             HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
-                <RadioButton x:Name="KindRight" GroupName="kind" Content="Right" Style="{StaticResource {x:Type ToggleButton}}"
-                             HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
-                <RadioButton x:Name="KindFull" GroupName="kind" Content="Full" Style="{StaticResource {x:Type ToggleButton}}"
-                             HorizontalAlignment="Stretch" Checked="Kind_Checked" />
-            </UniformGrid>
-            <TextBlock x:Name="KindHelp" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="Join type" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+                <UniformGrid Rows="1" Columns="4">
+                    <RadioButton x:Name="KindInner" GroupName="kind" Content="Inner" Style="{StaticResource {x:Type ToggleButton}}"
+                                 HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
+                    <RadioButton x:Name="KindLeft" GroupName="kind" Content="Left" Style="{StaticResource {x:Type ToggleButton}}"
+                                 HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
+                    <RadioButton x:Name="KindRight" GroupName="kind" Content="Right" Style="{StaticResource {x:Type ToggleButton}}"
+                                 HorizontalAlignment="Stretch" Margin="0,0,6,0" Checked="Kind_Checked" />
+                    <RadioButton x:Name="KindFull" GroupName="kind" Content="Full" Style="{StaticResource {x:Type ToggleButton}}"
+                                 HorizontalAlignment="Stretch" Checked="Kind_Checked" />
+                </UniformGrid>
+                <TextBlock x:Name="KindHelp" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap" />
 
-            <TextBlock Text="Conditions" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
-            <ItemsControl x:Name="ConditionsList">
-                <ItemsControl.Resources>
-                    <!-- The first condition shows "ON". The later conditions select AND / OR. -->
-                    <DataTemplate x:Key="Connector">
-                        <Grid>
-                            <TextBlock Text="ON" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFirst}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <Button Content="{Binding Connector}" Margin="0,0,6,0" HorizontalAlignment="Stretch"
-                                    FontFamily="{StaticResource CodeFont}" Click="Connector_Click"
-                                    ToolTip="Click to switch between AND and OR">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SmallButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFirst}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
+                <TextBlock Text="Conditions" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+                <ItemsControl x:Name="ConditionsList">
+                    <ItemsControl.Resources>
+                        <!-- The first condition shows "ON". The later conditions select AND / OR. -->
+                        <DataTemplate x:Key="Connector">
+                            <Grid>
+                                <TextBlock Text="ON" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Content="{Binding Connector}" Margin="0,0,6,0" HorizontalAlignment="Stretch"
+                                        FontFamily="{StaticResource CodeFont}" Click="Connector_Click"
+                                        ToolTip="Click to switch between AND and OR">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SmallButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
 
-                    <!-- A condition as SQL (an import kept it as written) -->
-                    <DataTemplate DataType="{x:Type local:SqlConditionRow}">
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="70" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="34" />
-                            </Grid.ColumnDefinitions>
-                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Connector}" Focusable="False"
-                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                            <TextBox Grid.Column="1" local:VariableSuggest.Box="Sql" Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
-                                     FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="Wrap"
-                                     ToolTip="Kept as written from the imported SQL" />
-                            <Button Grid.Column="2" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
-                                    HorizontalAlignment="Right" Click="RemoveCondition_Click" />
-                        </Grid>
-                    </DataTemplate>
+                        <!-- A condition as SQL (an import kept it as written) -->
+                        <DataTemplate DataType="{x:Type local:SqlConditionRow}">
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="34" />
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Connector}" Focusable="False"
+                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                                <TextBox Grid.Column="1" local:VariableSuggest.Box="Sql" Text="{Binding Sql, UpdateSourceTrigger=PropertyChanged}"
+                                         FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="Wrap"
+                                         ToolTip="Kept as written from the imported SQL" />
+                                <Button Grid.Column="2" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
+                                        HorizontalAlignment="Right" Click="RemoveCondition_Click" />
+                            </Grid>
+                        </DataTemplate>
 
-                    <DataTemplate DataType="{x:Type local:JoinConditionRow}">
-                        <Grid Margin="0,0,0,6">
-                            <!-- Row 0: the condition, with all fields on one line. Row 1: its COLLATE, below the right column. -->
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="70" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="34" />
-                            </Grid.ColumnDefinitions>
+                        <DataTemplate DataType="{x:Type local:JoinConditionRow}">
+                            <Grid Margin="0,0,0,6">
+                                <!-- Row 0: the condition, with all fields on one line. Row 1: its COLLATE, below the right column. -->
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="34" />
+                                </Grid.ColumnDefinitions>
 
-                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Connector}" Focusable="False"
-                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Connector}" Focusable="False"
+                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
-                            <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding Left}" Margin="0,0,6,0"
-                                      FontFamily="{StaticResource CodeFont}" FontSize="12" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding Left}" Margin="0,0,6,0"
+                                          FontFamily="{StaticResource CodeFont}" FontSize="12" />
 
-                            <ComboBox Grid.Column="2" ItemsSource="{Binding Operators}" DisplayMemberPath="Text" SelectedValuePath="Op"
-                                      SelectedValue="{Binding Op}" Margin="0,0,6,0" />
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding Operators}" DisplayMemberPath="Text" SelectedValuePath="Op"
+                                          SelectedValue="{Binding Op}" Margin="0,0,6,0" />
 
-                            <!-- Right side: a different column, or a value -->
-                            <ComboBox Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding RightColumn}"
-                                      FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding ColumnVisibility}" />
-                            <StackPanel Grid.Column="3" Visibility="{Binding ValueVisibility}">
-                                <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
-                                         ToolTip="A value, quoted for you from the column type. IN: a comma list. Start with = for a SQL expression." />
-                                <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
-                                         Margin="0,4,0,0" ToolTip="Upper bound (BETWEEN … AND this)" Visibility="{Binding Value2Visibility}" />
-                            </StackPanel>
+                                <!-- Right side: a different column, or a value -->
+                                <ComboBox Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding RightColumn}"
+                                          FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding ColumnVisibility}" />
+                                <StackPanel Grid.Column="3" Visibility="{Binding ValueVisibility}">
+                                    <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                             ToolTip="A value, quoted for you from the column type. IN: a comma list. Start with = for a SQL expression." />
+                                    <TextBox local:VariableSuggest.Box="Value" Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                             Margin="0,4,0,0" ToolTip="Upper bound (BETWEEN … AND this)" Visibility="{Binding Value2Visibility}" />
+                                </StackPanel>
 
-                            <Button Grid.Column="4" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
-                                    HorizontalAlignment="Right" Click="RemoveCondition_Click" />
+                                <Button Grid.Column="4" Content="✕" Style="{StaticResource IconButton}" ToolTip="Remove condition"
+                                        HorizontalAlignment="Right" Click="RemoveCondition_Click" />
 
-                            <!-- COLLATE of a column comparison: the keyword below the operator, the name below the right column -->
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="COLLATE" Margin="0,6,6,0" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource Syntax.Keyword}"
-                                       Visibility="{Binding CollationVisibility}" />
-                            <ComboBox Grid.Row="1" Grid.Column="3" Margin="0,6,0,0" IsEditable="True" ItemsSource="{Binding Collations}"
-                                      FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding CollationVisibility}"
-                                      Text="{Binding Collation, UpdateSourceTrigger=PropertyChanged}"
-                                      ToolTip="Compare with this collation, e.g. when the two columns' collations differ. Pick one or type any." />
-                            <Button Grid.Row="1" Grid.Column="4" Margin="0,6,0,0" Content="✕" Style="{StaticResource IconButton}"
-                                    HorizontalAlignment="Right" Click="RemoveCollation_Click" ToolTip="No COLLATE"
-                                    Visibility="{Binding CollationVisibility}" />
-                            <Button Grid.Row="1" Grid.Column="3" Content="+ COLLATE" Click="AddCollation_Click" HorizontalAlignment="Left"
-                                    Margin="2,3,0,0" FontSize="11" Cursor="Hand" Visibility="{Binding AddCollationVisibility}"
-                                    ToolTip="Compare the columns with a given collation (fixes &quot;Cannot resolve the collation conflict&quot;)">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <TextBlock x:Name="Text" Text="{TemplateBinding Content}" Foreground="{DynamicResource Lean.MutedBrush}" />
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Lean.AccentBrush}" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.Resources>
-            </ItemsControl>
+                                <!-- COLLATE of a column comparison: the keyword below the operator, the name below the right column -->
+                                <TextBlock Grid.Row="1" Grid.Column="2" Text="COLLATE" Margin="0,6,6,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource Syntax.Keyword}"
+                                           Visibility="{Binding CollationVisibility}" />
+                                <ComboBox Grid.Row="1" Grid.Column="3" Margin="0,6,0,0" IsEditable="True" ItemsSource="{Binding Collations}"
+                                          FontFamily="{StaticResource CodeFont}" FontSize="12" Visibility="{Binding CollationVisibility}"
+                                          Text="{Binding Collation, UpdateSourceTrigger=PropertyChanged}"
+                                          ToolTip="Compare with this collation, e.g. when the two columns' collations differ. Pick one or type any." />
+                                <Button Grid.Row="1" Grid.Column="4" Margin="0,6,0,0" Content="✕" Style="{StaticResource IconButton}"
+                                        HorizontalAlignment="Right" Click="RemoveCollation_Click" ToolTip="No COLLATE"
+                                        Visibility="{Binding CollationVisibility}" />
+                                <Button Grid.Row="1" Grid.Column="3" Content="+ COLLATE" Click="AddCollation_Click" HorizontalAlignment="Left"
+                                        Margin="2,3,0,0" FontSize="11" Cursor="Hand" Visibility="{Binding AddCollationVisibility}"
+                                        ToolTip="Compare the columns with a given collation (fixes &quot;Cannot resolve the collation conflict&quot;)">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <TextBlock x:Name="Text" Text="{TemplateBinding Content}" Foreground="{DynamicResource Lean.MutedBrush}" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Lean.AccentBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.Resources>
+                </ItemsControl>
 
-            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                <Button Content="+ Column condition" Style="{StaticResource SmallButton}" Margin="0,0,8,0" Click="AddColumnCondition_Click" />
-                <Button Content="+ Value condition" Style="{StaticResource SmallButton}" Click="AddValueCondition_Click" />
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                    <Button Content="+ Column condition" Style="{StaticResource SmallButton}" Margin="0,0,8,0" Click="AddColumnCondition_Click" />
+                    <Button Content="+ Value condition" Style="{StaticResource SmallButton}" Click="AddValueCondition_Click" />
+                </StackPanel>
+                <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
+                           Text="Compare a column with a column of the other table, or with a value (e.g. EndDate = 9999-12-31). Values are quoted for you; start with = to type SQL." />
+
+                <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
+                <Border Padding="12,10" CornerRadius="8" BorderThickness="1"
+                        Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
+                    <TextBlock x:Name="Preview" FontFamily="{StaticResource CodeFont}" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock x:Name="ErrorText" Margin="0,10,0,0" Foreground="{DynamicResource Lean.ErrorBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
-            <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Lean.MutedBrush}" TextWrapping="Wrap"
-                       Text="Compare a column with a column of the other table, or with a value (e.g. EndDate = 9999-12-31). Values are quoted for you; start with = to type SQL." />
-
-            <TextBlock Text="Preview" Style="{StaticResource SectionLabel}" Margin="0,18,0,6" />
-            <Border Padding="12,10" CornerRadius="8" BorderThickness="1"
-                    Background="{DynamicResource Lean.AppBg}" BorderBrush="{DynamicResource Lean.LineBrush}">
-                <TextBlock x:Name="Preview" FontFamily="{StaticResource CodeFont}" FontSize="12.5" TextWrapping="Wrap" />
-            </Border>
-            <TextBlock x:Name="ErrorText" Margin="0,10,0,0" Foreground="{DynamicResource Lean.ErrorBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
-        </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

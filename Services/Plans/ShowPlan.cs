@@ -26,9 +26,10 @@ public static class ShowPlan
         if (root == null || root.Name.LocalName != "ShowPlanXML") return new List<PlanStatement>();
 
         var statements = new List<PlanStatement>();
-        foreach (var stmt in root.Descendants().Where(e => e.Name.LocalName == "StmtSimple"))
+        foreach (var stmt in root.Descendants().Where(e => e.Name.LocalName is "StmtSimple" or "StmtCond"))
         {
-            if (Child(stmt, "QueryPlan") is not { } plan) continue; // SET, DECLARE …: nothing to draw
+            // An estimated plan has the query of an IF or WHILE below its Condition.
+            if (Child(Child(stmt, "Condition") ?? stmt, "QueryPlan") is not { } plan) continue; // SET, DECLARE …: nothing to draw
             var relOp = Child(plan, "RelOp");
             var rootOp = relOp != null ? ReadOperator(relOp) : null;
             var actual = rootOp != null && rootOp.SelfAndDescendants().Any(o => o.ActualRows != null);

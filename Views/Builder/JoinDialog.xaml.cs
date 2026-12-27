@@ -20,6 +20,7 @@ public partial class JoinDialog : Window
     {
         InitializeComponent();
         Theme.Attach(this);
+        KeepOnScreen.Attach(this);
         VariableSuggest.SetQuery(this, query);
         _query = query;
         _join = join;

@@ -309,7 +309,7 @@ public sealed class QueryBlock
 
     public int ColumnCount => ResultColumns().Count;
 
-    /// <summary>The first letters of the words in the name (WEBSHOP_REQUISITION → wr, OrderLines → ol), made unique.</summary>
+    /// <summary>The first letters of the words in the name (WEB_ORDER → wo, OrderLines → ol), made unique.</summary>
     private string UniqueAlias(string sourceName)
     {
         var words = System.Text.RegularExpressions.Regex.Matches(sourceName, "[A-Z]?[a-z0-9]+|[A-Z0-9]+(?![a-z])")
