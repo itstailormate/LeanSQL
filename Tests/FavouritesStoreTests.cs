@@ -143,4 +143,19 @@ public sealed class FavouritesStoreTests : TempFolderTests
         Assert.Empty(Window().Items);
         Assert.Empty(Directory.GetFiles(Folder));
     }
+
+    /// <summary>The user took "Sales (prod)" as a pattern for a different server or login.</summary>
+    [Theory]
+    [InlineData("Sales (test)", "sqlserver02", "reader", "Sales (test)")]
+    [InlineData("Sales (prod)", "sqlserver02", "reader", "sqlserver02")]
+    [InlineData("Sales (prod)", "sqlserver01", "writer", "Sales (prod) (writer)")]
+    public void A_second_favourite_does_not_get_the_same_name(string name, string server, string user, string expected)
+    {
+        var changed = new ConnectionProfile { Name = name, Server = server, Auth = AuthKind.SqlLogin, UserName = user };
+        Assert.Equal(expected, changed.NameBeside(Favourite("Sales (prod)")));
+    }
+
+    [Fact]
+    public void A_second_favourite_with_the_Windows_login_has_that_in_its_name() =>
+        Assert.Equal("Sales (Windows)", new ConnectionProfile { Name = "Sales", Server = "sqlserver01" }.NameBeside(Favourite("Sales")));
 }

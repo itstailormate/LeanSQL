@@ -27,11 +27,11 @@
 <tr><td>Min, Max</td><td>Find values that are not possible, for example a date in the year 1900.</td></tr>
 </tbody></table></div>
 <p>To see the most frequent values, select a column and click <b>Show top 10 values</b>.</p>
-<div class="note caution"><b>Whole table</b><p>On a large table, this can take a long time and use the server. Start with the first 100,000 rows. You can cancel at any time.</p></div>
+<div class="note caution"><b>Whole table</b><p>On a large table, this can take a long time and use the server. Start with the first 100,000 rows. If the table has more than 1,000,000 rows, LeanSQL asks before it starts. You can cancel at any time.</p></div>
 
 <h2 id="table-limits">Limitations</h2>
 <ul>
 <li>LeanSQL reads the first rows as the table stores them. This is not a random sample. Their values can be different from the full table.</li>
-<li>Minimum, maximum and distinct values are not available for <code>text</code>, <code>ntext</code>, <code>image</code>, <code>xml</code>, <code>json</code>, <code>vector</code> and location types.</li>
+<li>Minimum, maximum and distinct values are not available for <code>(max)</code> columns, <code>text</code>, <code>ntext</code>, <code>image</code>, <code>xml</code>, <code>json</code>, <code>vector</code> and location types. For <code>(max)</code> columns, <b>Show top 10 values</b> is available.</li>
 </ul>
 </article>

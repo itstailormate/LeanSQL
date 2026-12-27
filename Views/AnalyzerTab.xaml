@@ -60,7 +60,7 @@
                     </ComboBox>
                     <Button x:Name="ProfileButton" Content="Profile columns" IsEnabled="False" Style="{StaticResource AccentToolButton}"
                             Margin="8,0,0,0" Click="Profile_Click"
-                            ToolTip="Null count, distinct values, min and max for every column, in one pass" />
+                            ToolTip="Null count, distinct values, min and max for every column" />
                 </StackPanel>
                 <TextBlock x:Name="ColumnsTitle" Text="Columns" Style="{StaticResource SectionTitle}" />
             </DockPanel>

@@ -15,6 +15,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     private CancellationTokenSource? _load;
     private CancellationTokenSource? _dataRead; // Profile columns, or the top values
     private IReadOnlyList<ColumnDetail> _columns = Array.Empty<ColumnDetail>();
+    private long _rows, _dataKb;
     private bool _loadedOnce;
 
     public ServerSession Session { get; }
@@ -81,6 +82,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
     private void Show(TableAnalysisResult a)
     {
         var o = a.Overview;
+        (_rows, _dataKb) = (o.Rows, o.DataKb);
         Cards.Children.Clear();
         AddCard("Rows", o.Rows.ToString("N0"));
         AddCard("Columns", a.Columns.Count.ToString("N0"));
@@ -154,6 +156,11 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             _dataRead?.Cancel();
             return;
         }
+        if (TableAnalysis.MustAsk(_rows, SampleRows) && !ThemedDialog.Confirm(Window.GetWindow(this), DialogKind.Question,
+                "Profile the whole table?",
+                $"{_schema}.{_table} has {_rows:N0} rows ({Size(_dataKb)}). Counting the distinct values of every column can take long, " +
+                "and can use a lot of tempdb on the server.", "Profile"))
+            return;
 
         var ct = Restart(ref _dataRead);
         var scope = ScopeText;
@@ -165,7 +172,7 @@ public partial class AnalyzerTab : UserControl, IDocumentTab
             var result = await TableAnalysis.ProfileAsync(Session, _database, _schema, _table, _columns, SampleRows, ct);
             ShowColumns(result.Columns);
             ProfileNote.Text = $"Profiled {result.RowsScanned:N0} rows ({scope}) in {clock.Elapsed.TotalSeconds:0.0} s. " +
-                               "Min, max and distinct aren't available for text, ntext, image, xml, json, vector and spatial types.";
+                               "Min, max and distinct aren't available for (max), text, ntext, image, xml, json, vector and spatial types.";
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {

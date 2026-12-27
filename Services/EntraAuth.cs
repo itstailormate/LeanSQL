@@ -38,7 +38,16 @@ public static class EntraAuth
         };
     }
 
-    private static InteractiveBrowserCredential CredentialFor(string loginHint)
+    /// <summary>
+    /// The server refused the account. The next sign-in opens the browser again, and the user can select a different account there. Open
+    /// connections keep their account.
+    /// </summary>
+    public static void Forget(string loginHint)
+    {
+        lock (Credentials) Credentials.Remove(loginHint.Trim());
+    }
+
+    internal static InteractiveBrowserCredential CredentialFor(string loginHint)
     {
         lock (Credentials)
         {

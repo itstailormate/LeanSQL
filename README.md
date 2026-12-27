@@ -4,7 +4,7 @@ A light Windows client for SQL Server and Azure SQL, and a modern take on SSMS. 
 
 **[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
 
-Current version: **1.19.30**
+Current version: **1.19.31**
 
 ## Features
 
@@ -56,6 +56,8 @@ Release build, one folder to copy anywhere:
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -o publish
 .\publish\LeanSQL.exe
 ```
+
+Before a release, update the SDK: the folder contains its .NET runtime, and Windows Update does not repair that copy. The version is in `publish\LeanSQL.runtimeconfig.json`.
 
 With `--self-contained false`, the folder is much smaller, but the PC then needs the .NET 10 Desktop Runtime.
 

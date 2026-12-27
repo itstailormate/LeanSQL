@@ -12,7 +12,7 @@
 <div class="scroll"><table><thead><tr><th>Type</th><th>Use</th></tr></thead><tbody>
 <tr><td><b>Windows</b></td><td>Your Windows account. No user name and password are necessary.</td></tr>
 <tr><td><b>SQL login</b></td><td>A user name and password of SQL Server.</td></tr>
-<tr><td><b>Entra MFA</b></td><td>A Microsoft Entra account. The sign-in opens in your web browser. You sign in one time for each account while LeanSQL is open.</td></tr>
+<tr><td><b>Entra MFA</b></td><td>A Microsoft Entra account. The sign-in opens in your web browser. You sign in one time for each account while LeanSQL is open. If the server refuses the account, the next try opens the browser again.</td></tr>
 <tr><td><b>Entra password</b></td><td>A Microsoft Entra account with a password, without a second sign-in step.</td></tr>
 </tbody></table></div>
 
@@ -32,7 +32,7 @@
 <ul>
 <li><b>Connect:</b> double-click the favourite, or click its <b>Connect</b> button.</li>
 <li><b>Save:</b> select <b>★ Add to favourites as</b>, type a name, then connect.</li>
-<li><b>Change:</b> click the favourite one time. Change the values, then connect.</li>
+<li><b>Change:</b> click the favourite one time. Change the values, then connect. If the server or the login is different, LeanSQL asks if you want to replace the favourite or add a new one.</li>
 <li><b>Start a new connection:</b> click <b>Clear</b>.</li>
 </ul>
 <p><b>Remember password</b> saves the password in Windows Credential Manager. Only your Windows account can read it. LeanSQL never writes a password to a file.</p>

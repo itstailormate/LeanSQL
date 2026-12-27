@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LeanSQL</RootNamespace>
     <AssemblyName>LeanSQL</AssemblyName>
-    <Version>1.19.30</Version>
+    <Version>1.19.31</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- Do not look inside Tests\ when you build the app. Its bin and obj folders contain thousands of files. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**</DefaultItemExcludes>

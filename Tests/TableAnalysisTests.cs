@@ -28,18 +28,53 @@ public class TableAnalysisTests
     [InlineData("vector", false)]
     public void Some_types_have_no_distinct_values(string type, bool comparable) => Assert.Equal(comparable, TableAnalysis.IsComparable(type));
 
+    private static ColumnDetail Column(string name, string type, string? baseType = null, bool max = false) =>
+        new(1, name, type, true, false, null, false, null, null) { BaseType = baseType ?? type, IsMax = max };
+
+    private static readonly ColumnDetail[] Columns = [Column("Id", "int"), Column("Valid]From", "datetime2(7)", "datetime2")];
+
+    /// <summary>With *, the hidden columns of a temporal table are not in the sample, and then the profile fails.</summary>
     [Fact]
-    public void A_sample_reads_the_rows_as_the_table_stores_them() =>
-        Assert.Equal("(SELECT TOP (@sample) * FROM [dbo].[Orders] WITH (INDEX(0))) AS s", TableAnalysis.Source("dbo", "Orders", 100_000, hint: true));
+    public void A_sample_reads_the_rows_as_the_table_stores_them_and_names_its_columns() =>
+        Assert.Equal("(SELECT TOP (@sample) [Id], [Valid]]From] FROM [dbo].[Orders] WITH (INDEX(0))) AS s",
+            TableAnalysis.Source("dbo", "Orders", Columns, 100_000, hint: true));
 
     [Fact]
     public void A_sample_without_the_hint() =>
-        Assert.Equal("(SELECT TOP (@sample) * FROM [dbo].[Orders]) AS s", TableAnalysis.Source("dbo", "Orders", 100_000, hint: false));
+        Assert.Equal("(SELECT TOP (@sample) [Id], [Valid]]From] FROM [dbo].[Orders]) AS s",
+            TableAnalysis.Source("dbo", "Orders", Columns, 100_000, hint: false));
+
+    [Fact]
+    public void A_type_of_the_user_over_bit_is_compared_as_a_number()
+    {
+        var sql = TableAnalysis.ProfileSql([Column("Active", "Flag", "bit")], "x");
+        Assert.Contains("COUNT_BIG(DISTINCT [Active])", sql);
+        Assert.Contains("MIN(CAST([Active] AS tinyint))", sql);
+    }
+
+    [Theory]
+    [InlineData("varchar(max)", "varchar", true, true)]
+    [InlineData("xml", "xml", true, false)]
+    [InlineData("Place", "clr", false, false)] // a type that is written in .NET
+    public void Some_columns_have_only_a_null_count(string type, string baseType, bool max, bool topValues)
+    {
+        var column = Column("Body", type, baseType, max);
+        Assert.Equal("SELECT COUNT_BIG(*),\nSUM(CAST(CASE WHEN [Body] IS NULL THEN 1 ELSE 0 END AS bigint))\nFROM x;",
+            TableAnalysis.ProfileSql([column], "x"));
+        Assert.Equal(topValues, column.Comparable);
+    }
+
+    [Theory]
+    [InlineData(1_000_001, null, true)]
+    [InlineData(1_000_000, null, false)]
+    [InlineData(50_000_000, 100_000, false)]
+    public void Only_a_full_profile_of_a_large_table_needs_a_question(long rows, int? sampleRows, bool ask) =>
+        Assert.Equal(ask, TableAnalysis.MustAsk(rows, sampleRows));
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void The_whole_table_has_no_hint(bool hint) => Assert.Equal("[dbo].[Orders] AS s", TableAnalysis.Source("dbo", "Orders", null, hint));
+    public void The_whole_table_has_no_hint(bool hint) => Assert.Equal("[dbo].[Orders] AS s", TableAnalysis.Source("dbo", "Orders", Columns, null, hint));
 
     [Fact]
     public async Task A_table_that_refuses_the_hint_is_read_without_it()

@@ -94,6 +94,15 @@ public sealed class ConnectionProfile
         Auth == other.Auth &&
         (Auth == AuthKind.Windows || string.Equals(UserName.Trim(), other.UserName.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The name for a second favourite that the user made from <paramref name="original"/>. If the user did not change the name, two
+    /// favourites would have the same one, and "Sales (prod)" would open the wrong server.
+    /// </summary>
+    public string NameBeside(ConnectionProfile original) =>
+        !string.Equals(DisplayName, original.DisplayName, StringComparison.OrdinalIgnoreCase) ? DisplayName
+        : NormalizeServer(Server) != NormalizeServer(original.Server) ? Server
+        : $"{DisplayName} ({(UserName.Length > 0 ? UserName : AuthLabel)})";
+
     internal static string NormalizeServer(string server)
     {
         var s = server.Trim().ToLowerInvariant();

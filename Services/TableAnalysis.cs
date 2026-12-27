@@ -11,8 +11,20 @@ public sealed record TableOverview(
 /// <summary>A column of the analyzed table. The profile fields stay null until "Profile columns" runs.</summary>
 public sealed record ColumnDetail(
     int Ordinal, string Name, string Type, bool Nullable, bool IsPrimaryKey, string? References,
-    bool IsIdentity, string? Default, string? Computed, bool Comparable)
+    bool IsIdentity, string? Default, string? Computed)
 {
+    /// <summary>The type without its length. For a type of the user (CREATE TYPE dbo.Flag FROM bit), it is the type behind it.</summary>
+    public required string BaseType { get; init; }
+
+    /// <summary>varchar(max) and the like: one value can have 2 GB.</summary>
+    public bool IsMax { get; init; }
+
+    /// <summary>SQL Server can group by the column. Thus, it has top values.</summary>
+    public bool Comparable => TableAnalysis.IsComparable(BaseType);
+
+    /// <summary>The profile has distinct, min and max. For a (max) column, SQL Server would copy all its texts to tempdb.</summary>
+    public bool HasRange => Comparable && !IsMax;
+
     public long? NullCount { get; init; }
     public double? NullPercent { get; init; }
     public long? DistinctCount { get; init; }
@@ -58,11 +70,19 @@ public static class TableAnalysis
 {
     // Types that you cannot compare, sort or group. These types get no distinct, min, max or top values.
     private static readonly HashSet<string> NotComparable = new(StringComparer.OrdinalIgnoreCase)
-        { "text", "ntext", "image", "xml", "json", "vector", "geography", "geometry", "hierarchyid" };
+        { "text", "ntext", "image", "xml", "json", "vector", "geography", "geometry", "hierarchyid", NetType };
+
+    /// <summary>A type of the user that is written in .NET. There is no type of SQL Server behind it.</summary>
+    private const string NetType = "clr";
 
     internal static bool IsComparable(string type) => !NotComparable.Contains(type);
 
     private const int MaxShownChars = 200;
+
+    private const long LargeTable = 1_000_000;
+
+    /// <summary>The app asks before it profiles all rows of a large table: SQL Server sorts the values of each column in tempdb.</summary>
+    internal static bool MustAsk(long rows, int? sampleRows) => sampleRows == null && rows > LargeTable;
 
     /// <summary>
     /// The facts from the catalog. It must also run on SQL Server 2014: no STRING_AGG, and no columns that came later. A server that does
@@ -91,7 +111,8 @@ public static class TableAnalysis
                (SELECT TOP (1) OBJECT_SCHEMA_NAME(f.referenced_object_id) + '.' + OBJECT_NAME(f.referenced_object_id)
                                + '.' + COL_NAME(f.referenced_object_id, f.referenced_column_id)
                 FROM sys.foreign_key_columns f
-                WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
+                WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id),
+               CASE WHEN ty.is_user_defined = 1 THEN TYPE_NAME(ty.system_type_id) ELSE ty.name END
         FROM sys.columns c
         JOIN sys.types ty ON ty.user_type_id = c.user_type_id
         LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
@@ -167,8 +188,11 @@ public static class TableAnalysis
                 References: r.IsDBNull(11) ? null : r.GetString(11),
                 IsIdentity: r.GetBoolean(7),
                 Default: r.IsDBNull(8) ? null : r.GetString(8),
-                Computed: r.IsDBNull(9) ? null : r.GetString(9),
-                Comparable: IsComparable(typeName)));
+                Computed: r.IsDBNull(9) ? null : r.GetString(9))
+            {
+                BaseType = r.IsDBNull(12) ? NetType : r.GetString(12),
+                IsMax = r.GetInt16(3) == -1
+            });
         }
 
         await r.NextResultAsync(ct);
@@ -197,30 +221,15 @@ public static class TableAnalysis
     }
 
     /// <summary>
-    /// The null count, distinct count, min and max for each column, in one pass over the data.
+    /// The null count, distinct count, min and max for each column.
     /// <paramref name="sampleRows"/> limits the scan to the first N rows as stored (fast). If null, the scan reads the full table.
     /// </summary>
     public static async Task<ProfileResult> ProfileAsync(ServerSession session, string database, string schema, string table,
         IReadOnlyList<ColumnDetail> columns, int? sampleRows, CancellationToken ct)
     {
-        var parts = new List<string> { "COUNT_BIG(*)" };
-        foreach (var c in columns)
-        {
-            var col = Metadata.Quote(c.Name);
-            parts.Add($"SUM(CAST(CASE WHEN {col} IS NULL THEN 1 ELSE 0 END AS bigint))");
-            if (c.Comparable)
-            {
-                // MIN and MAX do not accept bit. Compare it as a number.
-                var comparable = c.Type == "bit" ? $"CAST({col} AS tinyint)" : col;
-                parts.Add($"COUNT_BIG(DISTINCT {col})");
-                parts.Add($"MIN({comparable})");
-                parts.Add($"MAX({comparable})");
-            }
-        }
-
         await using var conn = session.CreateConnection(database);
         await conn.OpenAsync(ct);
-        await using var r = await ReadAsync(conn, sampleRows, source => $"SELECT {string.Join(",\n", parts)}\nFROM {source};", schema, table, ct);
+        await using var r = await ReadAsync(conn, sampleRows, source => ProfileSql(columns, source), schema, table, columns, ct);
         await r.ReadAsync(ct);
 
         var rows = r.GetInt64(0);
@@ -231,7 +240,7 @@ public static class TableAnalysis
             var nulls = r.IsDBNull(i) ? 0 : r.GetInt64(i); // NULL only if the table is empty
             i++;
             var p = c with { NullCount = nulls, NullPercent = rows == 0 ? 0 : 100.0 * nulls / rows };
-            if (c.Comparable)
+            if (c.HasRange)
             {
                 p = p with
                 {
@@ -246,6 +255,22 @@ public static class TableAnalysis
         return new ProfileResult(rows, profiled);
     }
 
+    internal static string ProfileSql(IReadOnlyList<ColumnDetail> columns, string source)
+    {
+        var parts = new List<string> { "COUNT_BIG(*)" };
+        foreach (var c in columns)
+        {
+            var col = Metadata.Quote(c.Name);
+            parts.Add($"SUM(CAST(CASE WHEN {col} IS NULL THEN 1 ELSE 0 END AS bigint))");
+            if (!c.HasRange) continue;
+            var comparable = c.BaseType == "bit" ? $"CAST({col} AS tinyint)" : col; // MIN and MAX do not accept bit
+            parts.Add($"COUNT_BIG(DISTINCT {col})");
+            parts.Add($"MIN({comparable})");
+            parts.Add($"MAX({comparable})");
+        }
+        return $"SELECT {string.Join(",\n", parts)}\nFROM {source};";
+    }
+
     /// <summary>The most frequent values of one column (the sample rule is the same as for profiling).</summary>
     public static async Task<IReadOnlyList<TopValue>> TopValuesAsync(ServerSession session, string database, string schema, string table,
         ColumnDetail column, int? sampleRows, int top, CancellationToken ct)
@@ -258,7 +283,7 @@ public static class TableAnalysis
             FROM {source}
             GROUP BY {col}
             ORDER BY n DESC;
-            """, schema, table, ct);
+            """, schema, table, [column], ct);
 
         var values = new List<TopValue>();
         while (await r.ReadAsync(ct))
@@ -272,21 +297,24 @@ public static class TableAnalysis
 
     /// <summary>Runs a query on the table or on its sample. <paramref name="sql"/> gets the FROM clause.</summary>
     private static Task<SqlDataReader> ReadAsync(SqlConnection conn, int? sampleRows, Func<string, string> sql, string schema, string table,
-        CancellationToken ct) => WithHintAsync(sampleRows, async hint =>
+        IReadOnlyList<ColumnDetail> columns, CancellationToken ct) => WithHintAsync(sampleRows, async hint =>
     {
-        var cmd = new SqlCommand(sql(Source(schema, table, sampleRows, hint)), conn) { CommandTimeout = 0 }; // the open reader still uses it
+        var cmd = new SqlCommand(sql(Source(schema, table, columns, sampleRows, hint)), conn) { CommandTimeout = 0 }; // the open reader still uses it
         if (sampleRows is { } n) cmd.Parameters.AddWithValue("@sample", n);
         return await cmd.ExecuteReaderAsync(ct);
     }, canRetry: () => !ct.IsCancellationRequested && conn.State == ConnectionState.Open);
 
     /// <summary>
     /// The FROM clause: the table, or its first @sample rows as stored. Without the hint, SQL Server can read an index on the column. That
-    /// index is sorted, and then the sample has only the lowest values. INDEX(0) is a scan of the table itself.
+    /// index is sorted, and then the sample has only the lowest values. INDEX(0) is a scan of the table itself. The sample names its columns,
+    /// because * leaves out the hidden columns of a temporal table.
     /// </summary>
-    internal static string Source(string schema, string table, int? sampleRows, bool hint)
+    internal static string Source(string schema, string table, IReadOnlyList<ColumnDetail> columns, int? sampleRows, bool hint)
     {
         var name = Metadata.Quote(schema) + "." + Metadata.Quote(table);
-        return sampleRows == null ? $"{name} AS s" : $"(SELECT TOP (@sample) * FROM {name}{(hint ? " WITH (INDEX(0))" : "")}) AS s";
+        if (sampleRows == null) return $"{name} AS s";
+        var names = string.Join(", ", columns.Select(c => Metadata.Quote(c.Name)));
+        return $"(SELECT TOP (@sample) {names} FROM {name}{(hint ? " WITH (INDEX(0))" : "")}) AS s";
     }
 
     /// <summary>Reads a sample with the hint. Some tables refuse it, for example memory-optimized tables: then one more try without it.</summary>

@@ -6,6 +6,7 @@ using System.Windows.Input;
 using LeanSQL.Models;
 using LeanSQL.Services;
 using LeanSQL.Services.Organizer;
+using Microsoft.Data.SqlClient;
 
 namespace LeanSQL.Views;
 
@@ -13,6 +14,7 @@ public partial class ConnectWindow : Window
 {
     private readonly FavouritesStore _store;
     private Guid? _editingId;          // set if the form contains a favourite
+    private ConnectionProfile? _replacement; // the user agreed that it replaces the favourite in the form
     private CancellationTokenSource? _cts;
     private string _typedUser = "";
 
@@ -195,6 +197,7 @@ public partial class ConnectWindow : Window
     private void LoadIntoForm(ConnectionProfile p, bool keepError = false)
     {
         _editingId = p.Id;
+        _replacement = null;
         FormTitle.Text = $"Editing favourite: {p.DisplayName}";
         ServerBox.Text = p.Server;
         _typedUser = p.UserName;
@@ -260,8 +263,37 @@ public partial class ConnectWindow : Window
         if (p.Server.Length == 0) { ShowError("Enter a server name."); ServerBox.Focus(); return; }
         if (p.NeedsPassword && p.UserName.Length == 0) { ShowError("Enter a username."); UserBox.Focus(); return; }
 
-        await TryConnectAsync(p, p.NeedsPassword ? PasswordBox.Password : null, AddFavouriteBox.IsChecked == true);
+        var save = AddFavouriteBox.IsChecked == true;
+        if (save && !ConfirmReplace(p)) return;
+        await TryConnectAsync(p, p.NeedsPassword ? PasswordBox.Password : null, save);
     }
+
+    /// <summary>
+    /// The form has a favourite, but the server or the login is different now. The user possibly used it only as a pattern, thus the app asks
+    /// before it replaces the favourite and its password. "Add new" gives <paramref name="p"/> its own id and name.
+    /// </summary>
+    /// <returns>False if the user cancelled.</returns>
+    private bool ConfirmReplace(ConnectionProfile p)
+    {
+        if (_store.Items.FirstOrDefault(f => f.Id == p.Id) is not { } favourite || favourite.SameConnectionAs(p)) return true;
+        if (_replacement?.SameConnectionAs(p) == true) return true; // the connection failed after the first answer
+
+        var name = p.NameBeside(favourite);
+        var answer = ThemedDialog.Ask(this, DialogKind.Question, $"Replace the favourite “{favourite.DisplayName}”?",
+            $"Now: {favourite.Description}\nNew: {p.Description}\n\n“Add new” keeps it, and adds “{name}”.", "Add new", "Replace");
+        if (answer == DialogChoice.Secondary) _replacement = p;
+        if (answer == DialogChoice.Primary)
+        {
+            _editingId = p.Id = Guid.NewGuid();
+            p.Name = name;
+            FavNameBox.Text = name == p.Server ? "" : name; // empty: the name follows the server, also if the user corrects it
+            FormTitle.Text = "New connection";
+            FavouritesList.SelectedItem = null;
+        }
+        return answer != DialogChoice.Cancel;
+    }
+
+    private const int LoginFailed = 18456;
 
     private async Task<bool> TryConnectAsync(ConnectionProfile p, string? password, bool saveFavourite)
     {
@@ -296,6 +328,7 @@ public partial class ConnectWindow : Window
         catch (Exception ex)
         {
             var cancelled = _cts.IsCancellationRequested;
+            if (p.Auth == AuthKind.EntraMfa && ex is SqlException { Number: LoginFailed }) EntraAuth.Forget(p.UserName);
             EndBusy();
             ShowError(cancelled ? "Connection cancelled." : ex.Message);
             return false;

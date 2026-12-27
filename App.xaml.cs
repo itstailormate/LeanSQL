@@ -49,7 +49,12 @@ public partial class App : Application
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Keep the app open if an unexpected error occurs. This keeps the unsaved queries of the user.
-        ThemedDialog.Notify(null, DialogKind.Error, "Something went wrong", e.Exception.Message);
         e.Handled = true;
+        if (_showsError) return; // an error that repeats would open one dialog on the other
+        _showsError = true;
+        try { ThemedDialog.Notify(null, DialogKind.Error, "Something went wrong", e.Exception.Message); }
+        finally { _showsError = false; }
     }
+
+    private static bool _showsError;
 }
