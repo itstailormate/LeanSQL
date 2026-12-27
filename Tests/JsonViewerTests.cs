@@ -31,6 +31,34 @@ public class JsonViewerTests
         Assert.True(doc.RootElement.TryGetProperty("a", out _));
     }
 
+    /// <summary>JavaScript writes half an emoji as an escape, for example after it cut a text. SQL Server accepts such JSON.</summary>
+    [Theory]
+    [InlineData("""{"a":"ok \ud83d"}""", "ok \ufffd")]
+    [InlineData("""{"a":"\uDE00 ok"}""", "\ufffd ok")]
+    [InlineData("""{"a":"\ud83d\ud83d\ude00"}""", "\ufffd\ud83d\ude00")]
+    [InlineData("""{"a":"C:\\ud83d"}""", "C:\\ud83d")]
+    [InlineData("""{"a":"\ud83d\ude00"}""", "\ud83d\ude00")]
+    public void Half_an_emoji_in_json_shows_as_an_unknown_character(string json, string value)
+    {
+        using var doc = JsonText.Parse(json, out var forSqlServer);
+        Assert.True(forSqlServer);
+        Assert.Equal(value, doc.RootElement.GetProperty("a").GetString());
+        Assert.True(ResultGrid.LooksLikeJson(json));
+    }
+
+    [Fact]
+    public void Half_an_emoji_in_a_key_or_in_inner_json_does_not_stop_the_viewer()
+    {
+        using var doc = JsonText.Parse("""{"k\ud83d":"{\"b\":\"\\ud83d\"}"}""", out _);
+        var root = JsonNode.Root(doc.RootElement, _ => { });
+        var inner = root.Children.Single();
+        inner.ParseInner();
+        Assert.Equal("k\ufffd", inner.Name);
+        Assert.Equal("\"\ufffd\"", inner.Children[0].Children[0].ValueText);
+        Assert.Contains("k", root.ToJson(indented: true));
+        Assert.Equal(2, root.Find("\ufffd").Count());
+    }
+
     [Fact]
     public void A_text_that_is_not_json_still_fails() => Assert.ThrowsAny<JsonException>(() => JsonText.Parse("{\"a\":", out _));
 

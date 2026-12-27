@@ -30,6 +30,9 @@
 <h2 id="results-export">Export</h2>
 <p>Click <b>Export CSV</b>. The file contains <b>all rows</b> of the result, also the rows that the grid does not show. The button is available when all rows have arrived.</p>
 <p>If a result is not complete, for example after <b>Cancel</b>, LeanSQL asks before it exports or copies the full result.</p>
+<h3 id="results-csv-excel">A CSV file in Excel</h3>
+<p>When you double-click a CSV file, Excel uses the list separator of Windows. If your Windows uses a decimal comma, for example with Hungarian settings, this separator is a semicolon, and a file with commas opens in one column. You can select a comma, a semicolon or a tab in <a href="#settings">Settings</a> › <b>Query</b> › <b>Separator in CSV files</b>. A double-click does not split a file with tabs: in Excel, click <b>Data › From Text/CSV</b>.</p>
+<div class="note caution"><b>Excel can change numbers into dates</b><p>LeanSQL writes numbers with a decimal point. If your Windows uses a decimal comma, Excel can read <code>5.2</code> as a date. Then open the file with <b>Data › From Text/CSV</b>, and select <b>Do not detect data types</b>.</p></div>
 
 <h2 id="results-limit">The row limit of the grid</h2>
 <p>The grid shows the first 100,000 rows of each result. The title of the tab then shows, for example, “100,000 of 1,284,113”. LeanSQL keeps the other rows in a temporary file for the export. You can change the limit in <a href="#settings">Settings</a>.</p>
@@ -49,6 +52,7 @@
 <div class="scroll"><table><thead><tr><th>Problem</th><th>Cause and solution</th></tr></thead><tbody>
 <tr><td>A result is slow, but the server is fast</td><td>The query returns much data. Select only the columns that you need. Large text columns use the most time.</td></tr>
 <tr><td>Export CSV is not available</td><td>Rows still arrive. Wait until the query ends.</td></tr>
+<tr><td>Excel shows all columns of a CSV file in one column</td><td>Excel expects a different separator. See <a href="#results-csv-excel">A CSV file in Excel</a>.</td></tr>
 <tr><td>“This result has … rows, more than an Excel sheet holds”</td><td>The clipboard has a limit of 1,048,575 rows. Use <b>Export CSV</b>.</td></tr>
 <tr><td>A location column shows characters such as <code>0xE610…</code></td><td>LeanSQL shows <code>geography</code>, <code>geometry</code> and <code>hierarchyid</code> as raw data. Use <code>Column.ToString()</code> in the query.</td></tr>
 </tbody></table></div>

@@ -61,7 +61,7 @@ public class AnalysisExportTests
             T(2, "zzz", "WEB_A", rows: 3, C(1, "Name", "nvarchar", 100, nullable: true)),
             T(3, "dbo", "Order", rows: 0, C(1, "x", "varchar", -1)),
         ]);
-        var lines = Write(w => AnalysisExport.ColumnRows(w, p)).TrimEnd('\n').Split('\n');
+        var lines = Write(w => AnalysisExport.ColumnRows(w, p, ',')).TrimEnd('\n').Split('\n');
         Assert.Equal("table_schema,table_name,app_prefix,ordinal_position,column_name,data_type,max_length,is_nullable," +
                      "in_pk_or_unique_index,row_count", lines[0]);
         Assert.Equal(new[]
@@ -78,7 +78,7 @@ public class AnalysisExportTests
     {
         var p = P([T(1, "dbo", "A", rows: 4, C(1, "a")), T(2, "dbo", "B", rows: 0, C(1, "b", key: true))]);
         var lines = new[] { OverviewStats.Line(p.Table(2)!, GroupBy.Schema), OverviewStats.Line(p.Table(1)!, GroupBy.Schema) };
-        var text = Write(w => AnalysisExport.TableSummary(w, lines)).TrimEnd('\n').Split('\n');
+        var text = Write(w => AnalysisExport.TableSummary(w, lines, ',')).TrimEnd('\n').Split('\n');
         Assert.Equal("table,group,rows,columns,declared_width_bytes,max_columns,used_kb,reserved_kb,kb_per_row,has_key", text[0]);
         Assert.StartsWith("dbo.B,dbo,0,", text[1]);
         Assert.EndsWith(",,1", text[1]);
@@ -92,7 +92,7 @@ public class AnalysisExportTests
             [T(1, "dbo", "Customer", 0, C(1, "CustomerId", key: true)), T(2, "shop", "Parcel", 0, C(1, "ParcelId", key: true), C(2, "CustomerId"), C(3, "Other"))],
             [new AnalysedForeignKey("FK_Parcel_Customer", 2, 1, [(2, 1)], false, false, false, false)]);
         var guessed = new[] { new GuessedLink(2, 3, 1, 1, 80, "why") };
-        var lines = Write(w => AnalysisExport.Relationships(w, p, guessed)).TrimEnd('\n').Split('\n');
+        var lines = Write(w => AnalysisExport.Relationships(w, p, guessed, ',')).TrimEnd('\n').Split('\n');
         Assert.Equal("child_table,child_columns,parent_table,parent_columns,name,flags,guessed_score", lines[0]);
         Assert.Equal("shop.Parcel,CustomerId,dbo.Customer,CustomerId,FK_Parcel_Customer,no index,", lines[1]);
         Assert.Equal("shop.Parcel,Other,dbo.Customer,CustomerId,,guessed,80", lines[2]);

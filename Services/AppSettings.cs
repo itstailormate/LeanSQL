@@ -16,6 +16,7 @@ public sealed class AppSettings
     private int _rowLimit = DefaultRowLimit;
     private int _defaultTop = 100;
     private int _historyRuns = DefaultHistoryRuns;
+    private char _csvSeparator = ',';
 
     public ThemeKind Theme { get; set; } = ThemeKind.Dark;
 
@@ -27,6 +28,13 @@ public sealed class AppSettings
     {
         get => _rowLimit;
         set => _rowLimit = Math.Clamp(value, MinRowLimit, MaxRowLimit);
+    }
+
+    /// <summary>All CSV files: a comma, a semicolon or a tab. Excel expects a semicolon if the decimal separator of Windows is a comma.</summary>
+    public char CsvSeparator
+    {
+        get => _csvSeparator;
+        set => _csvSeparator = value is ';' or '\t' ? value : ',';
     }
 
     /// <summary>Visual Query: the number that the TOP box starts with. A new query does not use TOP until the user ticks it.</summary>

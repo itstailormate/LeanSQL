@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LeanSQL.Services;
 
 namespace LeanSQL.Builder.JsonWriter;
 
@@ -30,7 +31,7 @@ internal sealed record JsonRows(IReadOnlyList<JsonElement> Roots, bool HasBadJso
     {
         try
         {
-            var root = JsonDocument.Parse(text).RootElement;
+            var root = CellJson.Parse(text).RootElement;
             return root.ValueKind is JsonValueKind.Object or JsonValueKind.Array ? root : null;
         }
         catch (JsonException)

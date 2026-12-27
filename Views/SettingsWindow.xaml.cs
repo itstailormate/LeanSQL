@@ -48,6 +48,13 @@ public partial class SettingsWindow : Window
             new { Mode = NotifyMode.Never, Text = "Never" }
         };
         NotifyBox.SelectedValue = App.Settings.NotifyWhenDone;
+        CsvSeparatorBox.ItemsSource = new[]
+        {
+            new { Value = ',', Text = "Comma" },
+            new { Value = ';', Text = "Semicolon" },
+            new { Value = '\t', Text = "Tab" }
+        };
+        CsvSeparatorBox.SelectedValue = App.Settings.CsvSeparator;
         _shortcuts = KeyBindings.All.ToDictionary(c => c.Command, c => KeyBindings.For(c.Command).ToList());
         BuildShortcutRows();
     }
@@ -152,6 +159,7 @@ public partial class SettingsWindow : Window
         if (AskToDeleteRuns() is not { } deleteRuns) return;
 
         App.Settings.MaxRowsPerResult = n;
+        if (CsvSeparatorBox.SelectedValue is char separator) App.Settings.CsvSeparator = separator;
         App.Settings.DefaultTop = top;
         App.Settings.KeepHistory = HistoryBox.IsChecked == true;
         if (HistoryRuns is { } runs) App.Settings.HistoryRuns = runs;

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using LeanSQL.Services;
 
 namespace LeanSQL.Views.Json;
 
@@ -16,14 +17,14 @@ internal static class JsonText
     {
         try
         {
-            var document = JsonDocument.Parse(text);
+            var document = CellJson.Parse(text);
             forSqlServer = true;
             return document;
         }
         catch (JsonException)
         {
             forSqlServer = false;
-            return JsonDocument.Parse(text, Tolerant);
+            return CellJson.Parse(text, Tolerant);
         }
     }
 

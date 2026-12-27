@@ -46,6 +46,19 @@ public sealed class AppSettingsTests : TempFolderTests
         Assert.Equal(text, File.ReadAllText(FilePath + ".bad"));
     }
 
+    [Theory]
+    [InlineData(',', ',')]
+    [InlineData(';', ';')]
+    [InlineData('\t', '\t')]
+    [InlineData('"', ',')]
+    public void The_separator_of_a_csv_comes_back_after_a_save(char separator, char expected)
+    {
+        var settings = AppSettings.Load(Folder);
+        settings.CsvSeparator = separator;
+        settings.Save();
+        Assert.Equal(expected, AppSettings.Load(Folder).CsvSeparator);
+    }
+
     [Fact]
     public void After_a_damaged_file_the_settings_save_again()
     {

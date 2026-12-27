@@ -40,17 +40,17 @@ public static class ResultText
         : null;
 
     /// <summary>All rows of a result set (memory and disk) as RFC 4180 CSV. NULL becomes an empty field.</summary>
-    public static void WriteCsv(TextWriter writer, ResultSet rs) => WriteCsv(writer, rs.Columns, rs.AllRows());
+    public static void WriteCsv(TextWriter writer, ResultSet rs, char separator) => WriteCsv(writer, rs.Columns, rs.AllRows(), separator);
 
     /// <summary>The header and the rows as RFC 4180 CSV. NULL becomes an empty field. Result sets and analysis exports use this.</summary>
-    public static void WriteCsv(TextWriter writer, IReadOnlyList<string> headers, IEnumerable<string?[]> rows)
+    public static void WriteCsv(TextWriter writer, IReadOnlyList<string> headers, IEnumerable<string?[]> rows, char separator)
     {
-        writer.WriteLine(string.Join(',', headers.Select(Csv)));
-        foreach (var row in rows)
-            writer.WriteLine(string.Join(',', row.Select(v => v == null ? "" : Csv(v))));
-    }
+        string Csv(string value) => value.Contains(separator) || value.AsSpan().IndexOfAny("\"\r\n") >= 0 ? Quoted(value) : value;
 
-    private static string Csv(string value) => value.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? Quoted(value) : value;
+        writer.WriteLine(string.Join(separator, headers.Select(Csv)));
+        foreach (var row in rows)
+            writer.WriteLine(string.Join(separator, row.Select(v => v == null ? "" : Csv(v))));
+    }
 
     /// <summary>In text from the clipboard, Excel reads a quote only at the start of a value as the start of a quoted value.</summary>
     private static string Tsv(string value) => value.StartsWith('"') || value.AsSpan().IndexOfAny("\t\r\n") >= 0 ? Quoted(value) : value;

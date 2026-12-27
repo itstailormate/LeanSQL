@@ -143,7 +143,7 @@ internal sealed class SchemaMapView : Grid
         {
             if (_host.Picture is { } p)
                 FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} relationships.csv",
-                    w => AnalysisExport.Relationships(w, p, _side.GuessLinks ? GuessesFor(p).Value : null));
+                    (w, separator) => AnalysisExport.Relationships(w, p, _side.GuessLinks ? GuessesFor(p).Value : null, separator));
         }),
     ];
 

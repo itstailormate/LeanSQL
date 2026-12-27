@@ -48,8 +48,19 @@ public class ResultTextTests
     public void Csv_puts_commas_quotes_and_line_breaks_in_quotes()
     {
         using var w = new StringWriter { NewLine = "\n" };
-        ResultText.WriteCsv(w, ["a,b", "c"], [new string?[] { "x\"y", "line1\nline2" }, new string?[] { null, "plain" }]);
+        ResultText.WriteCsv(w, ["a,b", "c"], [new string?[] { "x\"y", "line1\nline2" }, new string?[] { null, "plain" }], ',');
         Assert.Equal("\"a,b\",c\n\"x\"\"y\",\"line1\nline2\"\n,plain\n", w.ToString());
+    }
+
+    [Theory]
+    [InlineData(',', "a;b,\"c,d\",e\tf\n")]
+    [InlineData(';', "\"a;b\";c,d;e\tf\n")]
+    [InlineData('\t', "a;b\tc,d\t\"e\tf\"\n")]
+    public void Csv_puts_a_value_with_the_separator_in_quotes(char separator, string line)
+    {
+        using var w = new StringWriter { NewLine = "\n" };
+        ResultText.WriteCsv(w, ["a;b", "c,d", "e\tf"], [], separator);
+        Assert.Equal(line, w.ToString());
     }
 
     [Fact]

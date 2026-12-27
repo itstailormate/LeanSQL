@@ -199,7 +199,7 @@ public sealed class ResultGrid : DataGrid
         if (ResultSet.IsPreview(value)) return true;
         try
         {
-            using var _ = System.Text.Json.JsonDocument.Parse(value);
+            using var _ = CellJson.Parse(value);
             return true;
         }
         catch (System.Text.Json.JsonException)
@@ -282,9 +282,8 @@ public sealed class ResultGrid : DataGrid
                 return;
             }
             if (!PrepareAllRows("Copy")) return;
-            Mouse.OverrideCursor = Cursors.Wait;
-            try { text = ResultText.ToTsv(Result, Result.AllRows(), Enumerable.Range(0, Result.Columns.Length).ToList(), includeHeaders); }
-            finally { Mouse.OverrideCursor = null; }
+            text = WithWaitCursor(() =>
+                ResultText.ToTsv(Result, Result.AllRows(), Enumerable.Range(0, Result.Columns.Length).ToList(), includeHeaders));
         }
         else if (SelectedCells.Count == 1 && !includeHeaders)
         {
@@ -293,16 +292,45 @@ public sealed class ResultGrid : DataGrid
         }
         else
         {
-            var columns = SelectedCells.Select(c => c.Column).Distinct().OrderBy(c => c.DisplayIndex)
-                                       .Select(c => Columns.IndexOf(c)).ToList();
-            var cells = SelectedCells.Select(c => (c.Item, Columns.IndexOf(c.Column))).ToHashSet();
-            var selectedRows = new HashSet<object>(SelectedCells.Select(c => c.Item), ReferenceEqualityComparer.Instance);
-            var indexes = Enumerable.Range(0, Result.Rows.Count).Where(i => selectedRows.Contains(Result.Rows[i])).ToList();
-            text = ResultText.ToTsv(Result, indexes.Select(Result.FullRow), columns, includeHeaders,
-                (position, column) => cells.Contains((Result.Rows[indexes[position]], column)));
+            text = WithWaitCursor(() => SelectedText(includeHeaders));
         }
 
         ClipboardText.Copy(text);
+    }
+
+    /// <summary>
+    /// If a screen reader or a different automation program listens, WPF reports each cell to it. For Ctrl+A in a large result, the window
+    /// stops for more than a minute. Thus, the grid does not report a large change.
+    /// </summary>
+    protected override void OnSelectedCellsChanged(SelectedCellsChangedEventArgs e)
+    {
+        if (e.AddedCells.Count + e.RemovedCells.Count <= 1_000) base.OnSelectedCellsChanged(e);
+    }
+
+    private static string WithWaitCursor(Func<string> write)
+    {
+        Mouse.OverrideCursor = Cursors.Wait;
+        try { return write(); }
+        finally { Mouse.OverrideCursor = null; }
+    }
+
+    /// <summary>The selection can have millions of cells. Thus, this goes through it one time.</summary>
+    private string SelectedText(bool includeHeaders)
+    {
+        var indexOf = Columns.Select((column, i) => (column, i)).ToDictionary(c => c.column, c => c.i);
+        var usedColumns = new HashSet<DataGridColumn>();
+        var cells = new Dictionary<object, bool[]>(ReferenceEqualityComparer.Instance);
+        foreach (var cell in SelectedCells)
+        {
+            if (!cells.TryGetValue(cell.Item, out var selected)) cells.Add(cell.Item, selected = new bool[Columns.Count]);
+            selected[indexOf[cell.Column]] = true;
+            usedColumns.Add(cell.Column);
+        }
+
+        var columns = usedColumns.OrderBy(c => c.DisplayIndex).Select(c => indexOf[c]).ToList();
+        var rows = Enumerable.Range(0, Result.Rows.Count).Where(i => cells.ContainsKey(Result.Rows[i])).ToList();
+        return ResultText.ToTsv(Result, rows.Select(Result.FullRow), columns, includeHeaders,
+            (position, column) => cells[Result.Rows[rows[position]]][column]);
     }
 
     /// <summary>Call this after rows are published. It makes the row-number column wider when the count gets one more digit.</summary>

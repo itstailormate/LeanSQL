@@ -136,7 +136,7 @@ public sealed class JsonNode : INotifyPropertyChanged
     {
         var text = _element.GetString();
         if (text == null || text.TrimStart() is not ['{' or '[', ..]) return null;
-        try { return JsonDocument.Parse(text); }
+        try { return CellJson.Parse(text); }
         catch (JsonException) { return null; }
     }
 

@@ -5,7 +5,7 @@ namespace LeanSQL.Services.Analysis;
 
 /// <summary>
 /// The CSV exports of the database analysis window, through
-/// <see cref="ResultText.WriteCsv(TextWriter, IReadOnlyList{string}, IEnumerable{string?[]})"/>.
+/// <see cref="ResultText.WriteCsv(TextWriter, IReadOnlyList{string}, IEnumerable{string?[]}, char)"/>.
 /// </summary>
 public static class AnalysisExport
 {
@@ -16,7 +16,7 @@ public static class AnalysisExport
     private static string B(bool v) => v ? "1" : "0";
 
     /// <summary>One row for each column. The columns and their sequence are the same as in the column query (CatalogSql.OpenQuery).</summary>
-    public static void ColumnRows(TextWriter w, DatabasePicture p)
+    public static void ColumnRows(TextWriter w, DatabasePicture p, char separator)
     {
         string[] headers = ["table_schema", "table_name", "app_prefix", "ordinal_position", "column_name", "data_type", "max_length",
             "is_nullable", "in_pk_or_unique_index", "row_count"];
@@ -26,11 +26,11 @@ public static class AnalysisExport
             {
                 t.Schema, t.Name, t.Prefix, N(c.Ordinal), c.Name, c.DataType, N(c.MaxLength), B(c.Nullable), B(c.InKey), N(t.Rows),
             }));
-        ResultText.WriteCsv(w, headers, rows);
+        ResultText.WriteCsv(w, headers, rows, separator);
     }
 
     /// <summary>The tables list of the Overview, in the given sequence (as filtered and sorted on the screen).</summary>
-    public static void TableSummary(TextWriter w, IReadOnlyList<TableLine> lines)
+    public static void TableSummary(TextWriter w, IReadOnlyList<TableLine> lines, char separator)
     {
         string[] headers = ["table", "group", "rows", "columns", "declared_width_bytes", "max_columns", "used_kb", "reserved_kb",
             "kb_per_row", "has_key"];
@@ -38,11 +38,11 @@ public static class AnalysisExport
         {
             l.Table.FullName, l.Group, N(l.Table.Rows), N(l.Columns), N(l.Width), N(l.MaxColumns), N(l.Table.UsedKb),
             N(l.Table.ReservedKb), l.KbPerRow?.ToString("0.###", Inv), B(l.Table.HasKey),
-        }));
+        }), separator);
     }
 
     /// <summary>Real foreign keys (by child table, then by name). If guessing is on, the guessed links with their score follow.</summary>
-    public static void Relationships(TextWriter w, DatabasePicture p, IReadOnlyList<GuessedLink>? guessed)
+    public static void Relationships(TextWriter w, DatabasePicture p, IReadOnlyList<GuessedLink>? guessed, char separator)
     {
         string[] headers = ["child_table", "child_columns", "parent_table", "parent_columns", "name", "flags", "guessed_score"];
         string Name(int id) => p.Table(id)?.FullName ?? $"#{id}";
@@ -65,6 +65,6 @@ public static class AnalysisExport
                 null, "guessed", N(g.Score),
             });
 
-        ResultText.WriteCsv(w, headers, real.Concat(guesses));
+        ResultText.WriteCsv(w, headers, real.Concat(guesses), separator);
     }
 }

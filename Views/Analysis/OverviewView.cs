@@ -141,12 +141,12 @@ internal sealed class OverviewView : Grid
     [
         ("Column rows (one row per column, all tables)…", () =>
         {
-            if (_host.Picture is { } p) FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} columns.csv", w => AnalysisExport.ColumnRows(w, p));
+            if (_host.Picture is { } p) FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} columns.csv", (w, separator) => AnalysisExport.ColumnRows(w, p, separator));
         }),
         ("Table summary (the tables list as shown)…", () =>
         {
             var lines = _tables.Items.OfType<OverviewTableRow>().Select(r => r.Line).ToList();
-            FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} tables.csv", w => AnalysisExport.TableSummary(w, lines));
+            FileExport.SaveCsv(this, $"{FileExport.SafeName(_host.Database)} tables.csv", (w, separator) => AnalysisExport.TableSummary(w, lines, separator));
         }),
     ];
 

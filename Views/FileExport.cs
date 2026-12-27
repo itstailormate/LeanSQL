@@ -35,12 +35,12 @@ internal static class FileExport
         }
     }
 
-    /// <summary>A CSV in UTF-8 with a BOM. Thus, Excel reads accents correctly.</summary>
-    public static void SaveCsv(DependencyObject from, string fileName, Action<TextWriter> write) =>
+    /// <summary>A CSV in UTF-8 with a BOM. Thus, Excel reads accents correctly. <paramref name="write"/> gets the separator of the settings.</summary>
+    public static void SaveCsv(DependencyObject from, string fileName, Action<TextWriter, char> write) =>
         Save(from, "CSV file (*.csv)|*.csv", fileName, "Couldn't export the CSV", path =>
         {
             using var writer = new StreamWriter(path, false, new UTF8Encoding(true));
-            write(writer);
+            write(writer, App.Settings.CsvSeparator);
         });
 
     /// <summary>A version of <paramref name="name"/> (for example, a database name) that is safe in a file name.</summary>

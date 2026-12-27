@@ -90,6 +90,10 @@
                                            Text="Export CSV and copying a whole result always include every row. Applies from the next run." />
                             </Border>
 
+                            <TextBlock Text="Separator in CSV files" Margin="0,14,0,6" Style="{StaticResource SectionLabel}" />
+                            <ComboBox x:Name="CsvSeparatorBox" Width="260" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                      AutomationProperties.Name="Separator in CSV files" />
+
                             <TextBlock Text="EDITOR" Style="{StaticResource SectionHeading}" />
                             <CheckBox x:Name="SmartAssistBox" Content="SmartAssist: underline mistakes as you type" MinWidth="0" Click="SmartAssistBox_Click" />
                             <StackPanel x:Name="SmartAssistOptions" Margin="28,6,0,0">

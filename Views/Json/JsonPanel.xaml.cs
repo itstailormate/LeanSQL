@@ -113,7 +113,7 @@ public partial class JsonPanel : UserControl
             Tree.ItemsSource = new[] { _root };
             ShowTextIfVisible();
             var (values, depth) = Measure(doc.RootElement);
-            var size = $"{values:N0} values · depth {depth}";
+            var size = $"{values:N0} {(values == 1 ? "value" : "values")} · depth {depth}";
             if (forSqlServer) SetStatus("Lean.GoodBrush", $"Valid JSON · {size}");
             else SetStatus("Lean.WarningBrush", $"Not valid JSON for SQL Server (comment or trailing comma) · {size}");
             TreeMode.IsEnabled = true;

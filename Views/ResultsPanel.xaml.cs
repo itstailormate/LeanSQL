@@ -333,7 +333,7 @@ public partial class ResultsPanel : UserControl, IDisposable
             return;
         }
         if (!grid.PrepareAllRows("Export")) return;
-        FileExport.SaveCsv(this, "results.csv", writer => ResultText.WriteCsv(writer, rs));
+        FileExport.SaveCsv(this, "results.csv", (writer, separator) => ResultText.WriteCsv(writer, rs, separator));
     }
 
     private void Messages_DoubleClick(object sender, MouseButtonEventArgs e)
