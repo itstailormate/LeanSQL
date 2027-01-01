@@ -1,10 +1,32 @@
-# LeanSQL
+<h1 align="center"><img src="Resources/LeanSQL.svg" width="48" height="48" align="absmiddle" alt=""> LeanSQL</h1>
 
-A light Windows client for SQL Server and Azure SQL, and a modern take on SSMS. It is made for everyday work: connect, browse objects, write and run T-SQL, read results and analyze performance.
+<p align="center">
+  <a href="https://github.com/itstailormate/LeanSQL/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/itstailormate/LeanSQL?label=Release&amp;labelColor=22262E&amp;color=1F3A5F"></a>
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-1F3A5F?labelColor=22262E">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-1F3A5F?labelColor=22262E">
+  <img alt="UI: WPF" src="https://img.shields.io/badge/UI-WPF-1F3A5F?labelColor=22262E">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-1F3A5F?labelColor=22262E"></a>
+</p>
 
-**[📖 Documentation](https://itstailormate.github.io/LeanSQL/)** · **[⬇ Download the latest version](https://github.com/itstailormate/LeanSQL/releases/latest)**
+<p align="center">
+  <strong>A light Windows client for SQL Server and Azure SQL</strong>
+</p>
 
-Current version: **1.20.0**
+<p align="center">Browse databases, write T-SQL and compare execution plans.</p>
+
+<p align="center">
+  <a href="https://github.com/itstailormate/LeanSQL/releases/latest"><img src=".github/readme/download.svg" alt="Download for Windows"></a>
+  <a href="https://itstailormate.github.io/LeanSQL/"><img src=".github/readme/documentation.svg" alt="Read the documentation"></a>
+</p>
+
+<p align="center">
+  <a href="https://itstailormate.github.io/LeanSQL/#first-steps">First steps</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#build-and-run">Build and run</a>
+</p>
+
+[![LeanSQL tour showing Table Organizer, Visual Query, database and table analysis, execution plans and JSON](.github/readme/tour.webp)](https://raw.githubusercontent.com/itstailormate/LeanSQL/main/.github/readme/LeanSQL.mp4)
 
 ## Features
 
@@ -24,6 +46,8 @@ Current version: **1.20.0**
 
 
 ## Install
+
+Current version: **1.20.0**
 
 1. Download the `.zip` from the [latest release](https://github.com/itstailormate/LeanSQL/releases/latest) and extract it.
 2. Start `LeanSQL.exe`. You don't need to install anything else.
